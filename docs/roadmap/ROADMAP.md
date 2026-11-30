@@ -32,8 +32,8 @@
 
 ### W1: Skeleton, auth and the riskiest spike
 - [ ] Review and freeze `docs/contracts/api.md` and `docs/contracts/db-schema.md` (v1)
-- [ ] Monorepo layout per ADR-001: `apps/api`, `apps/web`, `apps/engine`, `db/migrations`, `deploy/`, `Makefile`
-- [ ] `LICENSE` (AGPL-3.0), `THIRD_PARTY_LICENSES.md` (rendercv MIT notice), README stub
+- [x] Monorepo layout per ADR-001: `apps/api`, `apps/web`, `apps/engine`, `db/migrations`, `deploy/`, `Makefile`
+- [x] `LICENSE` (AGPL-3.0), `THIRD_PARTY_LICENSES.md` (rendercv MIT notice), README stub
 - [ ] Spike: engine renders a sample CV to Typst; typst.ts compiles it to SVG in a bare page with locally served package + fonts (pin compiler versions; record result in ADR-004)
 - [ ] compose with `api`, `engine-http`, `engine-worker`, `postgres`; `make dev` hot reload for all three apps
 - [ ] goose migrations: `users`, `identities`, `sessions`
