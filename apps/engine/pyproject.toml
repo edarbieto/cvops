@@ -1,0 +1,36 @@
+[project]
+name = "cvops-engine"
+version = "0.1.0"
+description = "CVOps rendering engine and background worker"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12"
+dependencies = [
+    # Pinned exactly: stored CV versions record this version (see ADR-006).
+    "rendercv[full]==2.8",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+cvops-engine = "cvops_engine.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
