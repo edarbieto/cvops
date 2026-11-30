@@ -36,23 +36,27 @@ Chosen option: **B**.
 3. The engine validates with rendercv's models and returns the Typst source plus
    structured diagnostics (validation errors mapped to YAML paths for the editor).
 4. The browser compiles the Typst source to SVG with typst.ts and swaps pages in place.
-   The compiler WASM, rendercv's Typst package and fonts are served by the API as static,
-   versioned, cacheable assets (no runtime fetch from external package registries).
+   The compiler WASM, rendercv's Typst package **and its transitive Typst packages**
+   (e.g. `@preview/fontawesome`), and the theme's fonts are served by the API as static,
+   versioned, cacheable assets, mounted into typst.ts through a custom package registry.
+   No runtime fetch from external package registries, in the browser or in the worker.
 
 Requests carry a client sequence number; stale responses are discarded. The same Typst
 source endpoint feeds public share-link previews.
 
 ### Positive consequences
 
-- Server work per keystroke is template rendering only (milliseconds); compilation cost
-  moves to the client.
-- Exact fidelity: same rendercv version produces the Typst the worker compiles for export.
+- Server work per preview is validation + templating (~65 ms) instead of
+  validation + templating + compilation (~105 ms), about 40 % less CPU.
+- Near-exact fidelity: same rendercv version produces the Typst the worker compiles for
+  export; the in-browser compiler may differ in minor spacing details (see Validation).
 - Engine stays internal.
 
 ### Negative consequences
 
-- First load downloads the compiler WASM + fonts (several MB); mitigated with long-lived
-  caching and lazy loading only on editor/share pages.
+- First load downloads the compiler WASM (28 MB raw, 10.8 MB gzip) + renderer (1 MB) +
+  fonts (~2 MB per theme); mitigated with long-lived immutable caching, precompressed
+  assets and lazy loading only on editor/share pages.
 - The typst.ts compiler version must match the Typst version rendercv targets; pinned
   together and verified by a CI check that compiles a fixture in both.
 
@@ -60,6 +64,21 @@ source endpoint feeds public share-link previews.
 
 Typst/typst.ts version mismatches block a rendercv upgrade, or low-end devices compile
 too slowly (fallback: option A, engine returns SVG).
+
+## Validation
+
+Spike completed on 2026-11-30 (`spikes/typst-preview/`), approved by the maintainer.
+
+- typst.ts 0.7.0 compiles rendercv 2.8 output (Typst package `rendercv:0.3.0`) offline,
+  with packages mounted via `withPackageRegistry` + `mapShadow`.
+- Python compiler (typst 0.15.2) vs typst.ts: same pages, identical text and embedded
+  fonts; 0.3 % pixel difference on one page (spacing of one justified line). Exports stay
+  the source of truth.
+- Engine timings (median, content changed per run): validate 30 ms, templating 36 ms,
+  Typst→SVG 40 ms, Typst→PDF 36 ms, compiler cold start 510 ms once per process.
+- typst.ts in Node: init ~125 ms, warm compile ~73 ms.
+- Browser: verified visually (live recompilation while typing); timings to be measured
+  in M2.
 
 ## Pros and Cons of the Options
 

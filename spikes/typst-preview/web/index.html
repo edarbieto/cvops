@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Typst preview spike</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 22rem 1fr; height: 100vh; }
+      aside { padding: 1rem; border-right: 1px solid #ccc; overflow: auto; }
+      main { overflow: auto; background: #e5e5e5; padding: 1rem; }
+      #preview svg { background: white; display: block; margin: 0 auto 1rem; box-shadow: 0 1px 4px #0003; max-width: 100%; height: auto; }
+      pre { font-size: 12px; white-space: pre-wrap; }
+      input { width: 100%; font-size: 1rem; }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <h1>Typst preview spike</h1>
+      <label>Name (edit to recompile)<input id="name" value="Jane Doe" /></label>
+      <p><button id="bench">Run 20-compile benchmark</button></p>
+      <pre id="log">loading…</pre>
+    </aside>
+    <main><div id="preview"></div></main>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
