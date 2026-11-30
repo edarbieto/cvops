@@ -1,0 +1,85 @@
+# ADR-006: Versioning — full snapshots, drafts and client-side diff
+
+- Status: **Accepted**
+- Date: 2026-11-30
+- Deciders: Project maintainer
+
+## Context and Problem Statement
+
+Users want git-like history for each CV: explicit versions they save on purpose, a place
+where unsaved work survives (a "stash"), and a git-style diff between any two points.
+Everything lives in the database — no git repositories on disk. How are versions stored
+and diffed?
+
+### Decision drivers
+
+- CV YAML is small (typically 5-20 KB)
+- Diffs must be readable as YAML text, like `git diff`
+- Unsaved work must never be lost
+- Simplicity over storage efficiency
+
+## Considered Options
+
+| Option | Description |
+|--------|-------------|
+| A | Full YAML snapshot per version + one mutable draft per CV/locale; diff computed in the browser |
+| B | Store deltas/patches between versions; reconstruct on read |
+| C | Embedded git (libgit2/go-git) on disk or in a blob store |
+
+## Decision Outcome
+
+Chosen option: **A**.
+
+- `cv_drafts` (one row per CV + locale): the stash. Upserted on the editor's debounce;
+  records `base_version_id` so the UI can show "N unsaved changes since vN".
+- **Save version** commits the draft of one locale: creates `cv_versions` row N
+  (monotonic per CV, with message and `committed_locale`) and one
+  `cv_version_contents` row per locale (see ADR-007 for the other locales).
+  The draft is then reset to match version N.
+- Content is stored as **YAML text exactly as written** (comments and ordering preserved);
+  the form view edits it through the `yaml` library's document API so comments survive.
+- Versions are immutable. Each records the `engine_version` (pinned rendercv version) that
+  validated it, to handle upstream schema changes.
+- **Diff** is computed client-side with `@codemirror/merge` (unified and side-by-side),
+  between any two versions of the same locale, or between the draft and its base version.
+  The API only serves contents.
+- Restoring an old version copies its content into the draft (history is never rewritten).
+- Conflict on concurrent tabs: draft `PUT` carries the last seen `updated_at`; a mismatch
+  returns `409 DRAFT_CONFLICT` and the UI offers to reload or overwrite.
+
+### Positive consequences
+
+- Trivial reads, no reconstruction; storage at 1000 users × ~50 versions × 2 locales
+  × 15 KB ≈ 1.5 GB worst case, fine (and Postgres TOAST compresses text).
+- Diff UI reuses the editor component.
+
+### Negative consequences
+
+- Redundant storage across versions (accepted, see above).
+- No branching/merging (not a requirement).
+
+### Revisit trigger
+
+Database growth beyond a few GB from version contents, or a need for branches.
+
+## Pros and Cons of the Options
+
+### A — Snapshots
+
+- Good, because simplest possible model and fast reads.
+- Bad, because of redundant storage.
+
+### B — Deltas
+
+- Good, because compact.
+- Bad, because reconstruction logic and corruption risk for negligible savings.
+
+### C — Embedded git
+
+- Good, because real git semantics.
+- Bad, because explicitly unwanted: files on disk, backup complexity, a second source of truth.
+
+## Links
+
+- [ADR-007](007-parallel-locales-translation-memory.md)
+- [api.md — Drafts and versions](../contracts/api.md#drafts-and-versions)

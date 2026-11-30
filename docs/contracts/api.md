@@ -1,0 +1,153 @@
+# API Contract — CVOps
+
+> Source of truth for the public API surface. OpenAPI 3.1 first: every documented
+> endpoint gets its schema entry in `apps/api/openapi.yaml` in the same change.
+> Status: v1 (M0) — Last updated: 2026-11-30
+
+## Conventions
+
+- Base path: `/api/v1/` (versioned from day 1). The SPA is served from `/`.
+- Auth: session cookie `cvops_session` (`HttpOnly; Secure; SameSite=Lax`), see ADR-005.
+  Unsafe methods (POST/PUT/PATCH/DELETE) require a matching `Origin` header.
+- Content types: JSON; CV content is YAML text carried inside JSON as a string.
+- Errors: `{"error": {"code": "CV_NOT_FOUND", "message": "…", "details": {…}}}`.
+- Pagination: cursor (`?cursor=…&limit=…`, response `next_cursor`), default limit 50.
+- Dates: ISO 8601 UTC. IDs: UUIDv7 strings.
+- Locales: BCP 47 language tags (`en`, `es`, `pt-BR`).
+- Rate limits: `429 RATE_LIMITED` with `Retry-After`.
+
+## Endpoints
+
+### Instance
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| GET | /api/v1/instance | Enabled providers, signup mode, translation availability, version, source URL | public |
+| GET | /api/v1/schema | rendercv JSON schema (proxied from engine, cached) | user |
+| GET | /healthz | Liveness/readiness | public |
+
+### Auth
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| GET | /api/v1/auth/{provider}/login | Start login (`google`, `github`); redirects to IdP | public |
+| GET | /api/v1/auth/{provider}/callback | IdP callback; creates session; redirects to SPA | public |
+| POST | /api/v1/auth/{provider}/link | Link another provider to the current user | user |
+| POST | /api/v1/auth/logout | Delete current session | user |
+| GET | /api/v1/me | Current user + linked identities | user |
+| DELETE | /api/v1/me | Delete account and all data | user |
+| GET | /api/v1/me/export | Download all user data (ZIP of YAML + JSON metadata) | user |
+
+### CVs
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| GET | /api/v1/cvs | List CVs (title, locales, latest version, draft status) | owner |
+| POST | /api/v1/cvs | Create CV `{title, primary_locale, content?}` | owner |
+| POST | /api/v1/cvs/import | Create CV from uploaded rendercv YAML `{title, primary_locale, content}`; validated by engine | owner |
+| GET | /api/v1/cvs/{cvId} | CV detail | owner |
+| PATCH | /api/v1/cvs/{cvId} | Rename / archive | owner |
+| DELETE | /api/v1/cvs/{cvId} | Delete CV with all versions, links, JDs | owner |
+| POST | /api/v1/cvs/{cvId}/locales | Add locale `{locale}`; enqueues translation of latest version | owner |
+| DELETE | /api/v1/cvs/{cvId}/locales/{locale} | Remove a secondary locale | owner |
+
+### Drafts and versions
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| GET | /api/v1/cvs/{cvId}/drafts/{locale} | Current draft `{content, base_version, updated_at, dirty}` | owner |
+| PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_updated_at}`; `409 DRAFT_CONFLICT` on mismatch | owner |
+| DELETE | /api/v1/cvs/{cvId}/drafts/{locale} | Discard draft (reset to base version) | owner |
+| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per-locale translation status) | owner |
+| POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message}` → `201 {number, tasks[]}` | owner |
+| GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + per-locale status, `needs_review` | owner |
+| GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | YAML content of one locale | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy version content into draft `{locale}` | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/retry | Re-enqueue failed translation | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/review | Mark `needs_review` paths as reviewed `{paths[]}` | owner |
+
+Diffs are computed client-side from two content responses (ADR-006).
+
+### Rendering
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| POST | /api/v1/render/typst | `{content, seq}` → `{typst, diagnostics[], seq}`; proxied to engine; rate-limited | user |
+| POST | /api/v1/render/validate | `{content}` → `{valid, diagnostics[]}` | user |
+| GET | /api/v1/assets/typst/{version}/… | Compiler WASM, Typst packages, fonts (immutable cache) | public |
+
+`diagnostics[]`: `{severity: "error"|"warning", path: "cv.sections.experience[0].start_date", message}`.
+
+### Exports and tasks
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {artifact}` if cached, else `202 {task_id}` | owner |
+| GET | /api/v1/tasks/{taskId} | Task status `{kind, status, error?, result?}` | owner |
+| GET | /api/v1/tasks/events | SSE stream of the user's task events (`task.updated`, `task.completed`, `task.failed`) | user |
+| GET | /api/v1/artifacts/{artifactId} | Download artifact (`Content-Disposition: attachment`) | owner |
+
+### Job descriptions
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| GET | /api/v1/job-descriptions | List; filters `cv_id`, `status`, `q` | owner |
+| POST | /api/v1/job-descriptions | Create `{cv_id, version, locale, company, title, url?, description?, status, notes?}` | owner |
+| GET | /api/v1/job-descriptions/{id} | Detail incl. linked CV version | owner |
+| PATCH | /api/v1/job-descriptions/{id} | Update fields / status / linked version | owner |
+| DELETE | /api/v1/job-descriptions/{id} | Delete | owner |
+
+Status values: `saved`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`.
+
+### Share links
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| GET | /api/v1/cvs/{cvId}/share-links | List links of a CV | owner |
+| POST | /api/v1/cvs/{cvId}/share-links | Create `{locale, version: n\|null (latest)}` → `{token, url}` | owner |
+| PATCH | /api/v1/share-links/{id} | Enable/disable, change pinned version/locale | owner |
+| DELETE | /api/v1/share-links/{id} | Revoke | owner |
+| GET | /api/v1/public/{token} | `{title, locale, version, typst}` for in-browser preview | public |
+| GET | /api/v1/public/{token}/download | PDF download (pre-generated on link create / version change); `202` + `Retry-After` while generating | public |
+
+Public endpoints are rate-limited per IP and return `404` for disabled or unknown tokens
+(no distinction). Tokens are 128-bit random, URL-safe.
+
+## Internal engine API (not exposed)
+
+Served by `engine-http` on the compose internal network; called only by `api`.
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}` |
+| POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[]}`; with `primary_content`, also checks the locale structural invariant |
+| GET | /internal/schema | rendercv JSON schema |
+| GET | /healthz | `{status, engine_version}` |
+
+## Task payloads (`tasks.payload`)
+
+```jsonc
+// kind = "export"
+{ "user_id": "…", "content_sha256": "…", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf" }
+// kind = "translate"
+{ "cv_id": "…", "version_id": "…", "source_locale": "en", "target_locale": "es" }
+```
+
+## Error codes
+
+| HTTP | error.code | Meaning |
+|------|------------|---------|
+| 400 | REQUEST_INVALID | Malformed body or parameters |
+| 401 | AUTH_REQUIRED | No valid session |
+| 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |
+| 403 | FORBIDDEN | Resource belongs to another user |
+| 404 | NOT_FOUND | Resource does not exist (or is not visible) |
+| 409 | DRAFT_CONFLICT | Draft changed since `if_updated_at` |
+| 409 | VERSION_NOTHING_TO_SAVE | Draft identical to base version |
+| 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
+| 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |
+| 422 | LOCALE_STRUCTURE_MISMATCH | Secondary-locale save changes structure |
+| 422 | LOCALE_UNSUPPORTED | Locale not supported by translation provider |
+| 429 | RATE_LIMITED | Too many requests |
+| 429 | TRANSLATION_QUOTA_EXCEEDED | Monthly per-user translation quota reached |
+| 502 | ENGINE_UNAVAILABLE | Engine did not respond |
