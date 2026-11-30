@@ -25,25 +25,17 @@ Status values: Open / Mitigated / Closed / Accepted.
 ## Risks by phase
 
 ### M1 — Foundation
-- **Critical:** R5, R10
-- **Action:** run the typst.ts spike before writing editor code; validate auth configuration at startup.
+- **Critical:** R4, R10
+- **Action:** vendored Typst packages in the engine image; validate auth configuration at startup.
 
-### M2 — Editor & preview
-- **Critical:** R4, R5
-- **Action:** enforce content limits and file-reference rejection in the engine from the first endpoint; keep the fixture-compile CI check green.
+### M2 — Editor & history
+- **Critical:** R4, R5, R6
+- **Action:** engine hardening on the first endpoint (empty working dir, no photo URLs, size limit); immutable versions with `engine_version`; keep the fixture compile check green.
 
-### M3 — Versioning
-- **Critical:** R3, R6
-- **Action:** immutable versions with `engine_version`; migration tests against seeded data.
+### M3 — Outputs & tracking
+- **Critical:** R4, R9, R11
+- **Action:** sandboxed worker compilation; bounded concurrency; imported YAML treated as untrusted; share-link privacy headers.
 
-### M4 — Exports, import & applications
-- **Critical:** R4, R9
-- **Action:** sandbox the worker's Typst compilation; bound concurrency; treat imported YAML as untrusted.
-
-### M5 — Locales & sharing
-- **Critical:** R7, R8, R11
-- **Action:** markup-protection tests per provider; quotas on by default; review share-link privacy headers.
-
-### M6 — Self-host & launch
-- **Critical:** R1, R3, R10, R12
-- **Action:** freeze scope; restore drill; operator-guide dry run on a clean VPS; license audit.
+### M4 — Locales & launch
+- **Critical:** R1, R3, R7, R8, R10, R12
+- **Action:** markup-protection tests; quotas on by default; restore drill; operator-guide dry run on a clean VPS; license audit.
