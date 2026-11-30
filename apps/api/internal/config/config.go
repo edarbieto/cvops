@@ -2,45 +2,124 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"time"
 )
 
+// SignupMode controls who may create an account (ADR-005).
+type SignupMode string
+
+const (
+	SignupOpen      SignupMode = "open"
+	SignupAllowlist SignupMode = "allowlist"
+	SignupClosed    SignupMode = "closed"
+)
+
+// OAuthClient holds the credentials of one identity provider app.
+type OAuthClient struct {
+	ID     string
+	Secret string
+}
+
+// Enabled reports whether both credentials are set.
+func (c OAuthClient) Enabled() bool { return c.ID != "" && c.Secret != "" }
+
 // Config holds runtime settings. Every field maps to one environment variable.
 type Config struct {
-	// Addr is the listen address (CVOPS_ADDR, default ":8080").
-	Addr string
-	// LogLevel is one of debug, info, warn, error (CVOPS_LOG_LEVEL, default "info").
-	LogLevel slog.Level
-	// ShutdownTimeout bounds graceful shutdown (CVOPS_SHUTDOWN_TIMEOUT, default "10s").
-	ShutdownTimeout time.Duration
+	Addr            string        // CVOPS_ADDR, default ":8080"
+	LogLevel        slog.Level    // CVOPS_LOG_LEVEL, default "info"
+	ShutdownTimeout time.Duration // CVOPS_SHUTDOWN_TIMEOUT, default "10s"
+
+	DatabaseURL string   // DATABASE_URL, required
+	PublicURL   *url.URL // PUBLIC_URL, required: the URL users open in the browser
+
+	SignupMode      SignupMode // SIGNUP_MODE, default "allowlist"
+	SignupAllowlist []string   // SIGNUP_ALLOWLIST: comma-separated emails and/or "@domain" entries
+
+	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 }
+
+// SecureCookies reports whether cookies must carry the Secure flag (HTTPS deployments).
+func (c Config) SecureCookies() bool { return c.PublicURL.Scheme == "https" }
+
+// PublicOrigin is the scheme://host[:port] browsers send in the Origin header.
+func (c Config) PublicOrigin() string { return c.PublicURL.Scheme + "://" + c.PublicURL.Host }
 
 // Load reads the configuration using the given lookup function (os.LookupEnv in production).
 func Load(lookup func(string) (string, bool)) (Config, error) {
+	get := func(k string) string {
+		v, _ := lookup(k)
+		return strings.TrimSpace(v)
+	}
+
 	cfg := Config{
 		Addr:            ":8080",
 		LogLevel:        slog.LevelInfo,
 		ShutdownTimeout: 10 * time.Second,
+		SignupMode:      SignupAllowlist,
+		DatabaseURL:     get("DATABASE_URL"),
+		Google:          OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
+		GitHub:          OAuthClient{ID: get("GITHUB_CLIENT_ID"), Secret: get("GITHUB_CLIENT_SECRET")},
 	}
+	var errs []error
 
-	if v, ok := lookup("CVOPS_ADDR"); ok && v != "" {
+	if v := get("CVOPS_ADDR"); v != "" {
 		cfg.Addr = v
 	}
-	if v, ok := lookup("CVOPS_LOG_LEVEL"); ok && v != "" {
+	if v := get("CVOPS_LOG_LEVEL"); v != "" {
 		if err := cfg.LogLevel.UnmarshalText([]byte(strings.ToLower(v))); err != nil {
-			return Config{}, fmt.Errorf("CVOPS_LOG_LEVEL: %w", err)
+			errs = append(errs, fmt.Errorf("CVOPS_LOG_LEVEL: %w", err))
 		}
 	}
-	if v, ok := lookup("CVOPS_SHUTDOWN_TIMEOUT"); ok && v != "" {
+	if v := get("CVOPS_SHUTDOWN_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("CVOPS_SHUTDOWN_TIMEOUT: %w", err)
+			errs = append(errs, fmt.Errorf("CVOPS_SHUTDOWN_TIMEOUT: %w", err))
 		}
 		cfg.ShutdownTimeout = d
+	}
+
+	if cfg.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+
+	if v := get("PUBLIC_URL"); v == "" {
+		errs = append(errs, errors.New("PUBLIC_URL is required"))
+	} else if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		errs = append(errs, fmt.Errorf("PUBLIC_URL must be an absolute http(s) URL, got %q", v))
+	} else {
+		u.Path = strings.TrimSuffix(u.Path, "/")
+		cfg.PublicURL = u
+	}
+
+	if v := get("SIGNUP_MODE"); v != "" {
+		cfg.SignupMode = SignupMode(strings.ToLower(v))
+	}
+	switch cfg.SignupMode {
+	case SignupOpen, SignupAllowlist, SignupClosed:
+	default:
+		errs = append(errs, fmt.Errorf("SIGNUP_MODE must be open, allowlist or closed, got %q", cfg.SignupMode))
+	}
+	for _, entry := range strings.Split(get("SIGNUP_ALLOWLIST"), ",") {
+		if entry = strings.ToLower(strings.TrimSpace(entry)); entry != "" {
+			cfg.SignupAllowlist = append(cfg.SignupAllowlist, entry)
+		}
+	}
+
+	for name, c := range map[string]OAuthClient{"GOOGLE": cfg.Google, "GITHUB": cfg.GitHub} {
+		if (c.ID == "") != (c.Secret == "") {
+			errs = append(errs, fmt.Errorf("%s_CLIENT_ID and %s_CLIENT_SECRET must be set together", name, name))
+		}
+	}
+
+	if err := errors.Join(errs...); err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
 }

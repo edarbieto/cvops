@@ -131,10 +131,9 @@ See [ADR-001](adr/001-structure.md).
 ```
 cvops/
 ├── apps/
-│   ├── api/        Go module (cmd/, internal/)
+│   ├── api/        Go module (cmd/, internal/; migrations in internal/db/migrations)
 │   ├── web/        React + Vite SPA
 │   └── engine/     Python package (http + worker entrypoints)
-├── db/migrations/  SQL migrations (goose), owned by the api
 ├── deploy/         compose.yaml, .env.example, reverse-proxy examples
 ├── docs/           architecture, ADRs, contracts, roadmap
 ├── Makefile

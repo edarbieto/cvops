@@ -40,7 +40,7 @@ services:
       - ../apps/engine/typst-packages:/app/typst-packages:ro
 
   api:
-    image: golang:1.25
+    image: golang:1.26
     working_dir: /src
     command: ["go", "tool", "air", "-c", ".air.toml"]
     environment:

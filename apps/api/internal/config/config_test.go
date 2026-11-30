@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -13,37 +14,74 @@ func lookupFrom(m map[string]string) func(string) (string, bool) {
 	}
 }
 
+func required(extra map[string]string) map[string]string {
+	m := map[string]string{
+		"DATABASE_URL": "postgres://localhost/cvops",
+		"PUBLIC_URL":   "http://localhost:5173/",
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	return m
+}
+
 func TestLoadDefaults(t *testing.T) {
-	cfg, err := Load(lookupFrom(nil))
+	cfg, err := Load(lookupFrom(required(nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Addr != ":8080" || cfg.LogLevel != slog.LevelInfo || cfg.ShutdownTimeout != 10*time.Second {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
+	if cfg.SignupMode != SignupAllowlist {
+		t.Fatalf("signup mode default = %q, want allowlist", cfg.SignupMode)
+	}
+	if cfg.PublicOrigin() != "http://localhost:5173" || cfg.SecureCookies() {
+		t.Fatalf("origin = %q secure = %v", cfg.PublicOrigin(), cfg.SecureCookies())
+	}
+	if cfg.Google.Enabled() || cfg.GitHub.Enabled() {
+		t.Fatal("providers must be disabled without credentials")
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
-	cfg, err := Load(lookupFrom(map[string]string{
+	cfg, err := Load(lookupFrom(required(map[string]string{
 		"CVOPS_ADDR":             "127.0.0.1:9000",
 		"CVOPS_LOG_LEVEL":        "DEBUG",
 		"CVOPS_SHUTDOWN_TIMEOUT": "3s",
-	}))
+		"PUBLIC_URL":             "https://cv.example.org",
+		"SIGNUP_MODE":            "Open",
+		"SIGNUP_ALLOWLIST":       " Me@Example.org , @corp.example ,",
+		"GITHUB_CLIENT_ID":       "id",
+		"GITHUB_CLIENT_SECRET":   "secret",
+	})))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Addr != "127.0.0.1:9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
+	if cfg.SignupMode != SignupOpen || strings.Join(cfg.SignupAllowlist, "|") != "me@example.org|@corp.example" {
+		t.Fatalf("signup: %q %q", cfg.SignupMode, cfg.SignupAllowlist)
+	}
+	if !cfg.SecureCookies() || !cfg.GitHub.Enabled() || cfg.Google.Enabled() {
+		t.Fatalf("secure=%v github=%v google=%v", cfg.SecureCookies(), cfg.GitHub.Enabled(), cfg.Google.Enabled())
+	}
 }
 
 func TestLoadInvalid(t *testing.T) {
-	for _, env := range []map[string]string{
-		{"CVOPS_LOG_LEVEL": "loud"},
-		{"CVOPS_SHUTDOWN_TIMEOUT": "soon"},
-	} {
+	cases := map[string]map[string]string{
+		"log level":       required(map[string]string{"CVOPS_LOG_LEVEL": "loud"}),
+		"timeout":         required(map[string]string{"CVOPS_SHUTDOWN_TIMEOUT": "soon"}),
+		"no database":     {"PUBLIC_URL": "http://localhost"},
+		"no public url":   {"DATABASE_URL": "postgres://x"},
+		"relative url":    required(map[string]string{"PUBLIC_URL": "/app"}),
+		"signup mode":     required(map[string]string{"SIGNUP_MODE": "everyone"}),
+		"half credential": required(map[string]string{"GOOGLE_CLIENT_ID": "id"}),
+	}
+	for name, env := range cases {
 		if _, err := Load(lookupFrom(env)); err == nil {
-			t.Errorf("expected error for %v", env)
+			t.Errorf("%s: expected error", name)
 		}
 	}
 }

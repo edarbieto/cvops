@@ -11,9 +11,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
+	"github.com/edarbieto/cvops/apps/api/internal/db"
 	"github.com/edarbieto/cvops/apps/api/internal/httpserver"
 )
+
+// version is set at build time with -ldflags "-X main.version=…".
+var version = "dev"
 
 func main() {
 	if err := run(); err != nil {
@@ -31,18 +36,50 @@ func run() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	slog.SetDefault(logger)
 
-	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           httpserver.NewHandler(logger),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := db.Migrate(ctx, pool, logger); err != nil {
+		return err
+	}
+
+	var providers []auth.Provider
+	if cfg.Google.Enabled() {
+		g, err := auth.NewGoogle(ctx, cfg.Google.ID, cfg.Google.Secret, auth.CallbackURL(cfg.PublicURL, "google"))
+		if err != nil {
+			return err
+		}
+		providers = append(providers, g)
+	}
+	if cfg.GitHub.Enabled() {
+		providers = append(providers, auth.NewGitHub(cfg.GitHub.ID, cfg.GitHub.Secret, auth.CallbackURL(cfg.PublicURL, "github")))
+	}
+	if len(providers) == 0 {
+		logger.Warn("no identity provider configured: nobody can sign in (set GOOGLE_* or GITHUB_* credentials)")
+	}
+	authSvc := auth.NewService(pool, cfg, logger, providers...)
+	go purgeSessions(ctx, authSvc, logger)
+
+	srv := &http.Server{
+		Addr: cfg.Addr,
+		Handler: httpserver.NewHandler(httpserver.Deps{
+			Logger:       logger,
+			Auth:         authSvc,
+			PublicOrigin: cfg.PublicOrigin(),
+			Version:      version,
+		}),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("listening", slog.String("addr", cfg.Addr))
+		logger.Info("listening", slog.String("addr", cfg.Addr), slog.String("public_url", cfg.PublicURL.String()),
+			slog.Any("providers", authSvc.ProviderNames()), slog.String("signup_mode", string(cfg.SignupMode)))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
@@ -59,4 +96,21 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+func purgeSessions(ctx context.Context, svc *auth.Service, logger *slog.Logger) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if n, err := svc.PurgeExpiredSessions(ctx); err != nil {
+				logger.Warn("purge sessions", "error", err)
+			} else if n > 0 {
+				logger.Info("purged expired sessions", "count", n)
+			}
+		}
+	}
 }

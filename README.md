@@ -21,7 +21,6 @@ job-application tracking. Built on the open-source [rendercv](https://github.com
 apps/api      Go API (auth, data, realtime, serves the web app)
 apps/web      React single-page app
 apps/engine   Python rendering and background worker
-db/migrations SQL migrations
 deploy/       docker compose and configuration examples
 docs/         architecture, decisions, contracts, roadmap
 ```
@@ -30,7 +29,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/roadmap/ROADMAP.md](d
 
 ## Development
 
-Requirements: Docker. For running checks outside containers: Go 1.25+, Node 24+ with
+Requirements: Docker. For running checks outside containers: Go 1.26+, Node 24+ with
 pnpm, Python 3.12+ with uv.
 
 ```sh

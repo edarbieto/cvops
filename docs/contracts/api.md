@@ -14,6 +14,9 @@
 - Pagination: cursor (`?cursor=…&limit=…`, response `next_cursor`), default limit 50.
 - Dates: ISO 8601 UTC. IDs: UUIDv7 strings.
 - Locales: BCP 47 language tags (`en`, `es`, `pt-BR`).
+- Login errors: the OAuth callback never returns JSON; it redirects to
+  `/login?error=<code>` with `signup_not_allowed`, `email_unverified`, `email_in_use` or
+  `login_failed`.
 - Rate limits: `429 RATE_LIMITED` with `Retry-After`.
 
 ## Endpoints
@@ -22,7 +25,7 @@
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/instance | Enabled providers, signup mode, translation availability, version, source URL | public |
+| GET | /api/v1/instance | `{providers[], signup_mode, version}`; later also translation availability and source URL | public |
 | GET | /api/v1/schema | rendercv JSON schema (proxied from engine, cached) | user |
 | GET | /healthz | Liveness/readiness | public |
 
@@ -32,7 +35,7 @@
 |--------|------|---------|------|
 | GET | /api/v1/auth/{provider}/login | Start login (`google`, `github`); redirects to IdP | public |
 | GET | /api/v1/auth/{provider}/callback | IdP callback; creates session; redirects to SPA | public |
-| POST | /api/v1/auth/{provider}/link | Link another provider to the current user | user |
+| POST | /api/v1/auth/{provider}/link | Link another provider to the current user (not implemented yet) | user |
 | POST | /api/v1/auth/logout | Delete current session | user |
 | GET | /api/v1/me | Current user + linked identities | user |
 | DELETE | /api/v1/me | Delete account and all data | user |
@@ -138,6 +141,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | HTTP | error.code | Meaning |
 |------|------------|---------|
 | 400 | REQUEST_INVALID | Malformed body or parameters |
+| 403 | FORBIDDEN | Also: unsafe method without a matching `Origin` header |
 | 401 | AUTH_REQUIRED | No valid session |
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |
 | 403 | FORBIDDEN | Resource belongs to another user |

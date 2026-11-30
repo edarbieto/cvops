@@ -2,27 +2,68 @@
 package httpserver
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/edarbieto/cvops/apps/api/internal/auth"
+	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 )
 
+// Deps are the collaborators the HTTP layer needs.
+type Deps struct {
+	Logger       *slog.Logger
+	Auth         *auth.Service
+	PublicOrigin string // scheme://host[:port] browsers send as Origin
+	Version      string
+}
+
 // NewHandler returns the root HTTP handler.
-func NewHandler(logger *slog.Logger) http.Handler {
+func NewHandler(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", handleHealthz)
-	return logRequests(logger, mux)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	mux.HandleFunc("GET /api/v1/instance", func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"providers":   d.Auth.ProviderNames(),
+			"signup_mode": d.Auth.SignupMode(),
+			"version":     d.Version,
+		})
+	})
+
+	mux.HandleFunc("GET /api/v1/auth/{provider}/login", d.Auth.HandleLogin)
+	mux.HandleFunc("GET /api/v1/auth/{provider}/callback", d.Auth.HandleCallback)
+	mux.HandleFunc("POST /api/v1/auth/logout", d.Auth.HandleLogout)
+	mux.HandleFunc("GET /api/v1/me", auth.RequireUser(d.Auth.HandleMe))
+
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "no such endpoint")
+	})
+
+	var h http.Handler = mux
+	h = d.Auth.Authenticate(h)
+	h = checkOrigin(d.PublicOrigin, h)
+	h = logRequests(d.Logger, h)
+	return h
 }
 
-func handleHealthz(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+// checkOrigin rejects state-changing API requests not coming from our own web app
+// (CSRF defense in depth on top of SameSite=Lax cookies, ADR-005).
+func checkOrigin(publicOrigin string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		default:
+			if strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("Origin") != publicOrigin {
+				httpx.WriteError(w, http.StatusForbidden, "FORBIDDEN", "cross-origin request rejected")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 type statusRecorder struct {

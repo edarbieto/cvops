@@ -32,17 +32,18 @@ build system; each app uses its ecosystem's standard tooling (`go`, `pnpm`, `uv`
 
 ```
 cvops/
-├── apps/api/        Go module: cmd/cvops-api, internal/{auth,cv,version,task,share,...}
+├── apps/api/        Go module: cmd/cvops-api, internal/{auth,db,...}; SQL migrations in internal/db/migrations
 ├── apps/web/        React + Vite SPA (pnpm)
 ├── apps/engine/     Python package (uv): cvops_engine.{http,worker,render,translate}
-├── db/migrations/   goose SQL migrations — the single source of schema truth
 ├── deploy/          compose.yaml, .env.example, Caddyfile example
 ├── docs/            ARCHITECTURE.md, adr/, contracts/, roadmap/
 └── Makefile         dev, test, lint, build, migrate targets
 ```
 
 Rules:
-- The database schema is owned by `db/migrations`; the API runs migrations at startup.
+- The database schema is owned by `apps/api/internal/db/migrations` (goose SQL files embedded in the API binary;
+  `go:embed` cannot reach outside the Go module, so they live inside it). The API runs
+  migrations at startup.
   The engine never migrates, it only reads/writes the tables documented in the contracts.
 - Code is organized by feature (package per domain), not by technical layer; no file
   holds more than one concern, but no premature layering (no repository/service/handler

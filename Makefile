@@ -29,8 +29,10 @@ lint-web:
 .PHONY: test test-api test-engine test-web
 test: test-api test-engine test-web ## Test all apps
 
+# Integration tests use the dev database (`make dev`); they are skipped if it is down.
+TEST_DATABASE_URL ?= postgres://cvops:cvops@localhost:55432/cvops?sslmode=disable
 test-api:
-	cd $(API_DIR) && go test ./...
+	cd $(API_DIR) && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test ./...
 
 test-engine:
 	cd $(ENGINE_DIR) && uv run pytest
@@ -46,6 +48,10 @@ build-web:
 
 build-api:
 	cd $(API_DIR) && go build -o bin/cvops-api ./cmd/cvops-api
+
+.PHONY: sqlc
+sqlc: ## Regenerate Go database code from SQL queries
+	docker run --rm --user "$(shell id -u):$(shell id -g)" --volume "$(CURDIR)/$(API_DIR):/src" --workdir /src sqlc/sqlc:1.29.0 generate
 
 .PHONY: dev dev-down dev-reset dev-logs
 dev: ## Start the development stack with hot reload (web :5173, api :18080)

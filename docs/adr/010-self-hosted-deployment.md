@@ -39,7 +39,7 @@ Chosen option: **A**.
   content-addressed paths, TTL cleanup (`ARTIFACT_TTL`, default 7 days); they are caches
   and can be regenerated.
 - Configuration exclusively via environment (`deploy/.env.example`): `PUBLIC_URL`,
-  `DATABASE_URL`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
+  `DATABASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
   `SIGNUP_MODE`, `SIGNUP_ALLOWLIST`, `TRANSLATION_PROVIDER`, `DEEPL_API_KEY`,
   `ARTIFACT_TTL`, `WORKER_CONCURRENCY`, `SOURCE_CODE_URL`.
 - Migrations run automatically on `api` start (goose, advisory-locked).
