@@ -23,8 +23,8 @@ UI decisions.
 | Milestone | Outcome | Status |
 |-----------|---------|--------|
 | **M0** | Plan, ADRs, contracts, skeleton, preview spike | ✅ Done |
-| **M1** | Foundation: one-command dev stack and login | Next |
-| **M2** | Editor & history: write a CV with live preview, version it, diff it | |
+| **M1** | Foundation: one-command dev stack and login | ✅ Done |
+| **M2** | Editor & history: write a CV with live preview, version it, diff it | Next |
 | **M3** | Outputs & tracking: export, import, applications, share links | |
 | **M4** | Locales & launch: parallel EN/ES with translation, self-host package | |
 
@@ -39,17 +39,20 @@ status timeline · cover letter per application · S3-compatible storage · mult
 - [x] Monorepo skeleton (`apps/api`, `apps/web`, `apps/engine`), AGPL license, third-party notices
 - [x] Spike: typst.ts compiles rendercv output in the browser with vendored packages and fonts (ADR-004)
 
-## M1 — Foundation
+## M1 — Foundation ✅
 
 - [x] `deploy/compose.dev.yaml` with `web`, `api`, `engine-http`, `postgres`; `make dev` with hot reload for all three apps (`engine-worker` joins in M3 with the task queue)
 - [x] Engine image ships vendored Typst packages and theme fonts; no registry access at runtime 🔒
 - [x] CI: `make lint test` on push
 - [x] Migrations `users`, `identities`, `sessions`; migrations run on API start
-- [ ] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒
+- [x] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒 (GitHub verified end to end; Google verification moved to M4)
 - [x] Web: login page, authenticated shell, logout
 
 **Done when:** from a fresh clone, `make dev` starts everything and both providers log in
 to an empty dashboard.
+
+✅ Closed 2026-11-30: GitHub sign-in verified end to end. Google needs an HTTPS redirect
+URI, so its live check moves to M4 together with the HTTPS self-host guide.
 
 ## M2 — Editor & history
 
@@ -82,6 +85,7 @@ link while logged out.
 - [ ] DeepL provider with Markdown tag protection; translate task; per-user monthly quota
 - [ ] UI: locale switcher, translation status, needs-review highlights
 - [ ] `GET /me/export` and `DELETE /me` 🔒
+- [ ] Verify Google sign-in live over HTTPS 🔒
 - [ ] Self-host package: images on GHCR, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒
 - [ ] Security pass: engine isolation, cookies/CSRF, rate limits, dependency audit 🔒
 - [ ] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY`
