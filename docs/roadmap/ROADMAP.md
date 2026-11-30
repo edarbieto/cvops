@@ -41,8 +41,8 @@ status timeline · cover letter per application · S3-compatible storage · mult
 
 ## M1 — Foundation
 
-- [ ] `deploy/compose.yaml` with `api`, `engine-http`, `engine-worker`, `postgres`; `make dev` with hot reload for all three apps
-- [ ] Engine image ships vendored Typst packages and theme fonts; no registry access at runtime 🔒
+- [x] `deploy/compose.dev.yaml` with `web`, `api`, `engine-http`, `postgres`; `make dev` with hot reload for all three apps (`engine-worker` joins in M3 with the task queue)
+- [x] Engine image ships vendored Typst packages and theme fonts; no registry access at runtime 🔒
 - [ ] CI: `make lint test` on push
 - [ ] Migrations `users`, `identities`, `sessions`; migrations run on API start
 - [ ] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒

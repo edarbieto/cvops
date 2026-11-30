@@ -1,6 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// API_PROXY_TARGET: where the Go API listens (compose sets http://api:8080).
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:18080'
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -10,8 +13,8 @@ export default defineConfig({
     allowedHosts: process.env.DEV_ALLOWED_HOSTS?.split(',').filter(Boolean) ?? [],
     // During development the Go API runs separately; proxy API calls to it.
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/healthz': 'http://localhost:8080',
+      '/api': apiTarget,
+      '/healthz': apiTarget,
     },
   },
 })

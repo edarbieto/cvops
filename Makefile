@@ -3,6 +3,7 @@
 API_DIR    := apps/api
 ENGINE_DIR := apps/engine
 WEB_DIR    := apps/web
+DEV        := docker compose -f deploy/compose.dev.yaml
 
 .PHONY: help
 help: ## List available targets
@@ -45,3 +46,16 @@ build-web:
 
 build-api:
 	cd $(API_DIR) && go build -o bin/cvops-api ./cmd/cvops-api
+
+.PHONY: dev dev-down dev-reset dev-logs
+dev: ## Start the development stack with hot reload (web :5173, api :18080)
+	$(DEV) up --build
+
+dev-down: ## Stop the development stack
+	$(DEV) down
+
+dev-reset: ## Stop the development stack and delete its data volumes
+	$(DEV) down -v
+
+dev-logs: ## Follow logs of the development stack
+	$(DEV) logs -f

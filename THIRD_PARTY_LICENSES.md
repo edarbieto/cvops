@@ -37,3 +37,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## typst-fontawesome (`@preview/fontawesome` Typst package)
+
+- Source: https://github.com/duskmoon314/typst-fontawesome
+- Used by: vendored in `apps/engine/typst-packages/` (imported by the rendercv Typst package)
+- License: MIT — full text in `apps/engine/typst-packages/preview/fontawesome/0.6.0/LICENSE`
+- Copyright (c) 2023 duskmoon314 (Campbell He)

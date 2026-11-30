@@ -30,13 +30,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/roadmap/ROADMAP.md](d
 
 ## Development
 
-Requirements: Go 1.25+, Node 24+ with pnpm, Python 3.12+ with uv, Docker.
+Requirements: Docker. For running checks outside containers: Go 1.25+, Node 24+ with
+pnpm, Python 3.12+ with uv.
 
 ```sh
-make lint
-make test
-make build
+make dev        # web http://localhost:5173 · api :18080 · postgres :55432, hot reload
+make dev-down   # stop (make dev-reset also deletes the database)
+make lint test  # checks for all apps
 ```
+
+Optional settings for the dev stack go in `deploy/.env` (not committed), e.g.
+`DEV_ALLOWED_HOSTS=myhost` to open the web app from another machine by host name.
 
 ## License
 

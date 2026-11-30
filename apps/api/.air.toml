@@ -1,0 +1,13 @@
+# Hot reload for local development (`make dev`), run with `go tool air`.
+root = "."
+tmp_dir = "/tmp/air"
+
+[build]
+cmd = "go build -o /tmp/air/cvops-api ./cmd/cvops-api"
+entrypoint = ["/tmp/air/cvops-api"]
+include_ext = ["go", "sql"]
+exclude_dir = ["bin"]
+delay = 300
+
+[log]
+time = false

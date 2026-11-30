@@ -1,0 +1,90 @@
+# Development stack with hot reload. Start with `make dev` from the repository root.
+# Host ports: web 5173, api 18080, postgres 55432. The engine is internal only.
+name: cvops-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cvops
+      POSTGRES_PASSWORD: cvops
+      POSTGRES_DB: cvops
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cvops -d cvops"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  engine-http:
+    build:
+      context: ../apps/engine
+      target: dev
+    command:
+      - python
+      - -m
+      - uvicorn
+      - cvops_engine.http:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=/app/src
+    environment:
+      PYTHONPATH: /app/src
+    volumes:
+      - ../apps/engine/src:/app/src:ro
+      - ../apps/engine/typst-packages:/app/typst-packages:ro
+
+  api:
+    image: golang:1.25
+    working_dir: /src
+    command: ["go", "tool", "air", "-c", ".air.toml"]
+    environment:
+      CVOPS_ADDR: ":8080"
+      CVOPS_LOG_LEVEL: debug
+      DATABASE_URL: postgres://cvops:cvops@postgres:5432/cvops?sslmode=disable
+      ENGINE_URL: http://engine-http:8000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5173}
+      SIGNUP_MODE: ${SIGNUP_MODE:-open}
+      SIGNUP_ALLOWLIST: ${SIGNUP_ALLOWLIST:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    ports:
+      - "18080:8080"
+    volumes:
+      - ../apps/api:/src
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+    depends_on:
+      postgres:
+        condition: service_healthy
+      engine-http:
+        condition: service_started
+
+  web:
+    image: node:24-slim
+    working_dir: /app
+    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && pnpm dev --port 5173"]
+    environment:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      API_PROXY_TARGET: http://api:8080
+      DEV_ALLOWED_HOSTS: ${DEV_ALLOWED_HOSTS:-}
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../apps/web:/app
+      - web-node-modules:/app/node_modules
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:
+  go-mod:
+  go-build:
+  web-node-modules:
