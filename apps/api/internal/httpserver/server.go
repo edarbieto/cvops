@@ -9,12 +9,14 @@ import (
 
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
+	"github.com/edarbieto/cvops/apps/api/internal/preview"
 )
 
 // Deps are the collaborators the HTTP layer needs.
 type Deps struct {
 	Logger       *slog.Logger
 	Auth         *auth.Service
+	Preview      *preview.Handlers
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
 	Version      string
 }
@@ -38,6 +40,9 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/auth/{provider}/callback", d.Auth.HandleCallback)
 	mux.HandleFunc("POST /api/v1/auth/logout", d.Auth.HandleLogout)
 	mux.HandleFunc("GET /api/v1/me", auth.RequireUser(d.Auth.HandleMe))
+
+	mux.HandleFunc("POST /api/v1/render/typst", auth.RequireUser(d.Preview.HandleTypst))
+	mux.HandleFunc("POST /api/v1/render/validate", auth.RequireUser(d.Preview.HandleValidate))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "no such endpoint")

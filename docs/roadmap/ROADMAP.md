@@ -56,8 +56,9 @@ URI, so its live check moves to M4 together with the HTTPS self-host guide.
 
 ## M2 — Editor & history
 
-- [ ] Engine `/internal/render/typst` and `/internal/validate`, diagnostics mapped to YAML paths; runs with an empty working dir, no input path, photo URLs rejected, 256 KB limit 🔒
-- [ ] API: CV CRUD, drafts (autosave, `409 DRAFT_CONFLICT`), preview proxy with per-user rate limit
+- [x] Engine `/internal/render/typst` and `/internal/validate`, diagnostics mapped to YAML paths; runs with an empty working dir, no input path, photo URLs rejected, 256 KB limit 🔒
+- [x] API: preview proxy with per-user rate limit
+- [ ] API: CV CRUD, drafts (autosave, `409 DRAFT_CONFLICT`)
 - [ ] Web: CV list, YAML editor (CodeMirror) with inline diagnostics, live preview pane (400 ms debounce, typst.ts, assets cached)
 - [ ] Web: form view for the core sections, editing through the `yaml` document API (comments preserved)
 - [ ] Versions: save with message, history list, restore to draft, `engine_version` recorded

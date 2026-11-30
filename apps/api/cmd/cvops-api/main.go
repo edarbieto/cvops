@@ -14,7 +14,10 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
 	"github.com/edarbieto/cvops/apps/api/internal/db"
+	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/httpserver"
+	"github.com/edarbieto/cvops/apps/api/internal/preview"
+	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 )
 
 // version is set at build time with -ldflags "-X main.version=…".
@@ -68,8 +71,10 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpserver.NewHandler(httpserver.Deps{
-			Logger:       logger,
-			Auth:         authSvc,
+			Logger: logger,
+			Auth:   authSvc,
+			// Preview requests are debounced at 400 ms by the editor (~2.5/s per user).
+			Preview:      preview.New(engine.New(cfg.EngineURL), ratelimit.New(5, 10), logger),
 			PublicOrigin: cfg.PublicOrigin(),
 			Version:      version,
 		}),

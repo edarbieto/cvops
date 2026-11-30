@@ -1,0 +1,84 @@
+// Package engine is the API's client for the internal Python engine (ADR-004).
+package engine
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+)
+
+// MaxContentBytes mirrors the engine's limit on CV YAML size.
+const MaxContentBytes = 256 * 1024
+
+// ErrContentTooLarge is returned when the engine refuses the content size.
+var ErrContentTooLarge = errors.New("content too large")
+
+// Client calls engine-http over the internal network.
+type Client struct {
+	baseURL string
+	http    *http.Client
+}
+
+// New creates a client for the engine at baseURL (e.g. http://engine-http:8000).
+func New(baseURL string) *Client {
+	return &Client{baseURL: baseURL, http: &http.Client{Timeout: 15 * time.Second}}
+}
+
+// RenderResult is the engine's answer for /internal/render/typst. Diagnostics are passed
+// through untouched (see docs/contracts/api.md, "Rendering").
+type RenderResult struct {
+	Typst       *string         `json:"typst"`
+	Diagnostics json.RawMessage `json:"diagnostics"`
+}
+
+// ValidateResult is the engine's answer for /internal/validate.
+type ValidateResult struct {
+	Valid       bool            `json:"valid"`
+	Diagnostics json.RawMessage `json:"diagnostics"`
+}
+
+// RenderTypst converts CV YAML into Typst source.
+func (c *Client) RenderTypst(ctx context.Context, content string) (RenderResult, error) {
+	var out RenderResult
+	err := c.post(ctx, "/internal/render/typst", content, &out)
+	return out, err
+}
+
+// Validate checks CV YAML without rendering.
+func (c *Client) Validate(ctx context.Context, content string) (ValidateResult, error) {
+	var out ValidateResult
+	err := c.post(ctx, "/internal/validate", content, &out)
+	return out, err
+}
+
+func (c *Client) post(ctx context.Context, path, content string, out any) error {
+	body, err := json.Marshal(map[string]string{"content": content})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("engine %s: %w", path, err)
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusRequestEntityTooLarge:
+		return ErrContentTooLarge
+	default:
+		return fmt.Errorf("engine %s: status %d", path, resp.StatusCode)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("engine %s: decode: %w", path, err)
+	}
+	return nil
+}

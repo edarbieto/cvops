@@ -36,6 +36,7 @@ type Config struct {
 	ShutdownTimeout time.Duration // CVOPS_SHUTDOWN_TIMEOUT, default "10s"
 
 	DatabaseURL string   // DATABASE_URL, required
+	EngineURL   string   // ENGINE_URL, required: internal engine-http base URL
 	PublicURL   *url.URL // PUBLIC_URL, required: the URL users open in the browser
 
 	SignupMode      SignupMode // SIGNUP_MODE, default "allowlist"
@@ -64,6 +65,7 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		ShutdownTimeout: 10 * time.Second,
 		SignupMode:      SignupAllowlist,
 		DatabaseURL:     get("DATABASE_URL"),
+		EngineURL:       strings.TrimSuffix(get("ENGINE_URL"), "/"),
 		Google:          OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
 		GitHub:          OAuthClient{ID: get("GITHUB_CLIENT_ID"), Secret: get("GITHUB_CLIENT_SECRET")},
 	}
@@ -87,6 +89,9 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+	if cfg.EngineURL == "" {
+		errs = append(errs, errors.New("ENGINE_URL is required"))
 	}
 
 	if v := get("PUBLIC_URL"); v == "" {

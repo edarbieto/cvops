@@ -17,6 +17,7 @@ func lookupFrom(m map[string]string) func(string) (string, bool) {
 func required(extra map[string]string) map[string]string {
 	m := map[string]string{
 		"DATABASE_URL": "postgres://localhost/cvops",
+		"ENGINE_URL":   "http://engine:8000/",
 		"PUBLIC_URL":   "http://localhost:5173/",
 	}
 	for k, v := range extra {
@@ -38,6 +39,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.PublicOrigin() != "http://localhost:5173" || cfg.SecureCookies() {
 		t.Fatalf("origin = %q secure = %v", cfg.PublicOrigin(), cfg.SecureCookies())
+	}
+	if cfg.EngineURL != "http://engine:8000" {
+		t.Fatalf("engine url = %q", cfg.EngineURL)
 	}
 	if cfg.Google.Enabled() || cfg.GitHub.Enabled() {
 		t.Fatal("providers must be disabled without credentials")
@@ -73,8 +77,9 @@ func TestLoadInvalid(t *testing.T) {
 	cases := map[string]map[string]string{
 		"log level":       required(map[string]string{"CVOPS_LOG_LEVEL": "loud"}),
 		"timeout":         required(map[string]string{"CVOPS_SHUTDOWN_TIMEOUT": "soon"}),
-		"no database":     {"PUBLIC_URL": "http://localhost"},
-		"no public url":   {"DATABASE_URL": "postgres://x"},
+		"no database":     {"PUBLIC_URL": "http://localhost", "ENGINE_URL": "http://e"},
+		"no engine":       {"PUBLIC_URL": "http://localhost", "DATABASE_URL": "postgres://x"},
+		"no public url":   {"DATABASE_URL": "postgres://x", "ENGINE_URL": "http://e"},
 		"relative url":    required(map[string]string{"PUBLIC_URL": "/app"}),
 		"signup mode":     required(map[string]string{"SIGNUP_MODE": "everyone"}),
 		"half credential": required(map[string]string{"GOOGLE_CLIENT_ID": "id"}),

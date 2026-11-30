@@ -9,11 +9,15 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbtest"
+	"github.com/edarbieto/cvops/apps/api/internal/engine"
+	"github.com/edarbieto/cvops/apps/api/internal/preview"
+	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 )
 
 const publicURL = "http://cvops.test"
@@ -39,10 +43,33 @@ func (f *fakeProvider) Exchange(_ context.Context, code, verifier, nonce string)
 }
 
 type harness struct {
-	t      *testing.T
-	h      http.Handler
-	idp    *fakeProvider
-	cookie map[string]*http.Cookie
+	t           *testing.T
+	h           http.Handler
+	idp         *fakeProvider
+	cookie      map[string]*http.Cookie
+	engineCalls atomic.Int32
+	engineDown  atomic.Bool
+}
+
+// fakeEngine answers like engine-http: typst for any content except "bad".
+func (hs *harness) fakeEngine() *httptest.Server {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hs.engineCalls.Add(1)
+		if hs.engineDown.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		var req struct{ Content string }
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		w.Header().Set("Content-Type", "application/json")
+		if req.Content == "bad" {
+			_, _ = w.Write([]byte(`{"typst":null,"diagnostics":[{"severity":"error","path":"cv","message":"nope"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"typst":"#set page()","diagnostics":[]}`))
+	}))
+	hs.t.Cleanup(srv.Close)
+	return srv
 }
 
 func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harness {
@@ -51,15 +78,24 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	cfg := config.Config{PublicURL: pub, SignupMode: mode, SignupAllowlist: allowlist}
 	idp := &fakeProvider{id: auth.Identity{Subject: "42", Email: "octo@example.org", EmailVerified: true, Name: "Octo"}}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h := NewHandler(Deps{
-		Logger: logger, Auth: auth.NewService(pool, cfg, logger, idp), PublicOrigin: publicURL, Version: "test",
+	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}}
+	hs.h = NewHandler(Deps{
+		Logger:       logger,
+		Auth:         auth.NewService(pool, cfg, logger, idp),
+		Preview:      preview.New(engine.New(hs.fakeEngine().URL), ratelimit.New(1, 3), logger),
+		PublicOrigin: publicURL,
+		Version:      "test",
 	})
-	return &harness{t: t, h: h, idp: idp, cookie: map[string]*http.Cookie{}}
+	return hs
 }
 
 // do sends a request carrying the cookies collected so far (a minimal cookie jar).
 func (hs *harness) do(method, target string, header map[string]string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, target, nil)
+	return hs.doBody(method, target, "", header)
+}
+
+func (hs *harness) doBody(method, target, body string, header map[string]string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	for _, c := range hs.cookie {
 		req.AddCookie(c)
 	}
@@ -221,5 +257,46 @@ func TestInstance(t *testing.T) {
 	rec := hs.do("GET", "/api/v1/instance", nil)
 	if strings.TrimSpace(rec.Body.String()) != `{"providers":["github"],"signup_mode":"allowlist","version":"test"}` {
 		t.Fatalf("instance = %s", rec.Body)
+	}
+}
+
+func TestPreview(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	origin := map[string]string{"Origin": publicURL}
+	post := func(body string) *httptest.ResponseRecorder {
+		return hs.doBody("POST", "/api/v1/render/typst", body, origin)
+	}
+
+	if rec := post(`{"content":"cv: {}","seq":1}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous preview = %d", rec.Code)
+	}
+	hs.login("good")
+
+	rec := post(`{"content":"cv: {}","seq":7}`)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"diagnostics":[],"seq":7,"typst":"#set page()"}` {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+	}
+	rec = post(`{"content":"bad","seq":8}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"typst":null`) {
+		t.Fatalf("invalid content: %d %s", rec.Code, rec.Body)
+	}
+
+	calls := hs.engineCalls.Load()
+	big := `{"content":"` + strings.Repeat("x", engine.MaxContentBytes+1) + `"}`
+	if rec := post(big); rec.Code != http.StatusRequestEntityTooLarge || hs.engineCalls.Load() != calls {
+		t.Fatalf("oversized: %d, engine called: %v", rec.Code, hs.engineCalls.Load() != calls)
+	}
+	if rec := post(`{"content":"cv: {}"}`); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("4th request in burst of 3 = %d", rec.Code)
+	}
+}
+
+func TestPreviewEngineDown(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	hs.engineDown.Store(true)
+	rec := hs.doBody("POST", "/api/v1/render/validate", `{"content":"cv: {}"}`, map[string]string{"Origin": publicURL})
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "ENGINE_UNAVAILABLE") {
+		t.Fatalf("engine down: %d %s", rec.Code, rec.Body)
 	}
 }

@@ -79,7 +79,15 @@ Diffs are computed client-side from two content responses (ADR-006).
 | POST | /api/v1/render/validate | `{content}` → `{valid, diagnostics[]}` | user |
 | GET | /api/v1/assets/typst/{version}/… | Compiler WASM, Typst packages, fonts (immutable cache) | public |
 
-`diagnostics[]`: `{severity: "error"|"warning", path: "cv.sections.experience[0].start_date", message}`.
+`diagnostics[]`: `{severity: "error"|"warning", path?: "cv.sections.experience[0].start_date", message, line?, column?, end_line?, end_column?}`
+(1-based YAML coordinates when known). `typst` is `null` when any diagnostic is an error.
+Preview and validation share a per-user rate limit (5/s, burst 10). Content over 256 KB
+returns `413 CONTENT_TOO_LARGE` without reaching the engine.
+
+Engine-side input rules (RISKS R4): `cv.photo` is rejected until uploads exist;
+`settings.render_command` is CLI-only and dropped (warning when it names overlay files);
+the engine runs from an empty working directory, so custom theme folders and template
+overrides never resolve.
 
 ### Exports and tasks
 
@@ -122,7 +130,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}` |
+| POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}`; `413` over 256 KB |
 | POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[]}`; with `primary_content`, also checks the locale structural invariant |
 | GET | /internal/schema | rendercv JSON schema |
 | GET | /healthz | `{status, engine_version}` |

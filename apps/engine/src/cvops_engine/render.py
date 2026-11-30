@@ -1,0 +1,162 @@
+"""Validate untrusted rendercv YAML and turn it into Typst source.
+
+Everything here treats the YAML as hostile input (RISKS R4):
+
+* rendercv resolves several things against the process working directory: custom theme
+  folders (whose ``__init__.py`` it imports), Jinja template overrides and relative file
+  paths. ``ensure_empty_workdir`` must run before the first render.
+* ``cv.photo`` accepts any existing path, including absolute ones, and URLs that rendercv
+  would download. Photos are rejected until uploads exist.
+* ``settings.render_command`` is CLI-only (output paths, overlay files on disk); it is
+  dropped, with a warning when it points to overlay files (``design``/``locale``).
+"""
+
+import os
+import pathlib
+import tempfile
+from dataclasses import asdict, dataclass
+
+from rendercv.exception import (
+    RenderCVInternalError,
+    RenderCVUserError,
+    RenderCVUserValidationError,
+    RenderCVValidationError,
+)
+from rendercv.renderer.templater.templater import render_full_template
+from rendercv.schema.models.rendercv_model import RenderCVModel
+from rendercv.schema.rendercv_model_builder import (
+    build_rendercv_dictionary,
+    build_rendercv_model_from_commented_map,
+)
+
+MAX_CONTENT_BYTES = 256 * 1024
+
+
+class ContentTooLargeError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Diagnostic:
+    severity: str  # "error" | "warning"
+    path: str | None  # e.g. "cv.sections.experience[0].start_date"
+    message: str
+    line: int | None = None  # 1-based, when known
+    column: int | None = None
+    end_line: int | None = None
+    end_column: int | None = None
+
+    def as_dict(self) -> dict:
+        return {k: v for k, v in asdict(self).items() if v is not None}
+
+
+@dataclass(frozen=True)
+class RenderResult:
+    typst: str | None
+    diagnostics: list[Diagnostic]
+
+    @property
+    def valid(self) -> bool:
+        return not any(d.severity == "error" for d in self.diagnostics)
+
+
+def ensure_empty_workdir() -> pathlib.Path:
+    """Move the process into a fresh empty directory (see module docstring)."""
+    cwd = pathlib.Path.cwd()
+    if cwd.name.startswith("cvops-engine-") and not any(cwd.iterdir()):
+        return cwd
+    empty = pathlib.Path(tempfile.mkdtemp(prefix="cvops-engine-"))
+    os.chdir(empty)
+    return empty
+
+
+def _format_path(location: tuple | None) -> str | None:
+    if not location:
+        return None
+    out = ""
+    for part in location:
+        if isinstance(part, int) or (isinstance(part, str) and part.isdigit()):
+            out += f"[{part}]"
+        else:
+            out += f".{part}" if out else str(part)
+    return out
+
+
+def _from_rendercv(error: RenderCVValidationError) -> Diagnostic:
+    start, end = error.yaml_location or (None, None)
+    return Diagnostic(
+        severity="error",
+        path=_format_path(error.schema_location),
+        message=error.message,
+        line=start[0] if start else None,
+        column=start[1] if start else None,
+        end_line=end[0] if end else None,
+        end_column=end[1] if end else None,
+    )
+
+
+def _line_of(mapping, key) -> int | None:
+    try:
+        return mapping.lc.key(key)[0] + 1
+    except (AttributeError, KeyError, TypeError):
+        return None
+
+
+def _sanitize(document) -> list[Diagnostic]:
+    """Reject or strip fields that reach the filesystem or network."""
+    diagnostics: list[Diagnostic] = []
+
+    cv = document.get("cv")
+    if isinstance(cv, dict) and cv.get("photo") not in (None, ""):
+        diagnostics.append(
+            Diagnostic("error", "cv.photo", "Photos are not supported yet.", _line_of(cv, "photo"))
+        )
+
+    settings = document.get("settings")
+    if isinstance(settings, dict) and "render_command" in settings:
+        used = settings["render_command"]
+        if isinstance(used, dict) and any(used.get(k) for k in ("design", "locale")):
+            diagnostics.append(
+                Diagnostic(
+                    "warning",
+                    "settings.render_command",
+                    "settings.render_command only applies to the rendercv CLI and is ignored.",
+                    _line_of(settings, "render_command"),
+                )
+            )
+        del settings["render_command"]
+    return diagnostics
+
+
+def _build_model(content: str) -> tuple[RenderCVModel | None, list[Diagnostic]]:
+    if len(content.encode("utf-8")) > MAX_CONTENT_BYTES:
+        raise ContentTooLargeError(f"content exceeds {MAX_CONTENT_BYTES} bytes")
+    try:
+        document, _ = build_rendercv_dictionary(content)
+    except RenderCVUserValidationError as e:
+        return None, [_from_rendercv(v) for v in e.validation_errors]
+    except (RenderCVUserError, RenderCVInternalError, AttributeError, TypeError):
+        return None, [
+            Diagnostic("error", None, "The document must be a YAML mapping with a `cv` key.")
+        ]
+
+    diagnostics = _sanitize(document)
+    if any(d.severity == "error" for d in diagnostics):
+        return None, diagnostics
+    try:
+        model = build_rendercv_model_from_commented_map(document, input_file_path=None)
+    except RenderCVUserValidationError as e:
+        return None, diagnostics + [_from_rendercv(v) for v in e.validation_errors]
+    return model, diagnostics
+
+
+def validate(content: str) -> RenderResult:
+    _, diagnostics = _build_model(content)
+    return RenderResult(typst=None, diagnostics=diagnostics)
+
+
+def render_typst(content: str) -> RenderResult:
+    model, diagnostics = _build_model(content)
+    if model is None:
+        return RenderResult(typst=None, diagnostics=diagnostics)
+    return RenderResult(typst=render_full_template(model, "typst"), diagnostics=diagnostics)
