@@ -303,6 +303,8 @@ export default function CvPage({ id }: { id: string }) {
   if (!cv || initial === null) return null
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length
+  // Edits not yet autosaved count as changes too.
+  const cleanVersion = base.version !== null && !base.dirty && state === 'saved' ? base.version : null
 
   return (
     <div className="cv-page">
@@ -326,11 +328,12 @@ export default function CvPage({ id }: { id: string }) {
         <span className={`save-state ${state}`} role="status">
           {STATUS[state]}
         </span>
+        {/* Without changes since the latest version the draft is that version: export it by number. */}
         <ExportMenu
           cvId={cv.id}
           locale={cv.primary_locale}
-          version="draft"
-          label="Export draft"
+          version={cleanVersion ?? 'draft'}
+          label={cleanVersion === null ? 'Export draft' : `Export v${cleanVersion}`}
           before={async () => errorCount === 0 && (await flush())}
         />
         {base.version !== null && base.dirty && (
