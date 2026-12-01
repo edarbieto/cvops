@@ -1,7 +1,10 @@
-"""Command-line entrypoint: `cvops-engine http`."""
+"""Command-line entrypoint: `cvops-engine http` or `cvops-engine worker`."""
 
 import argparse
+import logging
 import os
+import signal
+import sys
 
 import uvicorn
 
@@ -14,7 +17,13 @@ def main(argv: list[str] | None = None) -> None:
     http.add_argument("--host", default=os.environ.get("ENGINE_HOST", "0.0.0.0"))
     http.add_argument("--port", type=int, default=int(os.environ.get("ENGINE_PORT", "8000")))
 
+    worker = sub.add_parser("worker", help="run queued tasks from PostgreSQL")
+    worker.add_argument(
+        "--concurrency", type=int, default=int(os.environ.get("WORKER_CONCURRENCY", "2"))
+    )
+
     args = parser.parse_args(argv)
+    log_level = os.environ.get("ENGINE_LOG_LEVEL", "info")
 
     if args.command == "http":
         uvicorn.run(
@@ -22,5 +31,37 @@ def main(argv: list[str] | None = None) -> None:
             factory=True,
             host=args.host,
             port=args.port,
-            log_level=os.environ.get("ENGINE_LOG_LEVEL", "info").lower(),
+            log_level=log_level.lower(),
         )
+    elif args.command == "worker":
+        _run_worker(args.concurrency, log_level)
+
+
+def _run_worker(concurrency: int, log_level: str) -> None:
+    from cvops_engine.worker import Worker
+
+    logging.basicConfig(
+        level=log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        sys.exit("DATABASE_URL is required")
+
+    w = Worker(database_url, concurrency=concurrency)
+    stopping = False
+
+    def on_signal(signum: int, _frame: object) -> None:
+        nonlocal stopping
+        if not stopping:
+            stopping = True
+            logging.getLogger(__name__).info("signal %d: stopping after current tasks", signum)
+            w.request_stop()
+
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+    w.start()
+    w.wait()
+
+
+if __name__ == "__main__":
+    main()

@@ -42,6 +42,22 @@ Mechanics:
   `running` tasks whose `locked_at` is older than the kind's timeout.
 - Retention: finished tasks older than 30 days are deleted by a periodic job.
 
+### Implementation notes (M3)
+
+- Enqueue: `apps/api/internal/tasks`. `NOTIFY tasks_new` carries the task id; workers
+  only use it as a wake-up signal. `max_attempts` per kind is set by the API (3 for both).
+- Worker: `apps/engine/src/cvops_engine/queue.py` and `worker.py`, started with
+  `cvops-engine worker`. `WORKER_CONCURRENCY` threads (default 2), each with its own
+  connection; one listener thread holds `LISTEN tasks_new` and runs the reaper and the
+  retention purge every minute.
+- Per-kind policy in the worker: export lock timeout 2 min, retry backoff 10 s doubling;
+  translate 5 min and 30 s. Backoff is capped at 1 h.
+- Finishing or failing a task only updates a row still `running` under the same
+  `locked_by`, so a worker whose lock was reaped cannot overwrite the next run.
+- `tasks_done` is notified when a task reaches `done` or `failed` (not on a retry).
+- A handler raising `PermanentError`, or a kind with no handler, fails the task without
+  retrying.
+
 ### Positive consequences
 
 - One datastore to back up; task history is queryable SQL.

@@ -39,6 +39,24 @@ services:
       - ../apps/engine/src:/app/src:ro
       - ../apps/engine/typst-packages:/app/typst-packages:ro
 
+  # No hot reload: restart it after engine changes (`docker compose -f deploy/compose.dev.yaml restart engine-worker`).
+  engine-worker:
+    build:
+      context: ../apps/engine
+      target: dev
+    command: ["python", "-m", "cvops_engine.cli", "worker"]
+    environment:
+      PYTHONPATH: /app/src
+      DATABASE_URL: postgres://cvops:cvops@postgres:5432/cvops?sslmode=disable
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      ENGINE_LOG_LEVEL: info
+    volumes:
+      - ../apps/engine/src:/app/src:ro
+      - ../apps/engine/typst-packages:/app/typst-packages:ro
+    depends_on:
+      api:
+        condition: service_started
+
   api:
     image: golang:1.26
     working_dir: /src
