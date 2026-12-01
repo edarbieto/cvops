@@ -143,9 +143,10 @@ cvops/
 
 ## Cross-cutting concerns
 
-- **Security:** engine is never exposed; Typst compilation runs without access to the
-  local filesystem beyond bundled assets and without network access; CV content cannot
-  reference local file paths. Session cookies are `HttpOnly`, `Secure`, `SameSite=Lax`;
+- **Security:** engine is never exposed and sits on an internal-only network; Typst
+  compilation runs in a resource-limited child process with an empty root, no secrets
+  in its environment and no network ([ADR-011](adr/011-sandboxed-typst-compilation.md));
+  CV content cannot reference local file paths. Session cookies are `HttpOnly`, `Secure`, `SameSite=Lax`;
   unsafe methods require an `Origin` check.
 - **Rate limiting:** in-memory token bucket per user in `api` (single instance) for
   preview, exports and translations.
@@ -170,3 +171,4 @@ cvops/
 | [008](adr/008-translation-providers.md) | Pluggable translation providers, DeepL first |
 | [009](adr/009-license.md) | AGPL-3.0 license |
 | [010](adr/010-self-hosted-deployment.md) | docker compose self-hosting, SPA embedded in API, local artifact storage |
+| [011](adr/011-sandboxed-typst-compilation.md) | Typst compiled in a resource-limited child process, engine on an internal network |

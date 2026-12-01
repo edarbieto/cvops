@@ -1,5 +1,8 @@
 # Development stack with hot reload. Start with `make dev` from the repository root.
 # Host ports: web 5173, api 18080, postgres 55432. The engine is internal only.
+# Networks (ADR-011): engine-http and engine-worker sit only on `engine`, which has no
+# route to the internet; postgres and api join both, since publishing ports and OAuth
+# need the default network.
 name: cvops-dev
 
 services:
@@ -18,6 +21,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    networks: [default, engine]
 
   engine-http:
     build:
@@ -38,6 +42,7 @@ services:
     volumes:
       - ../apps/engine/src:/app/src:ro
       - ../apps/engine/typst-packages:/app/typst-packages:ro
+    networks: [engine]
 
   # No hot reload: restart it after engine changes (`docker compose -f deploy/compose.dev.yaml restart engine-worker`).
   engine-worker:
@@ -56,6 +61,7 @@ services:
       - artifacts:/data/artifacts
       - ../apps/engine/src:/app/src:ro
       - ../apps/engine/typst-packages:/app/typst-packages:ro
+    networks: [engine]
     depends_on:
       api:
         condition: service_started
@@ -85,6 +91,7 @@ services:
       - artifacts:/data/artifacts:ro
       - go-mod:/go/pkg/mod
       - go-build:/root/.cache/go-build
+    networks: [default, engine]
     depends_on:
       postgres:
         condition: service_healthy
@@ -106,6 +113,10 @@ services:
       - web-node-modules:/app/node_modules
     depends_on:
       - api
+
+networks:
+  engine:
+    internal: true
 
 volumes:
   artifacts:

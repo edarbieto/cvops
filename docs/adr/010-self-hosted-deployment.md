@@ -47,6 +47,8 @@ Chosen option: **A**.
 - Images published to GHCR with semver tags; upgrade = bump tag + `docker compose up -d`.
 - Backups: documented `pg_dump` cron example; artifacts excluded.
 - Containers run as non-root with read-only root filesystems where possible.
+- `engine-http` and `engine-worker` sit only on an `internal: true` network with
+  `postgres` and `api`; no route to the internet ([ADR-011](011-sandboxed-typst-compilation.md)).
 
 ### Positive consequences
 
@@ -82,4 +84,4 @@ SSE fan-out and rate limiting out of process).
 
 ## Links
 
-- [ADR-003](003-postgres-task-queue.md), [ADR-009](009-license.md)
+- [ADR-003](003-postgres-task-queue.md), [ADR-009](009-license.md), [ADR-011](011-sandboxed-typst-compilation.md)
