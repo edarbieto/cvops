@@ -24,12 +24,13 @@ UI decisions.
 |-----------|---------|--------|
 | **M0** | Plan, ADRs, contracts, skeleton, preview spike | ✅ Done |
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
-| **M2** | Editor & history: write a CV with live preview, version it, diff it | Demo pending |
-| **M3** | Outputs & tracking: export, import, applications, share links | |
+| **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
+| **M3** | Outputs & tracking: export, import, applications, share links | Next |
 | **M4** | Locales & launch: parallel EN/ES with translation, self-host package | |
 
 **Later (post-MVP):** Microsoft login · LibreTranslate and LLM providers · application
-status timeline · cover letter per application · S3-compatible storage · multi-arch images.
+status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
+UI design pass (layout, typography, dark mode polish of the editor, history and form views).
 
 ---
 
@@ -54,7 +55,7 @@ to an empty dashboard.
 ✅ Closed 2026-11-30: GitHub sign-in verified end to end. Google needs an HTTPS redirect
 URI, so its live check moves to M4 together with the HTTPS self-host guide.
 
-## M2 — Editor & history
+## M2 — Editor & history ✅
 
 - [x] Engine `/internal/render/typst` and `/internal/validate`, diagnostics mapped to YAML paths; runs with an empty working dir, no input path, photo URLs rejected, 256 KB limit 🔒
 - [x] API: preview proxy with per-user rate limit
@@ -68,6 +69,9 @@ URI, so its live check moves to M4 together with the HTTPS self-host guide.
 
 **Done when:** the maintainer edits their real CV with live preview, saves v1 and v2, and
 reads the diff between them.
+
+✅ Closed 2026-12-01: approved by the maintainer. Functional; visual design deferred to
+the UI design pass (Later).
 
 ## M3 — Outputs & tracking
 
