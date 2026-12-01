@@ -1,8 +1,14 @@
 package httpserver
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,6 +16,7 @@ import (
 
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
+	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 )
 
 type linkBody struct {
@@ -142,5 +149,171 @@ func TestShareLinksAreIsolatedAndDeletedWithTheirCV(t *testing.T) {
 	var left int
 	if err := hs.pool.QueryRow(context.Background(), "SELECT count(*) FROM share_links").Scan(&left); err != nil || left != 0 {
 		t.Fatalf("share links left: %d %v", left, err)
+	}
+}
+
+// visit makes an anonymous request from peer (ip:port), optionally through a proxy.
+func (hs *harness) visit(path, peer, forwardedFor string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("GET", path, nil)
+	r.RemoteAddr = peer
+	if forwardedFor != "" {
+		r.Header.Set("X-Forwarded-For", forwardedFor)
+	}
+	rec := httptest.NewRecorder()
+	hs.h.ServeHTTP(rec, r)
+	return rec
+}
+
+// storeArtifact does what engine-worker does for an export of the CV's latest version in
+// locale "en": writes the file and records the artifact.
+func (hs *harness) storeArtifact(cvID, format, mediaType string, data []byte) {
+	hs.t.Helper()
+	rel := "sh/" + uuid.NewString() + "." + format
+	if err := os.MkdirAll(filepath.Join(hs.artifactsDir, "sh"), 0o755); err != nil {
+		hs.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hs.artifactsDir, rel), data, 0o644); err != nil {
+		hs.t.Fatal(err)
+	}
+	_, err := hs.pool.Exec(context.Background(), `
+		INSERT INTO artifacts (id, content_sha256, format, engine_version, path, media_type, size_bytes, expires_at)
+		SELECT $1, vc.content_sha256, $2, '9.9', $3, $4, $5, now() + interval '1 day'
+		FROM cv_versions v JOIN cv_version_contents vc ON vc.version_id = v.id AND vc.locale = 'en'
+		WHERE v.cv_id = $6 ORDER BY v.number DESC LIMIT 1`, uuid.New(), format, rel, mediaType, len(data), cvID)
+	if err != nil {
+		hs.t.Fatal(err)
+	}
+}
+
+func zipPages(t *testing.T, pages ...string) []byte {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for i, p := range pages {
+		f, _ := zw.CreateHeader(&zip.FileHeader{Name: "page-" + strconv.Itoa(i+1) + ".png", Method: zip.Store})
+		_, _ = f.Write([]byte(p))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func checkPublicHeaders(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	for k, want := range map[string]string{
+		"X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+	} {
+		if got := rec.Header().Get(k); got != want {
+			t.Errorf("%s = %q, want %q", k, got, want)
+		}
+	}
+}
+
+const visitor = "203.0.113.9:5000"
+
+func TestPublicShareViewer(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID := hs.cvWithVersions(1)
+	link := decode[linkBody](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/share-links", `{"locale":"en"}`), http.StatusCreated)
+	base := "/api/v1/public/" + link.Token
+
+	// Files not generated yet: visitors wait.
+	for _, p := range []string{base, base + "/pages/1", base + "/download"} {
+		rec := hs.visit(p, visitor, "")
+		if rec.Code != http.StatusAccepted || rec.Header().Get("Retry-After") == "" || !strings.Contains(rec.Body.String(), "generating") {
+			t.Fatalf("%s before generation: %d %s", p, rec.Code, rec.Body)
+		}
+		checkPublicHeaders(t, rec)
+	}
+	if got := hs.queuedExports(); len(got) != 2 {
+		t.Fatalf("visits queued duplicates: %v", got)
+	}
+
+	hs.storeArtifact(cvID, "png", "application/zip", zipPages(t, "PNG-1", "PNG-2"))
+	hs.storeArtifact(cvID, "pdf", "application/pdf", []byte("%PDF-shared"))
+
+	ready := hs.visit(base, visitor, "")
+	if ready.Code != http.StatusOK || ready.Body.String() != `{"locale":"en","pages":2,"status":"ready","version":1}`+"\n" {
+		t.Fatalf("ready: %d %s", ready.Code, ready.Body)
+	}
+	checkPublicHeaders(t, ready)
+	for n, want := range map[string]string{"1": "PNG-1", "2": "PNG-2"} {
+		rec := hs.visit(base+"/pages/"+n, visitor, "")
+		if rec.Code != http.StatusOK || rec.Body.String() != want || rec.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("page %s: %d %q %s", n, rec.Code, rec.Body, rec.Header().Get("Content-Type"))
+		}
+	}
+	for _, p := range []string{"3", "0", "x"} {
+		if rec := hs.visit(base+"/pages/"+p, visitor, ""); rec.Code != http.StatusNotFound {
+			t.Errorf("page %s = %d", p, rec.Code)
+		}
+	}
+	pdf := hs.visit(base+"/download", visitor, "")
+	if pdf.Code != http.StatusOK || pdf.Body.String() != "%PDF-shared" ||
+		pdf.Header().Get("Content-Disposition") != `attachment; filename="cv-v1-en.pdf"` {
+		t.Fatalf("download: %d %q %v", pdf.Code, pdf.Body, pdf.Header())
+	}
+
+	// Only metadata visits count, and the owner sees them.
+	links := decode[struct{ Items []linkBody }](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/share-links", ""), http.StatusOK)
+	if links.Items[0].ViewCount != 2 {
+		t.Errorf("view_count = %d, want 2 (pages and downloads do not count)", links.Items[0].ViewCount)
+	}
+
+	// A new version: the "latest" link follows it and queues its files.
+	d := decode[draftBody](t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/drafts/en", `{"content":"v2","if_revision":1}`), http.StatusOK)
+	hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"locale":"en","message":"m","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`)
+	if rec := hs.visit(base, visitor, ""); rec.Code != http.StatusAccepted {
+		t.Fatalf("after v2: %d %s", rec.Code, rec.Body)
+	}
+	if got := hs.queuedExports(); len(got) != 4 || !strings.HasSuffix(got[2], "cv-v2-en.pdf") {
+		t.Fatalf("queued after v2: %v", got)
+	}
+
+	// Disabled, unknown and malformed tokens are indistinguishable.
+	hs.api("PATCH", "/api/v1/share-links/"+link.ID, `{"enabled":false}`)
+	var bodies []string
+	for _, p := range []string{base, base + "/download", "/api/v1/public/AAAAAAAAAAAAAAAAAAAAAA", "/api/v1/public/x';--"} {
+		rec := hs.visit(p, visitor, "")
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s = %d", p, rec.Code)
+		}
+		checkPublicHeaders(t, rec)
+		bodies = append(bodies, rec.Body.String())
+	}
+	for _, b := range bodies[1:] {
+		if b != bodies[0] {
+			t.Errorf("404 bodies differ: %q vs %q", b, bodies[0])
+		}
+	}
+}
+
+func TestPublicShareRateLimitPerVisitor(t *testing.T) {
+	defer func(f func() *ratelimit.Limiter) { newShareLimiter = f }(newShareLimiter)
+	newShareLimiter = func() *ratelimit.Limiter { return ratelimit.New(0.001, 3) }
+	hs := newHarness(t, config.SignupOpen)
+	path := "/api/v1/public/AAAAAAAAAAAAAAAAAAAAAA"
+
+	for i := 0; i < 3; i++ {
+		hs.visit(path, visitor, "")
+	}
+	limited := hs.visit(path, visitor, "")
+	if limited.Code != http.StatusTooManyRequests || limited.Header().Get("Retry-After") == "" {
+		t.Fatalf("4th request: %d", limited.Code)
+	}
+	checkPublicHeaders(t, limited)
+	// An untrusted peer cannot dodge the limit with a forged header…
+	if rec := hs.visit(path, visitor, "198.51.100.7"); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("forged X-Forwarded-For = %d", rec.Code)
+	}
+	// …while visitors behind the trusted proxy (10.0.0.0/8 in the harness) are told apart.
+	for i := 0; i < 3; i++ {
+		if rec := hs.visit(path, "10.0.0.2:443", "198.51.100.7"); rec.Code != http.StatusNotFound {
+			t.Fatalf("proxied visitor request %d = %d", i, rec.Code)
+		}
+	}
+	if rec := hs.visit(path, "10.0.0.2:443", "198.51.100.8"); rec.Code != http.StatusNotFound {
+		t.Errorf("another proxied visitor = %d", rec.Code)
 	}
 }

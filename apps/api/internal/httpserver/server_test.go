@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -23,6 +24,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbtest"
 	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/exports"
+	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 	"github.com/edarbieto/cvops/apps/api/internal/shares"
@@ -62,7 +64,12 @@ type harness struct {
 	pool         *pgxpool.Pool
 	events       *tasks.Events
 	artifactsDir string
+	shareLimiter *ratelimit.Limiter
 }
+
+// newShareLimiter builds the per-IP limiter of public share endpoints; tests of the limit
+// itself swap it for a tight one.
+var newShareLimiter = func() *ratelimit.Limiter { return ratelimit.New(1000, 1000) }
 
 // fakeEngine answers like engine-http: typst for any content except "bad".
 func (hs *harness) fakeEngine() *httptest.Server {
@@ -103,7 +110,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	cfg := config.Config{PublicURL: pub, SignupMode: mode, SignupAllowlist: allowlist}
 	idp := &fakeProvider{id: auth.Identity{Subject: "42", Email: "octo@example.org", EmailVerified: true, Name: "Octo"}}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}, pool: pool, artifactsDir: t.TempDir()}
+	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}, pool: pool, artifactsDir: t.TempDir(), shareLimiter: newShareLimiter()}
 	eng := engine.New(hs.fakeEngine().URL)
 	hs.events = tasks.NewEvents(pool, logger)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -116,7 +123,10 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		CVs:          cvs.New(pool, eng, logger),
 		Exports:      exports.New(pool, eng, hs.events, hs.artifactsDir, 24*time.Hour, logger),
 		Applications: applications.New(pool, logger),
-		Shares:       shares.New(pool, publicURL, logger),
+		Shares: shares.New(pool, shares.Options{
+			PublicURL: publicURL, ArtifactsDir: hs.artifactsDir, ArtifactTTL: 24 * time.Hour,
+			Limiter: hs.shareLimiter, ClientIP: httpx.ClientIP([]netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}),
+		}, logger),
 		Assets:       assets.New("http://127.0.0.1:1", logger),
 		PublicOrigin: publicURL,
 		Version:      "test",

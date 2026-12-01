@@ -12,6 +12,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -24,26 +25,38 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbgen"
 	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
+	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 )
 
 // Formats generated for every shared version: pages to view and a PDF to download.
 var sharedFormats = []string{"png", "pdf"}
 
+// Options configure the handlers.
+type Options struct {
+	PublicURL    string        // PUBLIC_URL: share URLs are PublicURL + "/s/" + token
+	ArtifactsDir string        // where engine-worker writes exports (read-only here)
+	ArtifactTTL  time.Duration // expiry extension for files of links being visited
+	// Limiter and ClientIP rate-limit the public endpoints per visitor address.
+	Limiter  *ratelimit.Limiter
+	ClientIP func(*http.Request) netip.Addr
+}
+
 // Handlers implement /api/v1/cvs/{cvId}/share-links, /api/v1/share-links/{id} and the
 // public /api/v1/public/{token} endpoints.
 type Handlers struct {
-	pool      *pgxpool.Pool
-	q         *dbgen.Queries
-	publicURL string
-	logger    *slog.Logger
+	pool   *pgxpool.Pool
+	q      *dbgen.Queries
+	opt    Options
+	logger *slog.Logger
 }
 
-// New creates the handlers. publicURL is the address users open (PUBLIC_URL).
-func New(pool *pgxpool.Pool, publicURL string, logger *slog.Logger) *Handlers {
-	return &Handlers{pool: pool, q: dbgen.New(pool), publicURL: strings.TrimSuffix(publicURL, "/"), logger: logger}
+// New creates the handlers.
+func New(pool *pgxpool.Pool, opt Options, logger *slog.Logger) *Handlers {
+	opt.PublicURL = strings.TrimSuffix(opt.PublicURL, "/")
+	return &Handlers{pool: pool, q: dbgen.New(pool), opt: opt, logger: logger}
 }
 
-// Register mounts the owner routes on mux, wrapped with auth.RequireUser.
+// Register mounts the owner routes (auth.RequireUser) and the public ones.
 func (h *Handlers) Register(mux *http.ServeMux) {
 	for pattern, fn := range map[string]http.HandlerFunc{
 		"GET /api/v1/cvs/{cvId}/share-links":  h.list,
@@ -52,6 +65,13 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 		"DELETE /api/v1/share-links/{id}":     h.delete,
 	} {
 		mux.HandleFunc(pattern, auth.RequireUser(fn))
+	}
+	for pattern, fn := range map[string]http.HandlerFunc{
+		"GET /api/v1/public/{token}":           h.view,
+		"GET /api/v1/public/{token}/pages/{n}": h.page,
+		"GET /api/v1/public/{token}/download":  h.downloadPDF,
+	} {
+		mux.HandleFunc(pattern, h.public(fn))
 	}
 }
 
@@ -72,7 +92,7 @@ func (h *Handlers) toJSON(l dbgen.GetShareLinkRow) linkJSON {
 		version = &l.VersionNumber.Int32
 	}
 	return linkJSON{
-		ID: l.ID, Token: l.Token, URL: h.publicURL + "/s/" + l.Token, Locale: l.Locale,
+		ID: l.ID, Token: l.Token, URL: h.opt.PublicURL + "/s/" + l.Token, Locale: l.Locale,
 		Version: version, Enabled: l.Enabled, ViewCount: l.ViewCount, CreatedAt: l.CreatedAt,
 	}
 }

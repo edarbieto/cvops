@@ -20,6 +20,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/httpserver"
+	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 	"github.com/edarbieto/cvops/apps/api/internal/shares"
@@ -87,7 +88,11 @@ func run() error {
 			CVs:          cvs.New(pool, engineClient, logger),
 			Exports:      exports.New(pool, engineClient, taskEvents, cfg.ArtifactsDir, cfg.ArtifactTTL, logger),
 			Applications: applications.New(pool, logger),
-			Shares:       shares.New(pool, cfg.PublicURL.String(), logger),
+			// Share-link visitors: a viewer loads the metadata, each page and the PDF.
+			Shares: shares.New(pool, shares.Options{
+				PublicURL: cfg.PublicURL.String(), ArtifactsDir: cfg.ArtifactsDir, ArtifactTTL: cfg.ArtifactTTL,
+				Limiter: ratelimit.New(1, 60), ClientIP: httpx.ClientIP(cfg.TrustedProxies),
+			}, logger),
 			Assets:       assets.New(cfg.EngineURL, logger),
 			PublicOrigin: cfg.PublicOrigin(),
 			Version:      version,

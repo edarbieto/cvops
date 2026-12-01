@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -63,6 +64,7 @@ func TestLoadOverrides(t *testing.T) {
 		"GITHUB_CLIENT_SECRET":   "secret",
 		"ARTIFACTS_DIR":          "/tmp/a",
 		"ARTIFACT_TTL":           "24h",
+		"TRUSTED_PROXIES":        " 172.16.0.0/12, 10.0.0.7 ,::1",
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -75,6 +77,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.ArtifactsDir != "/tmp/a" || cfg.ArtifactTTL != 24*time.Hour {
 		t.Fatalf("artifacts: %q %v", cfg.ArtifactsDir, cfg.ArtifactTTL)
+	}
+	if fmt.Sprint(cfg.TrustedProxies) != "[172.16.0.0/12 10.0.0.7/32 ::1/128]" {
+		t.Fatalf("trusted proxies: %v", cfg.TrustedProxies)
 	}
 	if !cfg.SecureCookies() || !cfg.GitHub.Enabled() || cfg.Google.Enabled() {
 		t.Fatalf("secure=%v github=%v google=%v", cfg.SecureCookies(), cfg.GitHub.Enabled(), cfg.Google.Enabled())
@@ -93,6 +98,7 @@ func TestLoadInvalid(t *testing.T) {
 		"half credential": required(map[string]string{"GOOGLE_CLIENT_ID": "id"}),
 		"artifact ttl":    required(map[string]string{"ARTIFACT_TTL": "7d"}),
 		"zero ttl":        required(map[string]string{"ARTIFACT_TTL": "0s"}),
+		"trusted proxies": required(map[string]string{"TRUSTED_PROXIES": "10.0.0.0/8,proxy.local"}),
 	}
 	for name, env := range cases {
 		if _, err := Load(lookupFrom(env)); err == nil {

@@ -155,8 +155,9 @@ Rules:
 | POST | /api/v1/cvs/{cvId}/share-links | Create `{locale, version?: n\|null}` → `201 ShareLink`; a null or absent `version` follows the latest version with content in that locale | owner |
 | PATCH | /api/v1/share-links/{id} | `{enabled?, version?: n\|null, locale?}` → `ShareLink` | owner |
 | DELETE | /api/v1/share-links/{id} | Revoke → `204` | owner |
-| GET | /api/v1/public/{token} | `{title, locale, version, typst}` for in-browser preview | public |
-| GET | /api/v1/public/{token}/download | PDF download (pre-generated on link create / version change); `202` + `Retry-After` while generating | public |
+| GET | /api/v1/public/{token} | `{status: "ready", version, locale, pages}`; counts a view | public |
+| GET | /api/v1/public/{token}/pages/{n} | Page `n` (1-based) as `image/png` | public |
+| GET | /api/v1/public/{token}/download | The PDF, as `cv-v<n>-<locale>.pdf` | public |
 
 `ShareLink`: `{id, token, url, locale, version (number, or null for latest), enabled,
 view_count, created_at}`. Rules:
@@ -167,8 +168,19 @@ view_count, created_at}`. Rules:
   it shows, attributed to the owner, unless identical exports are cached or already queued.
 - A link owned by another user is `404 SHARE_LINK_NOT_FOUND`.
 
-Public endpoints are rate-limited per IP and return `404` for disabled or unknown tokens
-(no distinction). Tokens are 128-bit random, URL-safe.
+Public endpoints:
+- Visitors never receive Typst; the owner's source is not compiled in their browser
+  (ADR-011). The CV title is not exposed.
+- While the PNG or PDF of the version shown is being generated, they answer
+  `202 {status: "generating"}` with `Retry-After`. A missing or expiring file is queued
+  again for the owner, and every visit extends the files' expiry.
+- They are rate-limited per client IP (`429 RATE_LIMITED` with `Retry-After`). Behind a
+  reverse proxy, set `TRUSTED_PROXIES` so the visitor's address is read from
+  `X-Forwarded-For`.
+- Every response carries `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`
+  and `Cache-Control: no-store`, so a disabled link stops working at once.
+- Unknown, disabled and malformed tokens get the same `404 NOT_FOUND`. Tokens are 128-bit
+  random, base64url (22 characters).
 
 ## Internal engine API (not exposed)
 

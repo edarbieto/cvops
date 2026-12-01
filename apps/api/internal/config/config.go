@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -44,6 +45,10 @@ type Config struct {
 
 	ArtifactsDir string        // ARTIFACTS_DIR, default "/data/artifacts": exports written by engine-worker
 	ArtifactTTL  time.Duration // ARTIFACT_TTL, default "168h": how long an unused export is kept
+
+	// TRUSTED_PROXIES: comma-separated IPs or CIDRs of reverse proxies whose
+	// X-Forwarded-For is believed when telling visitors apart (per-IP rate limits).
+	TrustedProxies []netip.Prefix
 
 	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
@@ -101,6 +106,22 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 			errs = append(errs, fmt.Errorf("ARTIFACT_TTL must be a positive duration such as 168h, got %q", v))
 		}
 		cfg.ArtifactTTL = d
+	}
+
+	for _, entry := range strings.Split(get("TRUSTED_PROXIES"), ",") {
+		if entry = strings.TrimSpace(entry); entry == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(entry)
+		if err != nil {
+			addr, aerr := netip.ParseAddr(entry)
+			if aerr != nil {
+				errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %q is not an IP address or CIDR", entry))
+				continue
+			}
+			p = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, p.Masked())
 	}
 
 	if cfg.DatabaseURL == "" {

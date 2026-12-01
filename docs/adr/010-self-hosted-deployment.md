@@ -42,7 +42,9 @@ Chosen option: **A**.
 - Configuration exclusively via environment (`deploy/.env.example`): `PUBLIC_URL`,
   `DATABASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
   `SIGNUP_MODE`, `SIGNUP_ALLOWLIST`, `TRANSLATION_PROVIDER`, `DEEPL_API_KEY`,
-  `ARTIFACTS_DIR`, `ARTIFACT_TTL`, `WORKER_CONCURRENCY`, `SOURCE_CODE_URL`.
+  `ARTIFACTS_DIR`, `ARTIFACT_TTL`, `WORKER_CONCURRENCY`, `SOURCE_CODE_URL`,
+  `TRUSTED_PROXIES` (the reverse proxy's address, so per-IP limits on public share links
+  see visitors instead of the proxy).
 - Migrations run automatically on `api` start (goose, advisory-locked).
 - Images published to GHCR with semver tags; upgrade = bump tag + `docker compose up -d`.
 - Backups: documented `pg_dump` cron example; artifacts excluded.
