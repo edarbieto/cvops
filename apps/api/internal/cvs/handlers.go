@@ -48,6 +48,7 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 	for pattern, fn := range map[string]http.HandlerFunc{
 		"GET /api/v1/cvs":                                      h.list,
 		"POST /api/v1/cvs":                                     h.create,
+		"POST /api/v1/cvs/import":                              h.importYAML,
 		"GET /api/v1/cvs/{cvId}":                               h.get,
 		"PATCH /api/v1/cvs/{cvId}":                             h.update,
 		"DELETE /api/v1/cvs/{cvId}":                            h.delete,
@@ -204,26 +205,88 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 		content = sample
 	}
 
-	var cv dbgen.Cv
-	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
-		q := h.q.WithTx(tx)
-		var err error
-		if cv, err = q.CreateCV(r.Context(), dbgen.CreateCVParams{
-			ID: uuid.Must(uuid.NewV7()), UserID: user.ID, Title: title, PrimaryLocale: req.PrimaryLocale,
-		}); err != nil {
-			return err
-		}
-		if err := q.CreateCVLocale(r.Context(), dbgen.CreateCVLocaleParams{CvID: cv.ID, Locale: cv.PrimaryLocale}); err != nil {
-			return err
-		}
-		_, err = q.CreateDraft(r.Context(), dbgen.CreateDraftParams{CvID: cv.ID, Locale: cv.PrimaryLocale, Content: content})
-		return err
-	})
+	cv, err := h.createCV(r.Context(), user.ID, title, req.PrimaryLocale, content)
 	if err != nil {
 		h.internalError(w, r, "create cv", err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, toCV(cv, nil, 0))
+}
+
+// createCV stores a CV with its primary locale and a first draft holding content.
+func (h *Handlers) createCV(ctx context.Context, userID uuid.UUID, title, locale, content string) (dbgen.Cv, error) {
+	var cv dbgen.Cv
+	err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
+		q := h.q.WithTx(tx)
+		var err error
+		if cv, err = q.CreateCV(ctx, dbgen.CreateCVParams{
+			ID: uuid.Must(uuid.NewV7()), UserID: userID, Title: title, PrimaryLocale: locale,
+		}); err != nil {
+			return err
+		}
+		if err := q.CreateCVLocale(ctx, dbgen.CreateCVLocaleParams{CvID: cv.ID, Locale: cv.PrimaryLocale}); err != nil {
+			return err
+		}
+		_, err = q.CreateDraft(ctx, dbgen.CreateDraftParams{CvID: cv.ID, Locale: cv.PrimaryLocale, Content: content})
+		return err
+	})
+	return cv, err
+}
+
+// importYAML creates a CV from an uploaded rendercv YAML file. The content is checked by
+// the engine and stored as the draft even when invalid, so it can be fixed in the editor;
+// the response carries the validation report.
+func (h *Handlers) importYAML(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Title         string `json:"title"`
+		PrimaryLocale string `json:"primary_locale"`
+		Content       string `json:"content"`
+	}
+	if !httpx.DecodeJSON(w, r, maxBody, &req) {
+		return
+	}
+	title, ok := validTitle(w, req.Title)
+	if !ok {
+		return
+	}
+	if !localePattern.MatchString(req.PrimaryLocale) {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "LOCALE_INVALID", "primary_locale must be a language tag like en, es or pt-BR")
+		return
+	}
+	content := normalizeYAML(req.Content)
+	if contentTooLarge(w, content) {
+		return
+	}
+	check, err := h.engine.Validate(r.Context(), content)
+	if errors.Is(err, engine.ErrContentTooLarge) {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "CONTENT_TOO_LARGE", "YAML exceeds 256 KB")
+		return
+	} else if err != nil {
+		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
+		httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
+		return
+	}
+	user, _ := auth.UserFrom(r.Context())
+	cv, err := h.createCV(r.Context(), user.ID, title, req.PrimaryLocale, content)
+	if err != nil {
+		h.internalError(w, r, "import cv", err)
+		return
+	}
+	diagnostics := check.Diagnostics
+	if len(diagnostics) == 0 {
+		diagnostics = []byte("[]")
+	}
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+		"cv": toCV(cv, nil, 0), "valid": check.Valid, "diagnostics": diagnostics,
+	})
+}
+
+// normalizeYAML drops a UTF-8 byte order mark and converts CRLF/CR line endings to LF, as
+// files saved on Windows often have them.
+func normalizeYAML(s string) string {
+	s = strings.TrimPrefix(s, "\ufeff")
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
 }
 
 func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {

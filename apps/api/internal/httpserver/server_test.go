@@ -74,7 +74,11 @@ func (hs *harness) fakeEngine() *httptest.Server {
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/internal/validate" {
-			_ = json.NewEncoder(w).Encode(map[string]any{"valid": req.Content != "bad", "diagnostics": []any{}, "engine_version": "9.9"})
+			diagnostics := []any{}
+			if req.Content == "bad" {
+				diagnostics = append(diagnostics, map[string]any{"severity": "error", "path": "cv", "message": "nope", "line": 1})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"valid": req.Content != "bad", "diagnostics": diagnostics, "engine_version": "9.9"})
 			return
 		}
 		if r.URL.Path == "/internal/sample" {

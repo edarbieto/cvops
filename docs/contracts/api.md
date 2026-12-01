@@ -47,7 +47,7 @@
 |--------|------|---------|------|
 | GET | /api/v1/cvs | `{items: Cv[]}`; active first, then archived; most recently edited first | owner |
 | POST | /api/v1/cvs | Create CV `{title, primary_locale, content?}` → `201 Cv`; without `content` the draft starts from the engine's sample in that language | owner |
-| POST | /api/v1/cvs/import | Create CV from uploaded rendercv YAML `{title, primary_locale, content}`; validated by engine | owner |
+| POST | /api/v1/cvs/import | Create CV from an uploaded rendercv YAML `{title, primary_locale, content}` → `201 {cv, valid, diagnostics[]}`; a leading BOM is dropped and line endings become LF; the engine validates it, and invalid content is still imported as the draft so it can be fixed in the editor (`502 ENGINE_UNAVAILABLE` creates nothing) | owner |
 | GET | /api/v1/cvs/{cvId} | CV detail | owner |
 | PATCH | /api/v1/cvs/{cvId} | `{title?, archived?}` → `Cv` | owner |
 | DELETE | /api/v1/cvs/{cvId} | Delete CV with all versions, links, JDs | owner |

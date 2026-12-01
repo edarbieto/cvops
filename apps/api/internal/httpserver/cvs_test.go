@@ -144,3 +144,66 @@ func TestCVsAreIsolatedBetweenUsers(t *testing.T) {
 		}
 	}
 }
+
+type importResp struct {
+	CV          cvBody `json:"cv"`
+	Valid       bool   `json:"valid"`
+	Diagnostics []struct {
+		Severity string `json:"severity"`
+		Message  string `json:"message"`
+		Line     int    `json:"line"`
+	} `json:"diagnostics"`
+}
+
+func importBody(title, locale, content string) string {
+	b, _ := json.Marshal(map[string]string{"title": title, "primary_locale": locale, "content": content})
+	return string(b)
+}
+
+func TestImportYAML(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+
+	ok := decode[importResp](t, hs.api("POST", "/api/v1/cvs/import", importBody("Mine", "es", "\ufeffcv:\r\n  name: Jane\r\n")), http.StatusCreated)
+	if !ok.Valid || len(ok.Diagnostics) != 0 || ok.CV.Title != "Mine" || ok.CV.PrimaryLocale != "es" {
+		t.Fatalf("valid import: %+v", ok)
+	}
+	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+ok.CV.ID+"/drafts/es", ""), http.StatusOK)
+	if d.Content != "cv:\n  name: Jane\n" {
+		t.Fatalf("normalized content: %q", d.Content)
+	}
+
+	// Invalid content is imported anyway so it can be fixed in the editor.
+	bad := decode[importResp](t, hs.api("POST", "/api/v1/cvs/import", importBody("Old", "en", "bad")), http.StatusCreated)
+	if bad.Valid || len(bad.Diagnostics) != 1 || bad.Diagnostics[0].Message != "nope" || bad.Diagnostics[0].Line != 1 {
+		t.Fatalf("invalid import: %+v", bad)
+	}
+	if d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+bad.CV.ID+"/drafts/en", ""), http.StatusOK); d.Content != "bad" {
+		t.Fatalf("invalid draft: %q", d.Content)
+	}
+
+	for body, want := range map[string]string{
+		importBody("", "en", "cv: {}"):                                "TITLE_INVALID",
+		importBody("x", "english", "cv: {}"):                          "LOCALE_INVALID",
+		importBody("x", "en", strings.Repeat("y", 256*1024+1)):        "CONTENT_TOO_LARGE",
+		importBody("x", "en", "\ufeff"+strings.Repeat("y", 256*1024)): "", // the BOM does not count
+	} {
+		rec := hs.api("POST", "/api/v1/cvs/import", body)
+		if want == "" {
+			if rec.Code != http.StatusCreated {
+				t.Errorf("%.30s: %d %s", body, rec.Code, rec.Body)
+			}
+		} else if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%.30s: %d %s, want %s", body, rec.Code, rec.Body, want)
+		}
+	}
+
+	before := len(decode[struct{ Items []cvBody }](t, hs.api("GET", "/api/v1/cvs", ""), http.StatusOK).Items)
+	hs.engineDown.Store(true)
+	if rec := hs.api("POST", "/api/v1/cvs/import", importBody("x", "en", "cv: {}")); rec.Code != http.StatusBadGateway {
+		t.Errorf("engine down = %d", rec.Code)
+	}
+	if after := len(decode[struct{ Items []cvBody }](t, hs.api("GET", "/api/v1/cvs", ""), http.StatusOK).Items); after != before {
+		t.Errorf("engine down created a CV: %d → %d", before, after)
+	}
+}
