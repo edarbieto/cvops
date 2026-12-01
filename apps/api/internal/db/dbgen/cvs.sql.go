@@ -108,7 +108,8 @@ func (q *Queries) DeleteCV(ctx context.Context, arg DeleteCVParams) (int64, erro
 const getCV = `-- name: GetCV :one
 SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at,
        (SELECT array_agg(l.locale ORDER BY l.locale <> c.primary_locale, l.locale)
-        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales
+        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales,
+       coalesce((SELECT max(v.number) FROM cv_versions v WHERE v.cv_id = c.id), 0)::int AS latest_version
 FROM cvs c
 WHERE c.id = $1 AND c.user_id = $2
 `
@@ -127,6 +128,7 @@ type GetCVRow struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	Locales       []string
+	LatestVersion int32
 }
 
 func (q *Queries) GetCV(ctx context.Context, arg GetCVParams) (GetCVRow, error) {
@@ -141,14 +143,19 @@ func (q *Queries) GetCV(ctx context.Context, arg GetCVParams) (GetCVRow, error) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Locales,
+		&i.LatestVersion,
 	)
 	return i, err
 }
 
 const getDraft = `-- name: GetDraft :one
-SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at
+SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at,
+       coalesce(v.number, 0)::int AS base_version_number,
+       (d.base_version_id IS NULL OR d.content IS DISTINCT FROM vc.content)::boolean AS dirty
 FROM cv_drafts d
 JOIN cvs c ON c.id = d.cv_id
+LEFT JOIN cv_versions v ON v.id = d.base_version_id
+LEFT JOIN cv_version_contents vc ON vc.version_id = d.base_version_id AND vc.locale = d.locale
 WHERE d.cv_id = $1 AND d.locale = $2 AND c.user_id = $3
 `
 
@@ -158,9 +165,20 @@ type GetDraftParams struct {
 	UserID uuid.UUID
 }
 
-func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (CvDraft, error) {
+type GetDraftRow struct {
+	CvID              uuid.UUID
+	Locale            string
+	Content           string
+	BaseVersionID     pgtype.UUID
+	Revision          int64
+	UpdatedAt         time.Time
+	BaseVersionNumber int32
+	Dirty             bool
+}
+
+func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (GetDraftRow, error) {
 	row := q.db.QueryRow(ctx, getDraft, arg.CvID, arg.Locale, arg.UserID)
-	var i CvDraft
+	var i GetDraftRow
 	err := row.Scan(
 		&i.CvID,
 		&i.Locale,
@@ -168,6 +186,8 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (CvDraft, er
 		&i.BaseVersionID,
 		&i.Revision,
 		&i.UpdatedAt,
+		&i.BaseVersionNumber,
+		&i.Dirty,
 	)
 	return i, err
 }
@@ -175,7 +195,8 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (CvDraft, er
 const listCVs = `-- name: ListCVs :many
 SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at,
        (SELECT array_agg(l.locale ORDER BY l.locale <> c.primary_locale, l.locale)
-        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales
+        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales,
+       coalesce((SELECT max(v.number) FROM cv_versions v WHERE v.cv_id = c.id), 0)::int AS latest_version
 FROM cvs c
 WHERE c.user_id = $1
 ORDER BY c.archived_at IS NOT NULL, c.updated_at DESC
@@ -190,6 +211,7 @@ type ListCVsRow struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	Locales       []string
+	LatestVersion int32
 }
 
 func (q *Queries) ListCVs(ctx context.Context, userID uuid.UUID) ([]ListCVsRow, error) {
@@ -210,6 +232,7 @@ func (q *Queries) ListCVs(ctx context.Context, userID uuid.UUID) ([]ListCVsRow, 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Locales,
+			&i.LatestVersion,
 		); err != nil {
 			return nil, err
 		}

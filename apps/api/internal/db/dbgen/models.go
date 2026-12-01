@@ -36,6 +36,30 @@ type CvLocale struct {
 	CreatedAt time.Time
 }
 
+type CvVersion struct {
+	ID              uuid.UUID
+	CvID            uuid.UUID
+	Number          int32
+	Message         string
+	CommittedLocale string
+	EngineVersion   string
+	CreatedAt       time.Time
+}
+
+type CvVersionContent struct {
+	VersionID         uuid.UUID
+	Locale            string
+	Content           pgtype.Text
+	ContentSha256     []byte
+	Origin            string
+	TranslationStatus string
+	LeafOrigins       []byte
+	NeedsReview       []byte
+	Provider          pgtype.Text
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type Identity struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID

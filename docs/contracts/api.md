@@ -65,18 +65,21 @@ malformed ID, is `404 CV_NOT_FOUND`.
 |--------|------|---------|------|
 | GET | /api/v1/cvs/{cvId}/drafts/{locale} | `Draft` | owner |
 | PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
-| DELETE | /api/v1/cvs/{cvId}/drafts/{locale} | Discard draft (reset to base version) | owner |
+| DELETE | /api/v1/cvs/{cvId}/drafts/{locale}?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
 | GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per-locale translation status) | owner |
-| POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message}` → `201 {number, tasks[]}` | owner |
+| POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message, if_revision}` → `201 {number, tasks[]}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`) | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + per-locale status, `needs_review` | owner |
-| GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | YAML content of one locale | owner |
-| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy version content into draft `{locale}` | owner |
+| GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `{content}` of one locale | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy version content into the draft `{locale, if_revision}` → `Draft`; the base stays the latest version, so the restore is an unsaved change | owner |
 | POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/retry | Re-enqueue failed translation | owner |
 | POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/review | Mark `needs_review` paths as reviewed `{paths[]}` | owner |
 
 `Draft`: `{locale, content, revision, base_version, dirty, updated_at}`. `revision` starts at
 1 and grows on every save; it is the optimistic-concurrency token. Drafts are stored as
 typed, valid or not (max 256 KB).
+
+Saving a version keeps the draft content and makes the new version its base (`dirty` becomes
+false). `Version`: `{number, message, committed_locale, engine_version, created_at, locales[]}`.
 
 Diffs are computed client-side from two content responses (ADR-006).
 
@@ -141,7 +144,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}`; `413` over 256 KB |
-| POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[]}`; with `primary_content`, also checks the locale structural invariant |
+| POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[], engine_version}`; with `primary_content`, also checks the locale structural invariant |
 | GET | /internal/assets/manifest | Vendored Typst packages and bundled fonts by family |
 | GET | /internal/assets/{path} | One file from the manifest; anything else `404` |
 | POST | /internal/sample | `{name, locale}` → `{content}`: starter YAML in that language (CLI-only settings removed) |
@@ -165,12 +168,14 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | 403 | FORBIDDEN | Also: unsafe method without a matching `Origin` header |
 | 401 | AUTH_REQUIRED | No valid session |
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |
-| 403 | FORBIDDEN | Resource belongs to another user |
-| 404 | NOT_FOUND | Resource does not exist (or is not visible) |
+| 404 | NOT_FOUND, CV_NOT_FOUND, DRAFT_NOT_FOUND, VERSION_NOT_FOUND | Resource does not exist or belongs to another user (never 403, so IDs leak nothing) |
 | 409 | DRAFT_CONFLICT | Draft changed since `if_revision` |
 | 409 | VERSION_NOTHING_TO_SAVE | Draft identical to base version |
+| 409 | NO_BASE_VERSION | Discard requested before the first version |
+| 409 | CONTENT_PENDING | Version content of a locale still being translated |
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |
+| 422 | TITLE_INVALID, LOCALE_INVALID, MESSAGE_INVALID | Field out of range |
 | 422 | LOCALE_STRUCTURE_MISMATCH | Secondary-locale save changes structure |
 | 422 | LOCALE_UNSUPPORTED | Locale not supported by translation provider |
 | 429 | RATE_LIMITED | Too many requests |

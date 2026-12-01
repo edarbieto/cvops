@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from cvops_engine import engine_version
 from cvops_engine.http import create_app
 
 
@@ -36,6 +37,7 @@ def test_validate_endpoint() -> None:
     body = client.post("/internal/validate", json={"content": "cv:\n  photo: /etc/passwd\n"}).json()
     assert body["valid"] is False
     assert body["diagnostics"][0]["path"] == "cv.photo"
+    assert body["engine_version"] == engine_version()
 
 
 def test_oversized_content_returns_413() -> None:

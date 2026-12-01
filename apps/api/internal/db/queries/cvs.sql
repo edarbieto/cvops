@@ -16,7 +16,8 @@ RETURNING *;
 -- name: ListCVs :many
 SELECT c.*,
        (SELECT array_agg(l.locale ORDER BY l.locale <> c.primary_locale, l.locale)
-        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales
+        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales,
+       coalesce((SELECT max(v.number) FROM cv_versions v WHERE v.cv_id = c.id), 0)::int AS latest_version
 FROM cvs c
 WHERE c.user_id = $1
 ORDER BY c.archived_at IS NOT NULL, c.updated_at DESC;
@@ -24,7 +25,8 @@ ORDER BY c.archived_at IS NOT NULL, c.updated_at DESC;
 -- name: GetCV :one
 SELECT c.*,
        (SELECT array_agg(l.locale ORDER BY l.locale <> c.primary_locale, l.locale)
-        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales
+        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales,
+       coalesce((SELECT max(v.number) FROM cv_versions v WHERE v.cv_id = c.id), 0)::int AS latest_version
 FROM cvs c
 WHERE c.id = $1 AND c.user_id = $2;
 
@@ -42,9 +44,13 @@ RETURNING *;
 DELETE FROM cvs WHERE id = $1 AND user_id = $2;
 
 -- name: GetDraft :one
-SELECT d.*
+SELECT d.*,
+       coalesce(v.number, 0)::int AS base_version_number,
+       (d.base_version_id IS NULL OR d.content IS DISTINCT FROM vc.content)::boolean AS dirty
 FROM cv_drafts d
 JOIN cvs c ON c.id = d.cv_id
+LEFT JOIN cv_versions v ON v.id = d.base_version_id
+LEFT JOIN cv_version_contents vc ON vc.version_id = d.base_version_id AND vc.locale = d.locale
 WHERE d.cv_id = $1 AND d.locale = $2 AND c.user_id = $3;
 
 -- name: SaveDraft :one

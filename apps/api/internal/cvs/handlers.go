@@ -46,13 +46,19 @@ func New(pool *pgxpool.Pool, e *engine.Client, logger *slog.Logger) *Handlers {
 // Register mounts the routes on mux, wrapped with auth.RequireUser.
 func (h *Handlers) Register(mux *http.ServeMux) {
 	for pattern, fn := range map[string]http.HandlerFunc{
-		"GET /api/v1/cvs":                        h.list,
-		"POST /api/v1/cvs":                       h.create,
-		"GET /api/v1/cvs/{cvId}":                 h.get,
-		"PATCH /api/v1/cvs/{cvId}":               h.update,
-		"DELETE /api/v1/cvs/{cvId}":              h.delete,
-		"GET /api/v1/cvs/{cvId}/drafts/{locale}": h.getDraft,
-		"PUT /api/v1/cvs/{cvId}/drafts/{locale}": h.saveDraft,
+		"GET /api/v1/cvs":                                      h.list,
+		"POST /api/v1/cvs":                                     h.create,
+		"GET /api/v1/cvs/{cvId}":                               h.get,
+		"PATCH /api/v1/cvs/{cvId}":                             h.update,
+		"DELETE /api/v1/cvs/{cvId}":                            h.delete,
+		"GET /api/v1/cvs/{cvId}/drafts/{locale}":               h.getDraft,
+		"PUT /api/v1/cvs/{cvId}/drafts/{locale}":               h.saveDraft,
+		"DELETE /api/v1/cvs/{cvId}/drafts/{locale}":            h.discardDraft,
+		"GET /api/v1/cvs/{cvId}/versions":                      h.listVersions,
+		"POST /api/v1/cvs/{cvId}/versions":                     h.createVersion,
+		"GET /api/v1/cvs/{cvId}/versions/{n}":                  h.getVersion,
+		"GET /api/v1/cvs/{cvId}/versions/{n}/content/{locale}": h.getVersionContent,
+		"POST /api/v1/cvs/{cvId}/versions/{n}/restore":         h.restoreVersion,
 	} {
 		mux.HandleFunc(pattern, auth.RequireUser(fn))
 	}
@@ -66,13 +72,21 @@ type cvJSON struct {
 	ArchivedAt    *time.Time `json:"archived_at"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
-	LatestVersion *int       `json:"latest_version"` // versions arrive in M2 slice 4
+	LatestVersion *int32     `json:"latest_version"`
 }
 
-func toCV(c dbgen.Cv, locales []string) cvJSON {
+// optionalNumber maps the SQL "0 = none" convention for version numbers to null.
+func optionalNumber(n int32) *int32 {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+func toCV(c dbgen.Cv, locales []string, latestVersion int32) cvJSON {
 	out := cvJSON{
 		ID: c.ID, Title: c.Title, PrimaryLocale: c.PrimaryLocale, Locales: locales,
-		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, LatestVersion: optionalNumber(latestVersion),
 	}
 	if out.Locales == nil {
 		out.Locales = []string{c.PrimaryLocale}
@@ -87,16 +101,15 @@ type draftJSON struct {
 	Locale      string    `json:"locale"`
 	Content     string    `json:"content"`
 	Revision    int64     `json:"revision"`
-	BaseVersion *int      `json:"base_version"`
+	BaseVersion *int32    `json:"base_version"`
 	Dirty       bool      `json:"dirty"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-func toDraft(d dbgen.CvDraft) draftJSON {
-	// Without a base version every draft is unsaved work.
+func toDraft(d dbgen.GetDraftRow) draftJSON {
 	return draftJSON{
 		Locale: d.Locale, Content: d.Content, Revision: d.Revision,
-		Dirty: !d.BaseVersionID.Valid, UpdatedAt: d.UpdatedAt,
+		BaseVersion: optionalNumber(d.BaseVersionNumber), Dirty: d.Dirty, UpdatedAt: d.UpdatedAt,
 	}
 }
 
@@ -152,7 +165,7 @@ func (h *Handlers) list(w http.ResponseWriter, r *http.Request) {
 		out = append(out, toCV(dbgen.Cv{
 			ID: c.ID, UserID: c.UserID, Title: c.Title, PrimaryLocale: c.PrimaryLocale,
 			ArchivedAt: c.ArchivedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-		}, c.Locales))
+		}, c.Locales, c.LatestVersion))
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
 }
@@ -210,7 +223,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "create cv", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, toCV(cv, nil))
+	httpx.WriteJSON(w, http.StatusCreated, toCV(cv, nil, 0))
 }
 
 func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +242,7 @@ func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, toCV(dbgen.Cv{
 		ID: c.ID, UserID: c.UserID, Title: c.Title, PrimaryLocale: c.PrimaryLocale,
 		ArchivedAt: c.ArchivedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-	}, c.Locales))
+	}, c.Locales, c.LatestVersion))
 }
 
 func (h *Handlers) update(w http.ResponseWriter, r *http.Request) {
@@ -282,7 +295,7 @@ func (h *Handlers) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handlers) loadDraft(ctx context.Context, w http.ResponseWriter, r *http.Request, id uuid.UUID) (dbgen.CvDraft, bool) {
+func (h *Handlers) loadDraft(ctx context.Context, w http.ResponseWriter, r *http.Request, id uuid.UUID) (dbgen.GetDraftRow, bool) {
 	d, err := h.q.GetDraft(ctx, dbgen.GetDraftParams{CvID: id, Locale: r.PathValue("locale"), UserID: userID(r)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteError(w, http.StatusNotFound, "DRAFT_NOT_FOUND", "no draft for this CV and locale")
@@ -324,17 +337,20 @@ func (h *Handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var saved dbgen.CvDraft
+	var saved dbgen.GetDraftRow
 	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		q := h.q.WithTx(tx)
-		var err error
-		saved, err = q.SaveDraft(r.Context(), dbgen.SaveDraftParams{
+		if _, err := q.SaveDraft(r.Context(), dbgen.SaveDraftParams{
 			Content: *req.Content, UserID: userID(r), CvID: id, Locale: r.PathValue("locale"), IfRevision: *req.IfRevision,
-		})
-		if err != nil {
+		}); err != nil {
 			return err
 		}
-		return q.TouchCV(r.Context(), id)
+		if err := q.TouchCV(r.Context(), id); err != nil {
+			return err
+		}
+		var err error
+		saved, err = q.GetDraft(r.Context(), dbgen.GetDraftParams{CvID: id, Locale: r.PathValue("locale"), UserID: userID(r)})
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Either the draft does not exist (404) or someone saved first (409).

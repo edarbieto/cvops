@@ -93,7 +93,7 @@ erDiagram
 |--------|------|-------------|-------|
 | cv_id, locale | uuid, text | PK, FK cv_locales ON DELETE CASCADE | |
 | content | text | NOT NULL | YAML as typed |
-| base_version_id | uuid | FK cv_versions, NULL | NULL before first version (FK added with `cv_versions`) |
+| base_version_id | uuid | FK cv_versions ON DELETE SET NULL, NULL | NULL before first version |
 | revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency token, +1 per save |
 | updated_at | timestamptz | NOT NULL | |
 

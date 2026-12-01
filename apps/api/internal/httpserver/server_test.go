@@ -64,6 +64,10 @@ func (hs *harness) fakeEngine() *httptest.Server {
 		var req struct{ Content, Name, Locale string }
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/internal/validate" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"valid": req.Content != "bad", "diagnostics": []any{}, "engine_version": "9.9"})
+			return
+		}
 		if r.URL.Path == "/internal/sample" {
 			_ = json.NewEncoder(w).Encode(map[string]string{"content": "cv:\n  name: " + req.Name + " (" + req.Locale + ")\n"})
 			return

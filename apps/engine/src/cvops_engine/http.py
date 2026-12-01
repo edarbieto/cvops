@@ -46,7 +46,11 @@ def create_app() -> FastAPI:
             result = await run_in_threadpool(render.validate, req.content)
         except render.ContentTooLargeError:
             return _too_large()
-        return {"valid": result.valid, "diagnostics": [d.as_dict() for d in result.diagnostics]}
+        return {
+            "valid": result.valid,
+            "diagnostics": [d.as_dict() for d in result.diagnostics],
+            "engine_version": engine_version(),
+        }
 
     @app.post("/internal/sample")
     def new_sample(req: SampleRequest) -> dict[str, str]:

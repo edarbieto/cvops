@@ -37,8 +37,9 @@ type RenderResult struct {
 
 // ValidateResult is the engine's answer for /internal/validate.
 type ValidateResult struct {
-	Valid       bool            `json:"valid"`
-	Diagnostics json.RawMessage `json:"diagnostics"`
+	Valid         bool            `json:"valid"`
+	Diagnostics   json.RawMessage `json:"diagnostics"`
+	EngineVersion string          `json:"engine_version"`
 }
 
 // RenderTypst converts CV YAML into Typst source.

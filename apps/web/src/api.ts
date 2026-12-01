@@ -110,3 +110,25 @@ export const renderTypst = (content: string, seq: number) =>
     content,
     seq,
   })
+
+export type Version = {
+  number: number
+  message: string
+  committed_locale: string
+  engine_version: string
+  created_at: string
+  locales: { locale: string; translation_status: string }[]
+}
+
+const draftPath = (id: string, locale: string) => `/cvs/${id}/drafts/${encodeURIComponent(locale)}`
+
+export const listVersions = (id: string) => request<{ items: Version[] }>('GET', `/cvs/${id}/versions`).then((r) => r.items)
+/** Throws CV_INVALID (details.diagnostics), VERSION_NOTHING_TO_SAVE or DRAFT_CONFLICT. */
+export const createVersion = (id: string, locale: string, message: string, ifRevision: number) =>
+  request<{ number: number }>('POST', `/cvs/${id}/versions`, { locale, message, if_revision: ifRevision })
+export const getVersionContent = (id: string, n: number, locale: string) =>
+  request<{ content: string }>('GET', `/cvs/${id}/versions/${n}/content/${encodeURIComponent(locale)}`).then((r) => r.content)
+export const restoreVersion = (id: string, n: number, locale: string, ifRevision: number) =>
+  request<Draft>('POST', `/cvs/${id}/versions/${n}/restore`, { locale, if_revision: ifRevision })
+export const discardDraft = (id: string, locale: string, ifRevision: number) =>
+  request<Draft>('DELETE', `${draftPath(id, locale)}?if_revision=${ifRevision}`)

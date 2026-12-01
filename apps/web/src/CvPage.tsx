@@ -1,5 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, getCv, getDraft, renderTypst, saveDraft, updateCv, type Cv, type RenderDiagnostic } from './api'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  ApiError,
+  createVersion,
+  discardDraft,
+  getCv,
+  getDraft,
+  renderTypst,
+  restoreVersion,
+  saveDraft,
+  updateCv,
+  type Cv,
+  type Draft,
+  type RenderDiagnostic,
+} from './api'
+import HistoryPanel from './HistoryPanel'
 import YamlEditor from './editor/YamlEditor'
 import { Previewer } from './preview/previewer'
 import { navigate } from './router'
@@ -36,9 +50,16 @@ export default function CvPage({ id }: { id: string }) {
   const [previewStale, setPreviewStale] = useState(false)
   const [previewErrors, setPreviewErrors] = useState<string[]>([])
   const [timings, setTimings] = useState<{ last: Timings; medianTotal: number; n: number } | null>(null)
+  const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
+  const [tab, setTab] = useState<'preview' | 'history'>('preview')
+  const [historyKey, setHistoryKey] = useState(0)
+  const [versionMessage, setVersionMessage] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const revision = useRef(0)
   const latest = useRef('')
+  const savedContent = useRef('')
   const saveTimer = useRef<number | undefined>(undefined)
   const previewTimer = useRef<number | undefined>(undefined)
   const previewer = useRef<Previewer | null>(null)
@@ -123,17 +144,27 @@ export default function CvPage({ id }: { id: string }) {
     previewTimer.current = window.setTimeout(runPreview, PREVIEW_DEBOUNCE_MS)
   }, [runPreview])
 
+  /** Replaces the editor content with a draft from the server. */
+  const applyDraft = useCallback(
+    (d: Draft) => {
+      revision.current = d.revision
+      latest.current = d.content
+      savedContent.current = d.content
+      setInitial(d.content)
+      setDocKey((k) => k + 1)
+      setBase({ version: d.base_version, dirty: d.dirty })
+      setState('saved')
+      void runPreview()
+    },
+    [runPreview],
+  )
+
   const load = useCallback(async () => {
     const c = await getCv(id)
     const d = await getDraft(c.id, c.primary_locale)
-    revision.current = d.revision
-    latest.current = d.content
     setCv(c)
-    setInitial(d.content)
-    setDocKey((k) => k + 1)
-    setState('saved')
-    void runPreview()
-  }, [id, runPreview])
+    applyDraft(d)
+  }, [id, applyDraft])
 
   useEffect(() => {
     // Data fetch on mount: state is only set after the requests resolve.
@@ -142,13 +173,16 @@ export default function CvPage({ id }: { id: string }) {
   }, [load])
 
   const save = useCallback(
-    async (text: string, ifRevision: number) => {
-      if (!cv) return
+    async (text: string, ifRevision: number): Promise<boolean> => {
+      if (!cv) return false
       setState('saving')
       try {
         const d = await saveDraft(cv.id, cv.primary_locale, text, ifRevision)
         revision.current = d.revision
+        savedContent.current = text
+        setBase({ version: d.base_version, dirty: d.dirty })
         setState(latest.current === text ? 'saved' : 'pending')
+        return true
       } catch (err) {
         if (err instanceof ApiError && err.code === 'DRAFT_CONFLICT') {
           revision.current = Number(err.details.revision)
@@ -156,6 +190,7 @@ export default function CvPage({ id }: { id: string }) {
         } else {
           setState('error')
         }
+        return false
       }
     },
     [cv],
@@ -176,9 +211,72 @@ export default function CvPage({ id }: { id: string }) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [state])
 
+  /** Persists pending edits now; version actions always work on the saved draft. */
+  async function flush(): Promise<boolean> {
+    window.clearTimeout(saveTimer.current)
+    if (state === 'conflict') return false
+    if (latest.current === savedContent.current) return true
+    return save(latest.current, revision.current)
+  }
+
+  async function onSaveVersion(e: FormEvent) {
+    e.preventDefault()
+    if (!cv || !versionMessage?.trim()) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      if (!(await flush())) return
+      const v = await createVersion(cv.id, cv.primary_locale, versionMessage, revision.current)
+      setBase({ version: v.number, dirty: false })
+      setCv({ ...cv, latest_version: v.number })
+      setVersionMessage(null)
+      setHistoryKey((k) => k + 1)
+      setNotice({ kind: 'info', text: `Saved v${v.number}.` })
+    } catch (err) {
+      const text =
+        err instanceof ApiError && err.code === 'CV_INVALID'
+          ? 'Fix the errors in the YAML before saving a version.'
+          : (err as Error).message
+      setNotice({ kind: 'error', text })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function replaceDraft(action: () => Promise<Draft>, done: string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      if (!(await flush())) return
+      applyDraft(await action())
+      setHistoryKey((k) => k + 1)
+      setNotice({ kind: 'info', text: done })
+    } catch (err) {
+      setNotice({ kind: 'error', text: (err as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function onRestore(n: number) {
+    if (!cv || !confirm(`Replace the draft with v${n}? Your current draft is kept in history only if it was saved as a version.`)) return
+    void replaceDraft(
+      () => restoreVersion(cv.id, n, cv.primary_locale, revision.current),
+      `Restored v${n} into the draft. Save a version to keep it.`,
+    )
+  }
+
+  function onDiscard() {
+    if (!cv || base.version === null || !confirm(`Discard all changes since v${base.version}?`)) return
+    void replaceDraft(() => discardDraft(cv.id, cv.primary_locale, revision.current), `Draft reset to v${base.version}.`)
+  }
+
+  const draftText = useCallback(() => latest.current, [])
+
   const onChange = useCallback(
     (text: string) => {
       latest.current = text
+      setBase((b) => (b.dirty ? b : { ...b, dirty: true }))
       lastEdit.current = performance.now()
       schedulePreview()
       setState((s) => (s === 'conflict' || s === 'saving' ? s : 'pending'))
@@ -214,10 +312,51 @@ export default function CvPage({ id }: { id: string }) {
         <button type="button" onClick={rename}>
           Rename
         </button>
+        <span className="base-info muted">
+          {base.version === null ? 'no versions yet' : `v${base.version}${base.dirty ? ' + unsaved changes' : ''}`}
+        </span>
         <span className={`save-state ${state}`} role="status">
           {STATUS[state]}
         </span>
+        {base.version !== null && base.dirty && (
+          <button type="button" onClick={onDiscard} disabled={busy}>
+            Discard changes
+          </button>
+        )}
+        {versionMessage === null ? (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setVersionMessage('')}
+            disabled={busy || !base.dirty || errorCount > 0}
+            title={errorCount > 0 ? 'Fix the YAML errors first' : base.dirty ? undefined : 'No changes since the last version'}
+          >
+            Save version
+          </button>
+        ) : (
+          <form className="version-form" onSubmit={onSaveVersion}>
+            <input
+              autoFocus
+              aria-label="Version message"
+              placeholder="What changed? e.g. Tailored for backend roles"
+              maxLength={500}
+              value={versionMessage}
+              onChange={(e) => setVersionMessage(e.target.value)}
+            />
+            <button type="submit" className="primary" disabled={busy || !versionMessage.trim()}>
+              Save v{(cv.latest_version ?? 0) + 1}
+            </button>
+            <button type="button" onClick={() => setVersionMessage(null)}>
+              Cancel
+            </button>
+          </form>
+        )}
       </div>
+      {notice && (
+        <p className={notice.kind === 'error' ? 'alert' : 'notice'} role="status">
+          {notice.text}
+        </p>
+      )}
       {state === 'conflict' && (
         <div className="alert">
           This draft was saved from another tab or device.{' '}
@@ -249,14 +388,39 @@ export default function CvPage({ id }: { id: string }) {
           </footer>
         </section>
         <section className="pane preview">
-          <div className={`paper-scroll${previewStale ? ' stale' : ''}`}>
+          <nav className="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')}>
+              Preview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'history'}
+              onClick={() => {
+                setTab('history')
+                setHistoryKey((k) => k + 1)
+              }}
+            >
+              History{cv.latest_version ? ` (${cv.latest_version})` : ''}
+            </button>
+          </nav>
+          {tab === 'history' && (
+            <HistoryPanel
+              cvId={cv.id}
+              locale={cv.primary_locale}
+              draft={draftText}
+              refreshKey={historyKey}
+              onRestore={onRestore}
+            />
+          )}
+          <div className={`paper-scroll${previewStale ? ' stale' : ''}`} hidden={tab !== 'preview'}>
             {previewUrl ? (
               <img src={previewUrl} alt="CV preview" onLoad={onPreviewLoad} />
             ) : (
               <p className="muted">Preparing preview…</p>
             )}
           </div>
-          {previewErrors.length > 0 && (
+          {tab === 'preview' && previewErrors.length > 0 && (
             <pre className="alert compile-errors">{previewErrors.join('\n')}</pre>
           )}
           <footer className="pane-foot muted" title="api: YAML→Typst on the server · fonts · compile: Typst in the browser · svg · paint">
