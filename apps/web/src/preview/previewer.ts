@@ -6,11 +6,28 @@ export type PreviewResult =
   | { ok: true; svg: string; timings: { fonts: number; compile: number; svg: number } }
   | { ok: false; errors: string[] }
 
+// One renderer per page: initializing the WASM module twice (e.g. React StrictMode
+// mounting twice) swaps its memory under the first instance.
+let shared: { renderer: ReturnType<typeof createTypstRenderer>; ready: Promise<void> } | null = null
+function sharedRenderer() {
+  if (!shared) {
+    const renderer = createTypstRenderer()
+    shared = { renderer, ready: renderer.init({ getModule: () => rendererWasm }) }
+  }
+  return shared
+}
+
+// The renderer is not re-entrant; SVG rendering runs one call at a time.
+let renderQueue: Promise<unknown> = Promise.resolve()
+function serialized<T>(fn: () => Promise<T>): Promise<T> {
+  const run = renderQueue.then(fn, fn)
+  renderQueue = run.catch(() => undefined)
+  return run
+}
+
 /** Main-thread side of the preview: compiles in a worker, renders SVG here. */
 export class Previewer {
   private worker = new Worker(new URL('./typst.worker.ts', import.meta.url), { type: 'module' })
-  private renderer = createTypstRenderer()
-  private rendererReady = this.renderer.init({ getModule: () => rendererWasm })
   private nextId = 0
   private waiting = new Map<number, (r: CompileResponse) => void>()
 
@@ -35,14 +52,17 @@ export class Previewer {
       this.worker.postMessage({ id, typst })
     })
     if (!res.vector) return { ok: false, errors: res.errors }
-    await this.rendererReady
-    const t0 = performance.now()
+    const { renderer, ready } = sharedRenderer()
+    await ready
     const vector = res.vector
-    const svg = await this.renderer.runWithSession(async (session) => {
-      this.renderer.manipulateData({ renderSession: session, action: 'reset', data: vector })
-      return this.renderer.renderSvg({ renderSession: session })
+    return serialized(async () => {
+      const t0 = performance.now()
+      const svg = await renderer.runWithSession(async (session) => {
+        renderer.manipulateData({ renderSession: session, action: 'reset', data: vector })
+        return renderer.renderSvg({ renderSession: session })
+      })
+      return { ok: true as const, svg, timings: { ...res.timings, svg: performance.now() - t0 } }
     })
-    return { ok: true, svg, timings: { ...res.timings, svg: performance.now() - t0 } }
   }
 
   dispose() {
