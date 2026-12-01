@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import {
+  ApiError,
+  createShareLink,
+  deleteShareLink,
+  listShareLinks,
+  listVersions,
+  updateShareLink,
+  type ShareLink,
+  type Version,
+} from './api'
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+function message(err: unknown) {
+  if (err instanceof ApiError && err.code === 'VERSION_NOT_FOUND') return 'Save a version in that language first.'
+  if (err instanceof ApiError && err.code === 'LOCALE_INVALID') return 'That version has no content in this language.'
+  return err instanceof Error ? err.message : String(err)
+}
+
+type Props = { cvId: string; locales: string[] }
+
+export default function SharePanel({ cvId, locales }: Props) {
+  const [links, setLinks] = useState<ShareLink[] | null>(null)
+  const [versions, setVersions] = useState<Version[]>([])
+  const [locale, setLocale] = useState(locales[0] ?? 'en')
+  const [version, setVersion] = useState('latest')
+  const [copied, setCopied] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    let live = true
+    Promise.all([listShareLinks(cvId), listVersions(cvId)]).then(
+      ([l, v]) => {
+        if (!live) return
+        setLinks(l)
+        setVersions(v)
+      },
+      (e) => live && setError(message(e)),
+    )
+    return () => {
+      live = false
+    }
+  }, [cvId, tick])
+
+  async function act(fn: () => Promise<unknown>) {
+    setError(null)
+    try {
+      await fn()
+      setTick((t) => t + 1)
+    } catch (err) {
+      setError(message(err))
+    }
+  }
+
+  async function copy(link: ShareLink) {
+    await navigator.clipboard.writeText(link.url)
+    setCopied(link.id)
+    setTimeout(() => setCopied((c) => (c === link.id ? null : c)), 1500)
+  }
+
+  const versionOptions = (current: number | null) => (
+    <>
+      <option value="latest">Latest version{versions[0] ? ` (now v${versions[0].number})` : ''}</option>
+      {versions.map((v) => (
+        <option key={v.number} value={v.number}>
+          v{v.number} — {v.message}
+        </option>
+      ))}
+      {current !== null && !versions.some((v) => v.number === current) && <option value={current}>v{current}</option>}
+    </>
+  )
+  const parse = (v: string) => (v === 'latest' ? null : Number(v))
+
+  return (
+    <div className="share-panel">
+      <p className="muted">
+        Anyone with a link can view and download that version of this CV, without signing in. Links are not
+        indexed by search engines, and turning one off stops it at once.
+      </p>
+      <form
+        className="share-new"
+        onSubmit={(e) => {
+          e.preventDefault()
+          act(() => createShareLink(cvId, locale, parse(version)))
+        }}
+      >
+        <select aria-label="Version to share" value={version} onChange={(e) => setVersion(e.target.value)}>
+          {versionOptions(null)}
+        </select>
+        {locales.length > 1 && (
+          <select aria-label="Language to share" value={locale} onChange={(e) => setLocale(e.target.value)}>
+            {locales.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="submit" disabled={versions.length === 0}>
+          Create link
+        </button>
+      </form>
+      {versions.length === 0 && links !== null && <p className="muted">Save a version to share it.</p>}
+      {error && <p className="alert">{error}</p>}
+      <ul className="share-links">
+        {links?.map((l) => (
+          <li key={l.id} className={l.enabled ? undefined : 'disabled'}>
+            <div className="share-url">
+              <input readOnly value={l.url} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" onClick={() => copy(l)} disabled={!l.enabled}>
+                {copied === l.id ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <div className="share-meta">
+              <select
+                aria-label="Shared version"
+                value={l.version ?? 'latest'}
+                onChange={(e) => act(() => updateShareLink(l.id, { version: parse(e.target.value) }))}
+              >
+                {versionOptions(l.version)}
+              </select>
+              <span className="muted">
+                {l.locale} · {l.view_count} view{l.view_count === 1 ? '' : 's'} · since{' '}
+                {dateFormat.format(new Date(l.created_at))}
+              </span>
+              <label className="share-toggle">
+                <input
+                  type="checkbox"
+                  checked={l.enabled}
+                  onChange={(e) => act(() => updateShareLink(l.id, { enabled: e.target.checked }))}
+                />
+                {l.enabled ? 'On' : 'Off'}
+              </label>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => confirm('Delete this link? It stops working for everyone.') && act(() => deleteShareLink(l.id))}
+              >
+                Delete
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

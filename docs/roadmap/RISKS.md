@@ -17,7 +17,7 @@
 | R8 | **Shared provider quota exhaustion** — one user burns the instance's DeepL free tier | Medium | Medium | Translation memory (only changed text is sent); per-user monthly character quota; clear `TRANSLATION_QUOTA_EXCEEDED` error; `TRANSLATION_PROVIDER=none` fallback (all M4) | Maintainer | Open |
 | R9 | **Capacity on 4 cores / 6 GB** — concurrent exports (Typst compile, PNG) starve previews or exhaust memory | Medium | Low | Preview never compiles server-side (done in M2, ADR-004); per-user preview rate limit (M2); separate `engine-http` and `engine-worker` with bounded `WORKER_CONCURRENCY` (done in M3); per-export 30 s / 1 GiB compile budget (done in M3, ADR-011); worker memory limit ≥ `WORKER_CONCURRENCY` × 1 GiB in the production compose (M4); artifact cache by content hash (M3); k6 load check (M4) | Maintainer | Open |
 | R10 | **Auth misconfiguration by operators** — OAuth app setup is error-prone; open signup on a public instance invites abuse | Medium | Medium | Done in M1: startup validation of auth env vars with explicit errors; `SIGNUP_MODE` defaults to `allowlist`. Pending (M4): step-by-step provider registration guide, `.env.example`, Google sign-in verified over HTTPS, rate limits in the security pass | Maintainer | Open |
-| R11 | **Public share link leakage** — CVs contain personal data (phone, email, address) | High | Low | 128-bit random tokens; links disabled/revoked instantly; `noindex` headers on public pages; no enumeration (404 for unknown and disabled); per-IP rate limit (all M3) | Maintainer | Open |
+| R11 | **Public share link leakage** — CVs contain personal data (phone, email, address) | High | Low | Done in M3: 128-bit random tokens; links disabled/revoked instantly (`Cache-Control: no-store`); `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer` on public responses, `noindex` meta in the viewer; no enumeration (one 404 for unknown, disabled and malformed tokens); per-IP rate limit with `TRUSTED_PROXIES`; the CV title is not exposed; visitors get pre-rendered PNG/PDF, never Typst. Pending (M4): the production SPA handler sends `X-Robots-Tag` for `/s/*` | Maintainer | Mitigated |
 | R12 | **License compliance** — missing notices for MIT dependencies and bundled fonts; AGPL §13 source offer | Medium | Low | `THIRD_PARTY_LICENSES.md` kept since M0, updated with each new dependency/font. Pending (M4 license compliance task): license check in CI, footer "Source code" link | Maintainer | Open |
 
 Status values: Open / Mitigated / Closed / Accepted.
@@ -35,7 +35,7 @@ Status values: Open / Mitigated / Closed / Accepted.
 ### M3 — Outputs & tracking (next)
 - **Critical:** R4, R9, R11
 - **Done:** bounded worker concurrency; sandboxed worker compilation (ADR-011); imported YAML validated as untrusted input.
-- **Action:** share-link privacy headers.
+- **Done:** share links with privacy headers, per-IP limits and pre-rendered output.
 
 ### M4 — Locales & launch
 - **Critical:** R1, R3, R4, R7, R8, R10, R12

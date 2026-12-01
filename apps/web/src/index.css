@@ -667,3 +667,77 @@ button.primary {
   display: flex;
   gap: 0.5rem;
 }
+
+.share-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+}
+.share-panel > .muted {
+  font-size: 0.85rem;
+  margin-top: 0;
+}
+.share-new {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.share-links {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+.share-links li {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.share-links li.disabled .share-url input {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.share-url {
+  display: flex;
+  gap: 0.4rem;
+}
+.share-url input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+.share-meta {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+.share-toggle {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  margin-left: auto;
+}
+.public-view .topbar {
+  gap: 1rem;
+}
+.public-view .topbar .muted {
+  margin-right: auto;
+}
+.public-pages {
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 1rem 3rem;
+  background: #8882;
+  min-height: calc(100vh - 3rem);
+}
+.public-pages img {
+  width: min(100%, 52rem);
+  height: auto;
+  background: white;
+  box-shadow: 0 1px 4px #0003;
+}

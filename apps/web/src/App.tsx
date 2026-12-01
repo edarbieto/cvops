@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react'
 import { getMe, type Me } from './api'
 import LoginPage from './LoginPage'
+import PublicViewer from './PublicViewer'
 import Shell from './Shell'
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; me: Me | null }
 
+const shared = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]{22})$/)
+
 export default function App() {
+  // Share links are public: no session lookup, no redirect to the login page.
+  if (shared) return <PublicViewer token={shared[1]} />
+  return <SignedInApp />
+}
+
+function SignedInApp() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const onLoginPage = window.location.pathname === '/login'
 

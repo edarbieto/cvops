@@ -214,3 +214,30 @@ export const createJob = (input: JobInput) => request<JobDescription>('POST', '/
 /** Throws VERSION_REQUIRED when moving past saved without a version. */
 export const updateJob = (id: string, patch: JobInput) => request<JobDescription>('PATCH', `/job-descriptions/${id}`, patch)
 export const deleteJob = (id: string) => request<void>('DELETE', `/job-descriptions/${id}`)
+
+export type ShareLink = {
+  id: string
+  token: string
+  url: string
+  locale: string
+  /** null: always the latest version */
+  version: number | null
+  enabled: boolean
+  view_count: number
+  created_at: string
+}
+
+export const listShareLinks = (cvId: string) =>
+  request<{ items: ShareLink[] }>('GET', `/cvs/${cvId}/share-links`).then((r) => r.items)
+export const createShareLink = (cvId: string, locale: string, version: number | null) =>
+  request<ShareLink>('POST', `/cvs/${cvId}/share-links`, { locale, version })
+export const updateShareLink = (id: string, patch: { enabled?: boolean; version?: number | null; locale?: string }) =>
+  request<ShareLink>('PATCH', `/share-links/${id}`, patch)
+export const deleteShareLink = (id: string) => request<void>('DELETE', `/share-links/${id}`)
+
+export type PublicShare = { status: 'generating' } | { status: 'ready'; version: number; locale: string; pages: number }
+
+/** Anonymous: throws ApiError NOT_FOUND for unknown or disabled links. */
+export const getPublicShare = (token: string) => request<PublicShare>('GET', `/public/${encodeURIComponent(token)}`)
+export const publicPageUrl = (token: string, n: number) => `/api/v1/public/${encodeURIComponent(token)}/pages/${n}`
+export const publicPdfUrl = (token: string) => `/api/v1/public/${encodeURIComponent(token)}/download`

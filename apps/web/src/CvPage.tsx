@@ -15,6 +15,7 @@ import {
 } from './api'
 import ExportMenu from './ExportMenu'
 import HistoryPanel from './HistoryPanel'
+import SharePanel from './SharePanel'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
@@ -55,7 +56,7 @@ export default function CvPage({ id }: { id: string }) {
   const [previewErrors, setPreviewErrors] = useState<string[]>([])
   const [timings, setTimings] = useState<{ last: Timings; medianTotal: number; n: number } | null>(null)
   const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
-  const [tab, setTab] = useState<'preview' | 'history'>('preview')
+  const [tab, setTab] = useState<'preview' | 'history' | 'share'>('preview')
   const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
   const [showProblems, setShowProblems] = useState(false)
   // Mirrors the editor so the form view re-renders on every change.
@@ -457,7 +458,11 @@ export default function CvPage({ id }: { id: string }) {
             >
               History{cv.latest_version ? ` (${cv.latest_version})` : ''}
             </button>
+            <button type="button" role="tab" aria-selected={tab === 'share'} onClick={() => setTab('share')}>
+              Share
+            </button>
           </nav>
+          {tab === 'share' && <SharePanel cvId={cv.id} locales={cv.locales} />}
           {tab === 'history' && (
             <HistoryPanel
               cvId={cv.id}

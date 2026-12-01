@@ -82,7 +82,7 @@ the UI design pass (Later).
 - [x] Worker compiles Typst sandboxed: no network, no filesystem outside its root 🔒
 - [x] Import an existing rendercv YAML with a validation report
 - [x] Job descriptions linked to version + locale, with status; applications list
-- [ ] Share links: create/disable, public viewer + pre-generated PDF (never compiles the owner's Typst in the visitor's browser, ADR-011), per-IP rate limit, `noindex`, 404 for unknown/disabled 🔒
+- [x] Share links: create/disable, public viewer + pre-generated PDF (never compiles the owner's Typst in the visitor's browser, ADR-011), per-IP rate limit, `noindex`, 404 for unknown/disabled 🔒
 
 **Done when:** export a PDF from v2, track an application against v2, and open its share
 link while logged out.
@@ -94,7 +94,7 @@ link while logged out.
 - [ ] UI: locale switcher, translation status, needs-review highlights
 - [ ] `GET /me/export` and `DELETE /me` 🔒
 - [ ] Verify Google sign-in live over HTTPS 🔒
-- [ ] Self-host package: images on GHCR, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒
+- [ ] Self-host package: images on GHCR, SPA served with `X-Robots-Tag: noindex` on `/s/*`, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒
 - [ ] Security pass: engine isolation (non-root, read-only container filesystems, internal-only network and `engine-worker` memory limit ≥ `WORKER_CONCURRENCY` × 1 GiB in the production compose per ADR-011), cookies/CSRF, rate limits, dependency audit 🔒
 - [ ] License compliance: license check in CI, footer "Source code" link (AGPL §13), `THIRD_PARTY_LICENSES.md` audit
 - [ ] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY`
