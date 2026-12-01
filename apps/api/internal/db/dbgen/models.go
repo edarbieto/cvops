@@ -138,6 +138,19 @@ type Task struct {
 	UpdatedAt   time.Time
 }
 
+type TranslationMemory struct {
+	ID         uuid.UUID
+	CvID       uuid.UUID
+	Locale     string
+	SourceHash []byte
+	SourceText string
+	TargetText string
+	Origin     string
+	Provider   pgtype.Text
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type User struct {
 	ID          uuid.UUID
 	Email       string

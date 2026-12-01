@@ -91,7 +91,7 @@ link while logged out.
 
 ## M4 — Locales & launch
 
-- [ ] Translation memory, translatable-leaf map, structural-invariant validation (ADR-007)
+- [x] Translation memory, translatable-leaf map, structural-invariant validation (ADR-007)
 - [ ] DeepL provider with Markdown tag protection; translate task; per-user monthly quota
 - [ ] UI: locale switcher, translation status, needs-review highlights
 - [ ] `GET /me/export` and `DELETE /me` 🔒

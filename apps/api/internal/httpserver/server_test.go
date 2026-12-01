@@ -2,6 +2,8 @@ package httpserver
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -79,7 +81,10 @@ func (hs *harness) fakeEngine() *httptest.Server {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		var req struct{ Content, Name, Locale string }
+		var req struct {
+			Content, Name, Locale string
+			PrimaryContent        *string `json:"primary_content"`
+		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/internal/validate" {
@@ -87,7 +92,11 @@ func (hs *harness) fakeEngine() *httptest.Server {
 			if req.Content == "bad" {
 				diagnostics = append(diagnostics, map[string]any{"severity": "error", "path": "cv", "message": "nope", "line": 1})
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"valid": req.Content != "bad", "diagnostics": diagnostics, "engine_version": "9.9"})
+			body := map[string]any{"valid": req.Content != "bad", "diagnostics": diagnostics, "engine_version": "9.9"}
+			if req.PrimaryContent != nil && req.Content != "bad" {
+				body["structure"] = fakeStructure(req.Content, *req.PrimaryContent)
+			}
+			_ = json.NewEncoder(w).Encode(body)
 			return
 		}
 		if r.URL.Path == "/internal/sample" {
@@ -102,6 +111,25 @@ func (hs *harness) fakeEngine() *httptest.Server {
 	}))
 	hs.t.Cleanup(srv.Close)
 	return srv
+}
+
+// fakeStructure treats the whole primary content as one translatable leaf. Content
+// containing "mismatch" breaks the structure; text after "#" is ignored, so a draft can
+// change without changing its translation.
+func fakeStructure(content, primary string) map[string]any {
+	if strings.Contains(content, "mismatch") {
+		return map[string]any{"valid": false, "translations": []any{},
+			"diagnostics": []any{map[string]any{"severity": "error", "path": "cv.email", "message": "must be the same"}}}
+	}
+	text, _, _ := strings.Cut(content, "#")
+	translations := []any{}
+	if text != primary {
+		sum := sha256.Sum256([]byte(primary))
+		translations = append(translations, map[string]any{
+			"path": "cv.headline", "source_text": primary, "source_hash": hex.EncodeToString(sum[:]), "text": text,
+		})
+	}
+	return map[string]any{"valid": true, "diagnostics": []any{}, "translations": translations}
 }
 
 func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harness {

@@ -62,3 +62,40 @@ SELECT vc.content, vc.translation_status
 FROM cv_versions v
 JOIN cv_version_contents vc ON vc.version_id = v.id
 WHERE v.cv_id = @cv_id AND v.number = @number AND vc.locale = @locale;
+
+-- name: LockCVForVersion :exec
+-- Serializes version saves across the locales of one CV (version numbers, carried content).
+SELECT id FROM cvs WHERE id = $1 FOR UPDATE;
+
+-- name: GetLatestVersionContent :one
+-- The newest version and its content in one locale (every version holds the primary).
+SELECT v.id, vc.content
+FROM cv_versions v
+JOIN cv_version_contents vc ON vc.version_id = v.id AND vc.locale = @locale
+WHERE v.cv_id = @cv_id
+ORDER BY v.number DESC
+LIMIT 1;
+
+-- name: CarryVersionContents :exec
+-- Copies the finished content of every other current locale into a new version.
+INSERT INTO cv_version_contents
+    (version_id, locale, content, content_sha256, origin, translation_status, leaf_origins, needs_review, provider)
+SELECT @to_version_id, vc.locale, vc.content, vc.content_sha256, 'carried', vc.translation_status,
+       vc.leaf_origins, vc.needs_review, vc.provider
+FROM cv_version_contents vc
+JOIN cv_locales l ON l.cv_id = @cv_id AND l.locale = vc.locale
+WHERE vc.version_id = @from_version_id AND vc.locale <> @except_locale AND vc.content IS NOT NULL;
+
+-- name: RememberManualTranslations :exec
+-- Records a secondary-locale save in the translation memory (ADR-007): text that differs
+-- from what the memory holds becomes a manual translation. Hashes must be unique.
+INSERT INTO translation_memory (id, cv_id, locale, source_hash, source_text, target_text, origin)
+SELECT gen_random_uuid(), @cv_id, @locale,
+       unnest(@source_hashes::bytea[]), unnest(@source_texts::text[]), unnest(@target_texts::text[]), 'manual'
+ON CONFLICT (cv_id, locale, source_hash) DO UPDATE
+SET source_text = EXCLUDED.source_text, target_text = EXCLUDED.target_text,
+    origin = 'manual', provider = NULL, updated_at = now()
+WHERE translation_memory.target_text IS DISTINCT FROM EXCLUDED.target_text;
+
+-- name: ListTranslationMemory :many
+SELECT * FROM translation_memory WHERE cv_id = $1 AND locale = $2 ORDER BY source_text;

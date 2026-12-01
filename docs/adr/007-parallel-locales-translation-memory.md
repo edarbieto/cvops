@@ -67,9 +67,12 @@ Chosen option: **A**.
    per-path origins in `leaf_origins`).
 
 **Saving a version in a secondary locale** (version N+1):
-- Engine validates the structural invariant against the base version's primary content.
-- For every leaf that differs from the base content, the memory entry for the primary
-  source hash at that path is upserted with `origin=manual`.
+- Engine validates the structural invariant against the primary content of the latest
+  version (version N), which is the primary content version N+1 carries.
+- For every translatable leaf whose text differs from the primary source, the memory entry
+  for the source hash is upserted with `origin=manual` when its stored text differs. A
+  machine translation saved unchanged therefore stays `machine`; a leaf left identical to
+  the source is not recorded.
 - Other locales are carried over unchanged (`origin=carried`). No back-translation.
 
 Detecting manual edits therefore never requires tracking keystrokes: it is a comparison

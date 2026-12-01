@@ -67,7 +67,7 @@ malformed ID, is `404 CV_NOT_FOUND`.
 | PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
 | DELETE | /api/v1/cvs/{cvId}/drafts/{locale}?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
 | GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per locale: `translation_status` and `same_as_draft`, true when the saved draft equals that content; `applications`: job descriptions sent with that version) | owner |
-| POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message, if_revision}` → `201 {number, tasks[]}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`) | owner |
+| POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message, if_revision}` → `201 {number, tasks[]}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`). From a secondary locale (ADR-007): a primary version must exist (`409 NO_BASE_VERSION`), the draft must keep the structure of the latest version's primary content (`422 LOCALE_STRUCTURE_MISMATCH` with `details.diagnostics`), the other locales' finished content is carried over, and changed translations are recorded as manual in the translation memory; `409 VERSION_CONFLICT` when another version was saved meanwhile | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + per-locale status, `needs_review` | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `{content}` of one locale | owner |
 | POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy version content into the draft `{locale, if_revision}` → `Draft`; the base stays the latest version, so the restore is an unsaved change | owner |
@@ -218,7 +218,8 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | 404 | NOT_FOUND, CV_NOT_FOUND, DRAFT_NOT_FOUND, VERSION_NOT_FOUND, JOB_DESCRIPTION_NOT_FOUND | Resource does not exist or belongs to another user (never 403, so IDs leak nothing) |
 | 409 | DRAFT_CONFLICT | Draft changed since `if_revision` |
 | 409 | VERSION_NOTHING_TO_SAVE | Draft identical to base version |
-| 409 | NO_BASE_VERSION | Discard requested before the first version |
+| 409 | NO_BASE_VERSION | Discard requested before the first version, or a secondary-locale save before the first primary version |
+| 409 | VERSION_CONFLICT | Another version was saved while a secondary-locale save was checked; retry |
 | 409 | CONTENT_PENDING | Version content of a locale still being translated |
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |

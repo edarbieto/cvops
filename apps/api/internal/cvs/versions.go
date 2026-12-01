@@ -3,8 +3,10 @@ package cvs
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbgen"
+	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 )
 
@@ -155,7 +158,32 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE", "the draft has no changes since its base version")
 		return
 	}
-	check, err := h.engine.Validate(r.Context(), d.Content)
+	cv, err := h.q.GetCV(r.Context(), dbgen.GetCVParams{ID: cvID, UserID: userID(r)})
+	if err != nil {
+		h.internalError(w, r, "get cv", err)
+		return
+	}
+	secondary := req.Locale != cv.PrimaryLocale
+
+	// A secondary locale is checked against the primary content of the latest version,
+	// which the new version carries over (ADR-007).
+	var base dbgen.GetLatestVersionContentRow
+	if secondary {
+		base, err = h.q.GetLatestVersionContent(r.Context(), dbgen.GetLatestVersionContentParams{CvID: cvID, Locale: cv.PrimaryLocale})
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpx.WriteError(w, http.StatusConflict, "NO_BASE_VERSION", "save a version in the primary locale first")
+			return
+		} else if err != nil {
+			h.internalError(w, r, "get latest version", err)
+			return
+		}
+	}
+	var check engine.ValidateResult
+	if secondary {
+		check, err = h.engine.ValidateLocale(r.Context(), d.Content, base.Content.String)
+	} else {
+		check, err = h.engine.Validate(r.Context(), d.Content)
+	}
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
@@ -166,9 +194,35 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 			"fix the errors in the draft before saving a version", map[string]any{"diagnostics": check.Diagnostics})
 		return
 	}
+	if secondary && !check.Structure.Valid {
+		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "LOCALE_STRUCTURE_MISMATCH",
+			"only translatable text can differ from the primary locale", map[string]any{"diagnostics": check.Structure.Diagnostics})
+		return
+	}
+	var memory dbgen.RememberManualTranslationsParams
+	if secondary {
+		if memory, err = manualTranslations(cvID, req.Locale, check.Structure.Translations); err != nil {
+			h.logger.ErrorContext(r.Context(), "engine translations", "error", err)
+			httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
+			return
+		}
+	}
 
 	var created dbgen.CvVersion
 	ok = h.withLockedDraft(w, r, cvID, req.Locale, req.IfRevision, func(q *dbgen.Queries, locked dbgen.CvDraft) error {
+		if err := q.LockCVForVersion(r.Context(), cvID); err != nil {
+			return err
+		}
+		if secondary {
+			latest, err := q.GetLatestVersionContent(r.Context(), dbgen.GetLatestVersionContentParams{CvID: cvID, Locale: cv.PrimaryLocale})
+			if err != nil {
+				return err
+			}
+			if latest.ID != base.ID {
+				httpx.WriteError(w, http.StatusConflict, "VERSION_CONFLICT", "a newer version was saved meanwhile; try again")
+				return errRequestHandled
+			}
+		}
 		n, err := q.NextVersionNumber(r.Context(), cvID)
 		if err != nil {
 			return err
@@ -186,6 +240,17 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 		}); err != nil {
 			return err
 		}
+		if secondary {
+			// Other locales are carried over unchanged; no back-translation.
+			if err := q.CarryVersionContents(r.Context(), dbgen.CarryVersionContentsParams{
+				ToVersionID: created.ID, CvID: cvID, FromVersionID: base.ID, ExceptLocale: req.Locale,
+			}); err != nil {
+				return err
+			}
+			if err := q.RememberManualTranslations(r.Context(), memory); err != nil {
+				return err
+			}
+		}
 		if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{
 			BaseVersionID: pgtype.UUID{Bytes: created.ID, Valid: true}, CvID: cvID, Locale: req.Locale,
 		}); err != nil {
@@ -196,8 +261,32 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Other locales get translation tasks in M4; none are created yet.
+	// Saves in the primary locale get translation tasks for the other locales in M4.
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"number": created.Number, "tasks": []any{}})
+}
+
+// manualTranslations turns the engine's changed leaves into memory rows. A source text
+// used at several paths keeps one translation: the last one in document order.
+func manualTranslations(cvID uuid.UUID, locale string, leaves []engine.Translation) (dbgen.RememberManualTranslationsParams, error) {
+	p := dbgen.RememberManualTranslationsParams{
+		CvID: cvID, Locale: locale, SourceHashes: [][]byte{}, SourceTexts: []string{}, TargetTexts: []string{},
+	}
+	index := map[string]int{}
+	for _, t := range leaves {
+		hash, err := hex.DecodeString(t.SourceHash)
+		if err != nil || len(hash) != sha256.Size {
+			return p, fmt.Errorf("bad source hash for %s", t.Path)
+		}
+		if i, seen := index[t.SourceHash]; seen {
+			p.SourceTexts[i], p.TargetTexts[i] = t.SourceText, t.Text
+			continue
+		}
+		index[t.SourceHash] = len(p.SourceHashes)
+		p.SourceHashes = append(p.SourceHashes, hash)
+		p.SourceTexts = append(p.SourceTexts, t.SourceText)
+		p.TargetTexts = append(p.TargetTexts, t.Text)
+	}
+	return p, nil
 }
 
 func (h *Handlers) listVersions(w http.ResponseWriter, r *http.Request) {
