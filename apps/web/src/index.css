@@ -145,12 +145,84 @@ select {
 .save-state.error {
   color: #c0392b;
 }
-.yaml {
+
+/* CV workspace: editor and preview side by side */
+:root {
+  --surface: Canvas;
+}
+.app:has(.cv-page) {
+  max-width: none;
+  padding: 0.75rem 1rem;
+}
+.cv-page .cv-head {
+  margin-bottom: 0.5rem;
+}
+.cv-page .cv-head h1 {
+  font-size: 1.25rem;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  height: calc(100vh - 8.5rem);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.editor {
+  flex: 1;
+  min-height: 0;
+}
+.editor .cm-editor {
+  height: 100%;
+}
+.pane-foot {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane-foot .bad {
+  color: #c0392b;
+}
+.paper-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+  background: #8882;
+  transition: opacity 0.15s;
+}
+.paper-scroll.stale {
+  opacity: 0.45;
+}
+.paper-scroll img {
+  display: block;
   width: 100%;
-  height: 70vh;
-  margin-top: 1rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85rem;
-  tab-size: 2;
-  box-sizing: border-box;
+  height: auto;
+  background: white;
+  box-shadow: 0 1px 4px #0003;
+}
+.compile-errors {
+  margin: 0;
+  border-radius: 0;
+  max-height: 8rem;
+  overflow: auto;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+}
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .pane {
+    height: 70vh;
+  }
 }

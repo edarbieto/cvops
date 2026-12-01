@@ -35,11 +35,19 @@ Chosen option: **B**.
    `POST /internal/render/typst` over the internal network.
 3. The engine validates with rendercv's models and returns the Typst source plus
    structured diagnostics (validation errors mapped to YAML paths for the editor).
-4. The browser compiles the Typst source to SVG with typst.ts and swaps pages in place.
-   The compiler WASM, rendercv's Typst package **and its transitive Typst packages**
-   (e.g. `@preview/fontawesome`), and the theme's fonts are served by the API as static,
-   versioned, cacheable assets, mounted into typst.ts through a custom package registry.
-   No runtime fetch from external package registries, in the browser or in the worker.
+4. The browser compiles the Typst source with typst.ts in a Web Worker (typing never
+   waits on the compiler), renders SVG on the main thread and shows it as an `<img>`
+   from a blob URL, so nothing inside the SVG can run.
+   - The compiler and renderer WASM ship with the web build (content-hashed files).
+   - rendercv's Typst package **and its transitive Typst packages** (e.g.
+     `@preview/fontawesome`) and the fonts are listed by the engine and proxied by the API
+     under the engine version (`/api/v1/assets/typst/{engine_version}/…`, immutable).
+     They are mounted into typst.ts through a custom package registry; no runtime fetch
+     from external package registries, in the browser or in the worker.
+   - Fonts load per family on demand: the worker reads the families the Typst source
+     uses (plus the icon family) and swaps the compiler's font set when it changes. The
+     bundled set is 59 MB (Noto Sans with CJK alone is 46 MB); a typical theme needs
+     about 2 MB.
 
 Requests carry a client sequence number; stale responses are discarded. The same Typst
 source endpoint feeds public share-link previews.

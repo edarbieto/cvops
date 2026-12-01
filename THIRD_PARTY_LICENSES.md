@@ -44,3 +44,18 @@ SOFTWARE.
 - Used by: vendored in `apps/engine/typst-packages/` (imported by the rendercv Typst package)
 - License: MIT — full text in `apps/engine/typst-packages/preview/fontawesome/0.6.0/LICENSE`
 - Copyright (c) 2023 duskmoon314 (Campbell He)
+
+## typst.ts (`@myriaddreamin/typst.ts`, `typst-ts-web-compiler`, `typst-ts-renderer`)
+
+- Source: https://github.com/Myriad-Dreamin/typst.ts
+- Used by: `apps/web` (in-browser Typst compiler and renderer, shipped as WASM)
+- License: Apache-2.0 — full text at https://www.apache.org/licenses/LICENSE-2.0 and in
+  each package's `LICENSE` file
+- Copyright 2023-2025 Myriad-Dreamin
+
+## Fonts (`rendercv_fonts` Python package)
+
+- Used by: `apps/engine` (PDF/PNG rendering) and served to browsers for the live preview
+- License: SIL Open Font License 1.1 for every bundled family; each family folder in the
+  installed package carries its own `OFL.txt` (Font Awesome Free: `LICENSE.txt`) with the
+  copyright notices of its authors

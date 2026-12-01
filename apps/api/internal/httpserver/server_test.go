@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/edarbieto/cvops/apps/api/internal/assets"
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
 	"github.com/edarbieto/cvops/apps/api/internal/cvs"
@@ -90,6 +91,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		Auth:         auth.NewService(pool, cfg, logger, idp),
 		Preview:      preview.New(eng, ratelimit.New(1, 3), logger),
 		CVs:          cvs.New(pool, eng, logger),
+		Assets:       assets.New("http://127.0.0.1:1", logger),
 		PublicOrigin: publicURL,
 		Version:      "test",
 	})

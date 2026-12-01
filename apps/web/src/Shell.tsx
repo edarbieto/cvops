@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { logout, type Me } from './api'
 import CvList from './CvList'
-import CvPage from './CvPage'
 import { usePath } from './router'
+
+// The editor pulls in CodeMirror and typst.ts; load it only when a CV is opened.
+const CvPage = lazy(() => import('./CvPage'))
 
 export default function Shell({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false)
@@ -31,7 +33,13 @@ export default function Shell({ me }: { me: Me }) {
         </div>
       </header>
       <main className="app">
-        {cvMatch ? <CvPage key={cvMatch[1]} id={cvMatch[1]} /> : <CvList />}
+        {cvMatch ? (
+          <Suspense fallback={null}>
+            <CvPage key={cvMatch[1]} id={cvMatch[1]} />
+          </Suspense>
+        ) : (
+          <CvList />
+        )}
       </main>
     </>
   )

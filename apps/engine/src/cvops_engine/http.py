@@ -2,10 +2,10 @@
 
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from cvops_engine import engine_version, render, sample
+from cvops_engine import assets, engine_version, render, sample
 
 
 class ContentRequest(BaseModel):
@@ -52,4 +52,23 @@ def create_app() -> FastAPI:
     def new_sample(req: SampleRequest) -> dict[str, str]:
         return {"content": sample.sample_yaml(req.name[:200], req.locale)}
 
+    @app.get("/internal/assets/manifest")
+    def assets_manifest() -> dict:
+        return assets.manifest()
+
+    @app.get("/internal/assets/{path:path}")
+    def asset(path: str):
+        file = assets.resolve(path)
+        if file is None:
+            return JSONResponse(status_code=404, content={"error": {"code": "NOT_FOUND"}})
+        return FileResponse(file, media_type=_media_type(path))
+
     return app
+
+
+def _media_type(path: str) -> str:
+    if path.endswith((".ttf", ".otf")):
+        return "font/ttf" if path.endswith(".ttf") else "font/otf"
+    if path.endswith((".typ", ".toml", ".txt")) or path.endswith("LICENSE"):
+        return "text/plain; charset=utf-8"
+    return "application/octet-stream"

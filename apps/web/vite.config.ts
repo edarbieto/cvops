@@ -6,6 +6,8 @@ const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:18080'
 
 export default defineConfig({
   plugins: [react()],
+  // The Typst compiler worker imports its WASM glue dynamically; ES workers keep that working.
+  worker: { format: 'es' },
   server: {
     // Listen on all interfaces so the dev server is reachable from other machines.
     host: true,

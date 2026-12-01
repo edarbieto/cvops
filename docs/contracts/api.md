@@ -86,7 +86,8 @@ Diffs are computed client-side from two content responses (ADR-006).
 |--------|------|---------|------|
 | POST | /api/v1/render/typst | `{content, seq}` → `{typst, diagnostics[], seq}`; proxied to engine; rate-limited | user |
 | POST | /api/v1/render/validate | `{content}` → `{valid, diagnostics[]}` | user |
-| GET | /api/v1/assets/typst/{version}/… | Compiler WASM, Typst packages, fonts (immutable cache) | public |
+| GET | /api/v1/assets/typst/manifest | `{engine_version, packages[], fonts{family: files[]}, icon_family, base_url}` (`no-cache`) | public |
+| GET | /api/v1/assets/typst/{engine_version}/{packages\|fonts}/… | Typst package files and font files listed in the manifest (`immutable`, 1 year); other versions `404` | public |
 
 `diagnostics[]`: `{severity: "error"|"warning", path?: "cv.sections.experience[0].start_date", message, line?, column?, end_line?, end_column?}`
 (1-based YAML coordinates when known). `typst` is `null` when any diagnostic is an error.
@@ -141,6 +142,8 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 |--------|------|---------|
 | POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}`; `413` over 256 KB |
 | POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[]}`; with `primary_content`, also checks the locale structural invariant |
+| GET | /internal/assets/manifest | Vendored Typst packages and bundled fonts by family |
+| GET | /internal/assets/{path} | One file from the manifest; anything else `404` |
 | POST | /internal/sample | `{name, locale}` → `{content}`: starter YAML in that language (CLI-only settings removed) |
 | GET | /internal/schema | rendercv JSON schema |
 | GET | /healthz | `{status, engine_version}` |

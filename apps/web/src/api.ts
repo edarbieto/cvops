@@ -94,3 +94,19 @@ export const getDraft = (id: string, locale: string) =>
 /** Throws ApiError DRAFT_CONFLICT (details.revision) when ifRevision is stale. */
 export const saveDraft = (id: string, locale: string, content: string, ifRevision: number) =>
   request<Draft>('PUT', `/cvs/${id}/drafts/${encodeURIComponent(locale)}`, { content, if_revision: ifRevision })
+
+export type RenderDiagnostic = {
+  severity: 'error' | 'warning'
+  path?: string
+  message: string
+  line?: number
+  column?: number
+  end_line?: number
+  end_column?: number
+}
+
+export const renderTypst = (content: string, seq: number) =>
+  request<{ typst: string | null; diagnostics: RenderDiagnostic[]; seq: number }>('POST', '/render/typst', {
+    content,
+    seq,
+  })

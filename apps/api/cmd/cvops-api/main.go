@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/edarbieto/cvops/apps/api/internal/assets"
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
 	"github.com/edarbieto/cvops/apps/api/internal/cvs"
@@ -78,6 +79,7 @@ func run() error {
 			// Preview requests are debounced at 400 ms by the editor (~2.5/s per user).
 			Preview:      preview.New(engineClient, ratelimit.New(5, 10), logger),
 			CVs:          cvs.New(pool, engineClient, logger),
+			Assets:       assets.New(cfg.EngineURL, logger),
 			PublicOrigin: cfg.PublicOrigin(),
 			Version:      version,
 		}),
