@@ -30,7 +30,9 @@ UI decisions.
 
 **Later (post-MVP):** Microsoft login · LibreTranslate and LLM providers · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
-UI design pass (layout, typography, dark mode polish of the editor, history and form views).
+UI design pass (layout, typography, dark mode polish of the editor, history and form views) ·
+delete a single version (no renumbering, numbers never reused, `409` while an application or
+share link uses it; amends ADR-006).
 
 ---
 
