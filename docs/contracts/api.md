@@ -155,7 +155,7 @@ Rules:
 | POST | /api/v1/cvs/{cvId}/share-links | Create `{locale, version?: n\|null}` → `201 ShareLink`; a null or absent `version` follows the latest version with content in that locale | owner |
 | PATCH | /api/v1/share-links/{id} | `{enabled?, version?: n\|null, locale?}` → `ShareLink` | owner |
 | DELETE | /api/v1/share-links/{id} | Revoke → `204` | owner |
-| GET | /api/v1/public/{token} | `{status: "ready", version, locale, pages}`; counts a view | public |
+| GET | /api/v1/public/{token} | `{status: "ready", version, locale, pages}`; counts one view per visitor IP and link every 30 minutes | public |
 | GET | /api/v1/public/{token}/pages/{n} | Page `n` (1-based) as `image/png` | public |
 | GET | /api/v1/public/{token}/download | The PDF, as `cv-v<n>-<locale>.pdf` | public |
 

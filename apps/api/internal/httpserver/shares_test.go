@@ -257,8 +257,15 @@ func TestPublicShareViewer(t *testing.T) {
 
 	// Only metadata visits count, and the owner sees them.
 	links := decode[struct{ Items []linkBody }](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/share-links", ""), http.StatusOK)
-	if links.Items[0].ViewCount != 2 {
-		t.Errorf("view_count = %d, want 2 (pages and downloads do not count)", links.Items[0].ViewCount)
+	// One view per visitor: repeat visits, polling, pages and downloads do not add up.
+	if links.Items[0].ViewCount != 1 {
+		t.Errorf("view_count = %d, want 1", links.Items[0].ViewCount)
+	}
+	hs.visit(base, "198.51.100.20:1", "")
+	hs.visit(base, "10.0.0.2:443", "198.51.100.21") // through the trusted proxy
+	links = decode[struct{ Items []linkBody }](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/share-links", ""), http.StatusOK)
+	if links.Items[0].ViewCount != 3 {
+		t.Errorf("view_count after two more visitors = %d, want 3", links.Items[0].ViewCount)
 	}
 
 	// A new version: the "latest" link follows it and queues its files.

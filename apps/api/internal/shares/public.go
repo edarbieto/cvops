@@ -151,14 +151,17 @@ func (h *Handlers) pageCount(a dbgen.Artifact) (int, error) {
 }
 
 // view: GET /public/{token} → {version, locale, status: "ready", pages} or 202 generating.
+// It counts one view per visitor and link every viewWindow.
 func (h *Handlers) view(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.share(w, r)
 	if !ok {
 		return
 	}
-	if err := h.q.CountShareView(r.Context(), s.ID); err != nil {
-		h.internalError(w, r, "count share view", err)
-		return
+	if h.views.first(s.ID.String(), h.opt.ClientIP(r).String()) {
+		if err := h.q.CountShareView(r.Context(), s.ID); err != nil {
+			h.internalError(w, r, "count share view", err)
+			return
+		}
 	}
 	png, pngState, ok := h.artifact(w, r, s, "png")
 	if !ok {

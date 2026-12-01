@@ -47,13 +47,14 @@ type Handlers struct {
 	pool   *pgxpool.Pool
 	q      *dbgen.Queries
 	opt    Options
+	views  *views
 	logger *slog.Logger
 }
 
 // New creates the handlers.
 func New(pool *pgxpool.Pool, opt Options, logger *slog.Logger) *Handlers {
 	opt.PublicURL = strings.TrimSuffix(opt.PublicURL, "/")
-	return &Handlers{pool: pool, q: dbgen.New(pool), opt: opt, logger: logger}
+	return &Handlers{pool: pool, q: dbgen.New(pool), opt: opt, views: newViews(), logger: logger}
 }
 
 // Register mounts the owner routes (auth.RequireUser) and the public ones.
