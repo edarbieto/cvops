@@ -24,7 +24,7 @@ UI decisions.
 |-----------|---------|--------|
 | **M0** | Plan, ADRs, contracts, skeleton, preview spike | ✅ Done |
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
-| **M2** | Editor & history: write a CV with live preview, version it, diff it | Next |
+| **M2** | Editor & history: write a CV with live preview, version it, diff it | Demo pending |
 | **M3** | Outputs & tracking: export, import, applications, share links | |
 | **M4** | Locales & launch: parallel EN/ES with translation, self-host package | |
 
@@ -61,7 +61,7 @@ URI, so its live check moves to M4 together with the HTTPS self-host guide.
 - [x] API: CV CRUD, drafts (autosave, `409 DRAFT_CONFLICT`); new CVs start from the engine sample
 - [x] Web: CV list (create, archive, delete) and draft page with autosave and conflict handling
 - [x] Web: YAML editor (CodeMirror) with inline diagnostics, live preview pane (400 ms debounce, typst.ts in a worker, packages and fonts cached per engine version)
-- [ ] Web: form view for the core sections, editing through the `yaml` document API (comments preserved)
+- [x] Web: form view for the header, social networks and section entries, editing through the `yaml` document API (comments preserved)
 - [x] Versions: save with message, history list, restore to draft, discard changes, `engine_version` recorded
 - [x] Diff view (`@codemirror/merge`): version↔version and draft↔base
 - [x] Measure browser preview timings (edit → paint) and record them in ADR-004

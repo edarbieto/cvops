@@ -24,15 +24,32 @@ const theme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
 })
 
+/** Imperative handle for changes made outside the editor (the form view). */
+export type EditorApi = { replace: (text: string) => void }
+
+/** Smallest single change turning `a` into `b` (common prefix/suffix). */
+function minimalChange(a: string, b: string) {
+  let start = 0
+  while (start < a.length && start < b.length && a[start] === b[start]) start++
+  let endA = a.length
+  let endB = b.length
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--
+    endB--
+  }
+  return { from: start, to: endA, insert: b.slice(start, endB) }
+}
+
 type Props = {
   /** Initial content; remount the component (change its key) to replace it. */
   initial: string
   onChange: (content: string) => void
   diagnostics: RenderDiagnostic[]
   label: string
+  onReady?: (api: EditorApi) => void
 }
 
-export default function YamlEditor({ initial, onChange, diagnostics, label }: Props) {
+export default function YamlEditor({ initial, onChange, diagnostics, label, onReady }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
@@ -68,6 +85,12 @@ export default function YamlEditor({ initial, onChange, diagnostics, label }: Pr
       }),
     })
     view.current = v
+    onReady?.({
+      replace(text) {
+        const current = v.state.doc.toString()
+        if (current !== text) v.dispatch({ changes: minimalChange(current, text) })
+      },
+    })
     return () => v.destroy()
     // The editor owns its document after mount; `initial` is read once by design.
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

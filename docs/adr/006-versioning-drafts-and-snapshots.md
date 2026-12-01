@@ -38,6 +38,11 @@ Chosen option: **A**.
   The draft is then reset to match version N.
 - Content is stored as **YAML text exactly as written** (comments and ordering preserved);
   the form view edits it through the `yaml` library's document API so comments survive.
+  Value edits replace only that value's characters (using the node's source range), so
+  the rest of the file stays byte for byte. Structural edits (add, remove or move an
+  entry) re-serialize the document: comments survive, but unusual formatting elsewhere
+  may be normalized (e.g. rendercv's sample has over-indented bullets that YAML reads as
+  one multi-line string; they are rewritten on one line with the same value).
 - Versions are immutable. Each records the `engine_version` (pinned rendercv version) that
   validated it, to handle upstream schema changes.
 - **Diff** is computed client-side with `@codemirror/merge` (unified and side-by-side),

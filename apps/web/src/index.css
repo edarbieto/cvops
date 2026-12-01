@@ -325,3 +325,100 @@ button.primary {
   min-height: 0;
   overflow: auto;
 }
+
+/* Form view */
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.editor-host[hidden] {
+  display: none;
+}
+.form-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem;
+}
+.form-view fieldset {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+.form-view legend {
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+.form-view legend .muted {
+  font-weight: normal;
+  font-size: 0.8rem;
+}
+.form-view .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+.field > span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.field.long,
+.field.list {
+  grid-column: 1 / -1;
+}
+.field textarea {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+}
+.field.invalid input,
+.field.invalid textarea {
+  border-color: #c0392b;
+}
+.field small {
+  color: #c0392b;
+}
+.form-view .row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.form-view .row .field {
+  flex: 1;
+}
+.entry {
+  border-top: 1px dashed var(--border);
+  padding: 0.5rem 0;
+}
+.entry:first-of-type {
+  border-top: none;
+}
+.entry-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.item-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.25rem;
+}
+.item-actions button {
+  padding: 0.1rem 0.45rem;
+}
+.form-msg {
+  margin: 0.75rem;
+}

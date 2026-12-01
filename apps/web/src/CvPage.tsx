@@ -14,7 +14,8 @@ import {
   type RenderDiagnostic,
 } from './api'
 import HistoryPanel from './HistoryPanel'
-import YamlEditor from './editor/YamlEditor'
+import YamlEditor, { type EditorApi } from './editor/YamlEditor'
+import FormView from './form/FormView'
 import { Previewer } from './preview/previewer'
 import { navigate } from './router'
 
@@ -52,6 +53,10 @@ export default function CvPage({ id }: { id: string }) {
   const [timings, setTimings] = useState<{ last: Timings; medianTotal: number; n: number } | null>(null)
   const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
   const [tab, setTab] = useState<'preview' | 'history'>('preview')
+  const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
+  // Mirrors the editor so the form view re-renders on every change.
+  const [content, setContent] = useState('')
+  const editorApi = useRef<EditorApi | null>(null)
   const [historyKey, setHistoryKey] = useState(0)
   const [versionMessage, setVersionMessage] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
@@ -151,6 +156,7 @@ export default function CvPage({ id }: { id: string }) {
       latest.current = d.content
       savedContent.current = d.content
       setInitial(d.content)
+      setContent(d.content)
       setDocKey((k) => k + 1)
       setBase({ version: d.base_version, dirty: d.dirty })
       setState('saved')
@@ -276,6 +282,7 @@ export default function CvPage({ id }: { id: string }) {
   const onChange = useCallback(
     (text: string) => {
       latest.current = text
+      setContent(text)
       setBase((b) => (b.dirty ? b : { ...b, dirty: true }))
       lastEdit.current = performance.now()
       schedulePreview()
@@ -370,13 +377,28 @@ export default function CvPage({ id }: { id: string }) {
       )}
       <div className="workspace">
         <section className="pane">
-          <YamlEditor
-            key={docKey}
-            initial={initial}
-            onChange={onChange}
-            diagnostics={diagnostics}
-            label={`YAML (${cv.primary_locale})`}
-          />
+          <nav className="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={leftTab === 'yaml'} onClick={() => setLeftTab('yaml')}>
+              YAML
+            </button>
+            <button type="button" role="tab" aria-selected={leftTab === 'form'} onClick={() => setLeftTab('form')}>
+              Form
+            </button>
+          </nav>
+          {/* The editor stays mounted: it owns the document and its undo history. */}
+          <div className="editor-host" hidden={leftTab !== 'yaml'}>
+            <YamlEditor
+              key={docKey}
+              initial={initial}
+              onChange={onChange}
+              diagnostics={diagnostics}
+              label={`YAML (${cv.primary_locale})`}
+              onReady={(api) => (editorApi.current = api)}
+            />
+          </div>
+          {leftTab === 'form' && (
+            <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+          )}
           <footer className="pane-foot">
             {errorCount > 0 ? (
               <span className="bad">
