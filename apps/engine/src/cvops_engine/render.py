@@ -7,6 +7,9 @@ Everything here treats the YAML as hostile input (RISKS R4):
   paths. ``ensure_empty_workdir`` must run before the first render.
 * ``cv.photo`` accepts any existing path, including absolute ones, and URLs that rendercv
   would download. Photos are rejected until uploads exist.
+* YAML syntax is checked first (``_check_yaml``): nesting deep enough to exhaust the
+  parser's recursion is refused up front, and parser errors become plain messages at the
+  line and column where the problem is.
 * ``settings.render_command`` is CLI-only (output paths, overlay files on disk); it is
   dropped, with a warning when it points to overlay files (``design``/``locale``).
 """
@@ -14,10 +17,12 @@ Everything here treats the YAML as hostile input (RISKS R4):
 import logging
 import os
 import pathlib
+import re
 import tempfile
 import threading
 from dataclasses import asdict, dataclass
 
+import ruamel.yaml
 from rendercv.exception import (
     RenderCVInternalError,
     RenderCVUserError,
@@ -30,6 +35,8 @@ from rendercv.schema.rendercv_model_builder import (
     build_rendercv_dictionary,
     build_rendercv_model_from_commented_map,
 )
+from rendercv.schema.yaml_reader import read_yaml
+from ruamel.yaml.error import MarkedYAMLError
 
 MAX_CONTENT_BYTES = 256 * 1024
 
@@ -39,6 +46,10 @@ logger = logging.getLogger(__name__)
 # is not thread-safe; concurrent calls corrupt each other. The work is CPU-bound under the
 # GIL anyway, so serializing costs no throughput.
 _rendercv_lock = threading.Lock()
+
+# Far beyond any real CV; ruamel's recursive parser fails slowly (seconds) somewhere
+# past a few hundred levels.
+MAX_NESTING = 64
 
 UNEXPECTED = "The CV could not be processed. Check the structure around your last edit."
 
@@ -139,9 +150,95 @@ def _sanitize(document) -> list[Diagnostic]:
     return diagnostics
 
 
+def _nesting_depth(content: str) -> tuple[int, int]:
+    """Deepest nesting of flow collections ([...] and {...}, outside quotes) or block
+    indentation (two spaces a level), and the 1-based line where it is reached."""
+    deepest, where, flow = 0, 1, 0
+    for line_no, line in enumerate(content.split("\n"), start=1):
+        indent = len(line) - len(line.lstrip(" "))
+        quote = None
+        for ch in line:
+            if quote:
+                if ch == quote:
+                    quote = None
+            elif ch in "'\"":
+                quote = ch
+            elif ch == "#":
+                break
+            elif ch in "[{":
+                flow += 1
+                if flow > deepest:
+                    deepest, where = flow, line_no
+            elif ch in "]}":
+                flow = max(0, flow - 1)
+        if indent // 2 > deepest:
+            deepest, where = indent // 2, line_no
+    return deepest, where
+
+
+_YAML_HINTS = [
+    (re.compile(r"found character '\\t' that cannot start any token"),
+     "Tabs cannot be used for indentation; use spaces."),
+    (re.compile(r"mapping values are not allowed here"),
+     "Unexpected ':' here. Check the indentation, or put the value in quotes if it "
+     "contains ': '."),
+    (re.compile(r'found duplicate key "([^"]*)"'), 'The key "{0}" appears twice here.'),
+    (re.compile(r"found unexpected end of stream|but got '<stream end>'"),
+     "The file ends inside an unclosed quote or bracket."),
+]  # fmt: skip
+
+
+def _yaml_message(problem: str, context: str | None, opened_at: int | None) -> str:
+    for pattern, text in _YAML_HINTS:
+        if m := pattern.search(problem):
+            message = "Invalid YAML: " + text.format(*m.groups())
+            if "unclosed" in text and opened_at:
+                message = message[:-1] + f", opened on line {opened_at}."
+            return message
+    detail = problem[:1].upper() + problem[1:]
+    return f"Invalid YAML: {detail}" + (f" ({context})." if context else ".")
+
+
+def _check_yaml(content: str) -> list[Diagnostic]:
+    """Syntax-only check with precise messages; empty when the YAML parses."""
+    depth, line = _nesting_depth(content)
+    if depth > MAX_NESTING:
+        return [
+            Diagnostic(
+                "error", None, f"The YAML is nested more than {MAX_NESTING} levels deep.", line
+            )
+        ]
+    try:
+        read_yaml(content)
+    except MarkedYAMLError as e:
+        mark = e.problem_mark or e.context_mark
+        return [
+            Diagnostic(
+                "error",
+                None,
+                _yaml_message(
+                    e.problem or "unknown problem",
+                    e.context,
+                    e.context_mark.line + 1 if e.context_mark else None,
+                ),
+                line=mark.line + 1 if mark else None,
+                column=mark.column + 1 if mark else None,
+            )
+        ]
+    except ruamel.yaml.YAMLError as e:
+        return [Diagnostic("error", None, f"Invalid YAML: {str(e).splitlines()[0]}")]
+    except RecursionError:
+        return [
+            Diagnostic("error", None, f"The YAML is nested more than {MAX_NESTING} levels deep.")
+        ]
+    return []
+
+
 def _build_model(content: str) -> tuple[RenderCVModel | None, list[Diagnostic]]:
     if len(content.encode("utf-8")) > MAX_CONTENT_BYTES:
         raise ContentTooLargeError(f"content exceeds {MAX_CONTENT_BYTES} bytes")
+    if syntax := _check_yaml(content):
+        return None, syntax
     try:
         document, _ = build_rendercv_dictionary(content)
     except RenderCVUserValidationError as e:
