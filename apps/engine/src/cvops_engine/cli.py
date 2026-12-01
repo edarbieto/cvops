@@ -38,6 +38,10 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def _run_worker(concurrency: int, log_level: str) -> None:
+    import pathlib
+
+    from cvops_engine import render
+    from cvops_engine.artifacts import ExportHandler, parse_ttl
     from cvops_engine.worker import Worker
 
     logging.basicConfig(
@@ -47,7 +51,21 @@ def _run_worker(concurrency: int, log_level: str) -> None:
     if not database_url:
         sys.exit("DATABASE_URL is required")
 
-    w = Worker(database_url, concurrency=concurrency)
+    try:
+        ttl = parse_ttl(os.environ.get("ARTIFACT_TTL"))
+    except ValueError as exc:
+        sys.exit(str(exc))
+    artifacts_dir = pathlib.Path(os.environ.get("ARTIFACTS_DIR", "/data/artifacts")).resolve()
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+    render.ensure_empty_workdir()
+
+    exports = ExportHandler(artifacts_dir, ttl)
+    w = Worker(
+        database_url,
+        {"export": exports},
+        concurrency=concurrency,
+        maintenance=[exports.purge_expired],
+    )
     stopping = False
 
     def on_signal(signum: int, _frame: object) -> None:

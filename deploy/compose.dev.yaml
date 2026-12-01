@@ -49,8 +49,11 @@ services:
       PYTHONPATH: /app/src
       DATABASE_URL: postgres://cvops:cvops@postgres:5432/cvops?sslmode=disable
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      ARTIFACTS_DIR: /data/artifacts
+      ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}
       ENGINE_LOG_LEVEL: info
     volumes:
+      - artifacts:/data/artifacts
       - ../apps/engine/src:/app/src:ro
       - ../apps/engine/typst-packages:/app/typst-packages:ro
     depends_on:
@@ -102,6 +105,7 @@ services:
       - api
 
 volumes:
+  artifacts:
   postgres-data:
   go-mod:
   go-build:

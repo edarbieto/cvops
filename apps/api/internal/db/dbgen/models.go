@@ -11,6 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Artifact struct {
+	ID            uuid.UUID
+	ContentSha256 []byte
+	Format        string
+	EngineVersion string
+	Path          string
+	MediaType     string
+	SizeBytes     int64
+	TaskID        pgtype.UUID
+	ExpiresAt     pgtype.Timestamptz
+	CreatedAt     time.Time
+}
+
 type Cv struct {
 	ID            uuid.UUID
 	UserID        uuid.UUID

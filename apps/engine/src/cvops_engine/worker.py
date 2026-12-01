@@ -6,8 +6,10 @@ Threads:
 * one listener thread holds ``LISTEN tasks_new``, wakes the workers on every notification
   and runs maintenance (reap expired locks, purge old tasks) every ``maintenance_interval``.
 
-A handler returns the task result (stored as JSON) or raises. ``PermanentError`` fails the
-task at once; any other exception is retried with backoff until attempts run out.
+A handler gets the worker's connection (autocommit) and the task, and returns the task
+result (stored as JSON) or raises. ``PermanentError`` fails the task at once; any other
+exception is retried with backoff until attempts run out. ``maintenance`` callables run
+with the reaper (e.g. expired artifact cleanup).
 """
 
 from __future__ import annotations
@@ -27,13 +29,11 @@ from cvops_engine.queue import Task
 
 logger = logging.getLogger(__name__)
 
-Handler = Callable[[Task], dict[str, Any] | None]
+Handler = Callable[[psycopg.Connection, Task], dict[str, Any] | None]
+Maintenance = Callable[[psycopg.Connection], None]
 
 NEW_CHANNEL = "tasks_new"
 RECONNECT_DELAY = 5.0
-
-# Task kind → handler. Export and translate handlers register here as they land.
-HANDLERS: dict[str, Handler] = {}
 
 
 class PermanentError(Exception):
@@ -50,7 +50,7 @@ def process(
         logger.error("task %s: no handler for kind %s", task.id, task.kind)
         return
     try:
-        result = handler(task)
+        result = handler(conn, task)
     except PermanentError as exc:
         queue.fail(conn, task, worker_id, str(exc), retry=False)
         logger.warning("task %s (%s) failed permanently: %s", task.id, task.kind, exc)
@@ -75,8 +75,9 @@ class Worker:
     def __init__(
         self,
         database_url: str,
-        handlers: dict[str, Handler] | None = None,
+        handlers: dict[str, Handler],
         *,
+        maintenance: list[Maintenance] | None = None,
         concurrency: int = 2,
         poll_interval: float = 5.0,
         maintenance_interval: float = 60.0,
@@ -84,7 +85,8 @@ class Worker:
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
         self.database_url = database_url
-        self.handlers = HANDLERS if handlers is None else handlers
+        self.handlers = handlers
+        self.maintenance = maintenance or []
         self.concurrency = concurrency
         self.poll_interval = poll_interval
         self.maintenance_interval = maintenance_interval
@@ -161,3 +163,10 @@ class Worker:
             logger.warning("requeued or failed %d tasks with expired locks", reaped)
         if purged:
             logger.info("purged %d finished tasks", purged)
+        for job in self.maintenance:
+            try:
+                job(conn)
+            except psycopg.Error:
+                raise
+            except Exception:
+                logger.exception("maintenance job %s failed", getattr(job, "__name__", job))

@@ -30,7 +30,7 @@ def test_run_once_completes_task_with_handler_result(conn: psycopg.Connection) -
     task_id = enqueue(conn)
     seen: list[Task] = []
 
-    def handler(task: Task) -> dict:
+    def handler(conn: psycopg.Connection, task: Task) -> dict:
         seen.append(task)
         return {"artifact_id": "a1"}
 
@@ -44,7 +44,7 @@ def test_run_once_completes_task_with_handler_result(conn: psycopg.Connection) -
 def test_handler_exception_is_retried(conn: psycopg.Connection) -> None:
     task_id = enqueue(conn)
 
-    def handler(task: Task) -> dict:
+    def handler(conn: psycopg.Connection, task: Task) -> dict:
         raise RuntimeError("engine crashed")
 
     worker.run_once(conn, "w1", {"export": handler})
@@ -55,7 +55,7 @@ def test_handler_exception_is_retried(conn: psycopg.Connection) -> None:
 def test_permanent_error_and_unknown_kind_fail_at_once(conn: psycopg.Connection) -> None:
     bad_payload, no_handler = enqueue(conn), enqueue(conn, kind="translate")
 
-    def handler(task: Task) -> dict:
+    def handler(conn: psycopg.Connection, task: Task) -> dict:
         raise worker.PermanentError("unsupported format")
 
     worker.run_once(conn, "w1", {"export": handler})
@@ -68,7 +68,7 @@ def test_permanent_error_and_unknown_kind_fail_at_once(conn: psycopg.Connection)
 def test_worker_is_woken_by_notify(conn: psycopg.Connection, database_url: str) -> None:
     done = threading.Event()
 
-    def handler(task: Task) -> dict:
+    def handler(conn: psycopg.Connection, task: Task) -> dict:
         done.set()
         return {}
 

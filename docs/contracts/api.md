@@ -155,7 +155,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 
 ```jsonc
 // kind = "export"
-{ "user_id": "…", "content_sha256": "…", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf" }
+{ "user_id": "…", "content_sha256": "<hex>", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf" }
 // kind = "translate"
 { "cv_id": "…", "version_id": "…", "source_locale": "en", "target_locale": "es" }
 ```

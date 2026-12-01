@@ -204,7 +204,8 @@ Index: partial `(created_at) WHERE status = 'queued'` (claim); partial `(locked_
 | content_sha256 | bytea | NOT NULL | Hash of rendered YAML |
 | format | text | NOT NULL, CHECK in (`pdf`,`png`,`typst`,`markdown`,`html`) | |
 | engine_version | text | NOT NULL | |
-| path | text | NOT NULL | Relative to artifacts volume |
+| path | text | NOT NULL | Relative to `ARTIFACTS_DIR`: `<sha[:2]>/<sha hex>-<id>.<ext>` |
+| media_type | text | NOT NULL | e.g. `application/pdf`; `application/zip` for multi-page PNG |
 | size_bytes | bigint | NOT NULL | |
 | task_id | uuid | FK tasks ON DELETE SET NULL | |
 | expires_at | timestamptz | NULL | NULL while referenced by an enabled share link |
@@ -212,6 +213,13 @@ Index: partial `(created_at) WHERE status = 'queued'` (claim); partial `(locked_
 | | | UNIQUE (content_sha256, format, engine_version) | |
 
 PNG exports with multiple pages are stored as a ZIP artifact.
+
+Index: partial `(expires_at) WHERE expires_at IS NOT NULL` (TTL purge). Artifacts are
+shared by every export of identical content, so they carry no owner: a user may download
+an artifact when one of their tasks has `result.artifact_id` pointing to it (expression
+index on `tasks ((result ->> 'artifact_id'))`). engine-worker writes the file before the
+row, sets `expires_at = now() + ARTIFACT_TTL` on every export of that content, and its
+maintenance deletes expired rows, then their files. Each file belongs to one row.
 
 ## Migrations policy (MVP)
 
