@@ -87,6 +87,8 @@ the UI design pass (Later).
 **Done when:** export a PDF from v2, track an application against v2, and open its share
 link while logged out.
 
+✅ Closed 2026-12-01: approved by the maintainer.
+
 ## M4 — Locales & launch
 
 - [ ] Translation memory, translatable-leaf map, structural-invariant validation (ADR-007)
