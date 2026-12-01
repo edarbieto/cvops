@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getVersionContent, listVersions, type Version } from './api'
 import DiffView from './editor/DiffView'
+import ExportMenu from './ExportMenu'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -85,6 +86,11 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, onRestor
           ))}
         </select>
         {texts && texts.before === texts.after && <span className="muted">no differences</span>}
+        {typeof left === 'number' && (
+          <span className="diff-bar-end">
+            <ExportMenu cvId={cvId} locale={locale} version={left} label={`Export v${left}`} />
+          </span>
+        )}
       </div>
       {texts && <DiffView before={texts.before} after={texts.after} />}
     </div>

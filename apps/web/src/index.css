@@ -422,3 +422,59 @@ button.primary {
 .form-msg {
   margin: 0.75rem;
 }
+
+/* Export menu */
+.export {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  position: relative;
+}
+.menu {
+  position: relative;
+}
+.menu summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary.button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+}
+.menu summary[aria-disabled='true'] {
+  pointer-events: none;
+  opacity: 0.7;
+}
+.menu-items {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 14rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: Canvas;
+  box-shadow: 0 4px 16px #0003;
+}
+.menu-items button {
+  text-align: left;
+  border-color: transparent;
+  background: none;
+}
+.menu-items button:hover {
+  background: #8882;
+}
+.export-error {
+  color: #dc2626;
+  font-size: 0.875rem;
+}
+.diff-bar-end {
+  margin-left: auto;
+}

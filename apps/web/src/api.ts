@@ -132,3 +132,31 @@ export const restoreVersion = (id: string, n: number, locale: string, ifRevision
   request<Draft>('POST', `/cvs/${id}/versions/${n}/restore`, { locale, if_revision: ifRevision })
 export const discardDraft = (id: string, locale: string, ifRevision: number) =>
   request<Draft>('DELETE', `${draftPath(id, locale)}?if_revision=${ifRevision}`)
+
+export const EXPORT_FORMATS = ['pdf', 'png', 'typst', 'markdown', 'html'] as const
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
+
+export type Artifact = {
+  id: string
+  format: ExportFormat
+  media_type: string
+  size_bytes: number
+  filename: string
+  download_url: string
+}
+
+export type Task = {
+  id: string
+  kind: 'export' | 'translate'
+  status: 'queued' | 'running' | 'done' | 'failed'
+  attempts: number
+  error?: string
+  result?: Record<string, unknown>
+  download_url?: string
+}
+
+/** 200 with an artifact when an identical export is cached; otherwise a queued task.
+ * Throws CV_INVALID (details.diagnostics), DRAFT_NOT_FOUND or VERSION_NOT_FOUND. */
+export const requestExport = (cvId: string, version: number | 'draft', locale: string, format: ExportFormat) =>
+  request<{ task_id: string; artifact?: Artifact }>('POST', '/exports', { cv_id: cvId, version, locale, format })
+export const getTask = (id: string) => request<Task>('GET', `/tasks/${id}`)

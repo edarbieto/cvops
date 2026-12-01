@@ -13,6 +13,7 @@ import {
   type Draft,
   type RenderDiagnostic,
 } from './api'
+import ExportMenu from './ExportMenu'
 import HistoryPanel from './HistoryPanel'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
@@ -325,6 +326,13 @@ export default function CvPage({ id }: { id: string }) {
         <span className={`save-state ${state}`} role="status">
           {STATUS[state]}
         </span>
+        <ExportMenu
+          cvId={cv.id}
+          locale={cv.primary_locale}
+          version="draft"
+          label="Export draft"
+          before={async () => errorCount === 0 && (await flush())}
+        />
         {base.version !== null && base.dirty && (
           <button type="button" onClick={onDiscard} disabled={busy}>
             Discard changes

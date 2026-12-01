@@ -76,7 +76,7 @@ the UI design pass (Later).
 ## M3 — Outputs & tracking
 
 - [x] Task queue per ADR-003 (enqueue + NOTIFY, SKIP LOCKED claim, retries, reaper) with concurrent-claim tests
-- [ ] Exports: pdf, png (zip), typst, markdown, html; content-addressed artifacts with TTL cleanup; SSE task events in the UI
+- [x] Exports: pdf, png (zip), typst, markdown, html; content-addressed artifacts with TTL cleanup; SSE task events in the UI
 - [ ] Worker compiles Typst sandboxed: no network, no filesystem outside its root 🔒
 - [ ] Import an existing rendercv YAML with a validation report
 - [ ] Job descriptions linked to version + locale, with status; applications list
