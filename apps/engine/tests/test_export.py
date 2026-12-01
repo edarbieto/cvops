@@ -67,3 +67,11 @@ def test_invalid_cv_raises_with_diagnostics() -> None:
 def test_unknown_format_is_rejected(sample: str) -> None:
     with pytest.raises(ValueError):
         export.export(sample, "docx")
+
+
+def test_typst_injected_through_yaml_cannot_hang_the_export(monkeypatch) -> None:
+    monkeypatch.setattr(export.sandbox, "TIMEOUT_SECONDS", 2.0)
+    loop = "#for i in range(100000) { for j in range(100000) {} }"
+    content = f'cv:\n  name: Jane\n  sections:\n    about:\n      - "{loop}"\n'
+    with pytest.raises(export.ExportLimitError):
+        export.export(content, "pdf")

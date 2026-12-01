@@ -107,6 +107,8 @@ class ExportHandler:
             out = export.export(content, fmt)
         except export.ExportError as exc:
             raise PermanentError(f"the CV is not valid: {exc}") from exc
+        except export.ExportLimitError as exc:
+            raise PermanentError(str(exc)) from exc
 
         artifact_id = uuid.uuid4()
         rel = f"{want[:2]}/{want}-{artifact_id}.{out.extension}"
