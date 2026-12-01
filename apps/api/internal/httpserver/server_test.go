@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/edarbieto/cvops/apps/api/internal/applications"
 	"github.com/edarbieto/cvops/apps/api/internal/assets"
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
@@ -113,6 +114,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		Preview:      preview.New(eng, ratelimit.New(1, 3), logger),
 		CVs:          cvs.New(pool, eng, logger),
 		Exports:      exports.New(pool, eng, hs.events, hs.artifactsDir, 24*time.Hour, logger),
+		Applications: applications.New(pool, logger),
 		Assets:       assets.New("http://127.0.0.1:1", logger),
 		PublicOrigin: publicURL,
 		Version:      "test",

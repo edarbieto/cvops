@@ -146,20 +146,24 @@ Immutable.
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | id | uuid | PK | |
-| user_id | uuid | FK users ON DELETE CASCADE, indexed | |
-| cv_version_id | uuid | FK cv_versions ON DELETE RESTRICT | Exact version sent |
-| locale | text | NOT NULL | Language sent |
+| user_id | uuid | FK users ON DELETE CASCADE | |
+| cv_id | uuid | FK cvs ON DELETE CASCADE, indexed | The CV it belongs to, also before a version is picked |
+| cv_version_id | uuid | FK cv_versions (NO ACTION), indexed | Exact version sent; NULL only while `saved` |
+| locale | text | NULL together with `cv_version_id` | Language sent |
 | company | text | NOT NULL | |
 | title | text | NOT NULL | |
-| url | text | | |
+| url | text | | `http(s)` only |
 | description | text | | Pasted JD text |
 | status | text | NOT NULL, CHECK in (`saved`,`applied`,`interviewing`,`offer`,`rejected`,`withdrawn`) | |
-| status_changed_at | timestamptz | NOT NULL | |
+| status_changed_at | timestamptz | NOT NULL | Index (user_id, status_changed_at DESC) |
 | notes | text | | |
 | created_at, updated_at | timestamptz | NOT NULL | |
+| | | CHECK (status = 'saved' OR cv_version_id IS NOT NULL) | |
 
-Deleting a CV deletes its job descriptions explicitly in the same transaction (RESTRICT
-guards against accidental orphaning through version deletion, which never happens).
+Deleting a CV cascades to its job descriptions and its versions in the same statement. The
+version foreign key is NO ACTION, checked at the end of the statement, so that cascade
+succeeds. Deleting a version on its own, which nothing does yet, is refused while a job
+description points at it.
 
 ### share_links
 

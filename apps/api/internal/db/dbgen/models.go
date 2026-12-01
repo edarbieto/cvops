@@ -83,6 +83,23 @@ type Identity struct {
 	UpdatedAt time.Time
 }
 
+type JobDescription struct {
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	CvID            uuid.UUID
+	CvVersionID     pgtype.UUID
+	Locale          pgtype.Text
+	Company         string
+	Title           string
+	Url             pgtype.Text
+	Description     pgtype.Text
+	Status          string
+	StatusChangedAt time.Time
+	Notes           pgtype.Text
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
 type Session struct {
 	TokenHash  []byte
 	UserID     uuid.UUID

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/edarbieto/cvops/apps/api/internal/applications"
 	"github.com/edarbieto/cvops/apps/api/internal/assets"
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/cvs"
@@ -22,6 +23,7 @@ type Deps struct {
 	Preview      *preview.Handlers
 	CVs          *cvs.Handlers
 	Exports      *exports.Handlers
+	Applications *applications.Handlers
 	Assets       *assets.Handlers
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
 	Version      string
@@ -51,6 +53,7 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/render/validate", auth.RequireUser(d.Preview.HandleValidate))
 	d.CVs.Register(mux)
 	d.Exports.Register(mux)
+	d.Applications.Register(mux)
 	d.Assets.Register(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

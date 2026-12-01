@@ -28,6 +28,7 @@ type versionJSON struct {
 	EngineVersion   string          `json:"engine_version"`
 	CreatedAt       time.Time       `json:"created_at"`
 	Locales         json.RawMessage `json:"locales"`
+	Applications    *int32          `json:"applications,omitempty"` // job descriptions sent with it; list only
 }
 
 // errRequestHandled aborts a transaction after the handler already wrote a response.
@@ -214,6 +215,7 @@ func (h *Handlers) listVersions(w http.ResponseWriter, r *http.Request) {
 		out = append(out, versionJSON{
 			Number: v.Number, Message: v.Message, CommittedLocale: v.CommittedLocale,
 			EngineVersion: v.EngineVersion, CreatedAt: v.CreatedAt, Locales: v.Locales,
+			Applications: &v.Applications,
 		})
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": out})

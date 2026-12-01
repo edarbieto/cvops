@@ -66,7 +66,7 @@ malformed ID, is `404 CV_NOT_FOUND`.
 | GET | /api/v1/cvs/{cvId}/drafts/{locale} | `Draft` | owner |
 | PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
 | DELETE | /api/v1/cvs/{cvId}/drafts/{locale}?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
-| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per locale: `translation_status` and `same_as_draft`, true when the saved draft equals that content) | owner |
+| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per locale: `translation_status` and `same_as_draft`, true when the saved draft equals that content; `applications`: job descriptions sent with that version) | owner |
 | POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message, if_revision}` → `201 {number, tasks[]}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`) | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + per-locale status, `needs_review` | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `{content}` of one locale | owner |
@@ -122,13 +122,30 @@ Clients subscribe to the SSE stream before posting an export and fall back to
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/job-descriptions | List; filters `cv_id`, `status`, `q` | owner |
-| POST | /api/v1/job-descriptions | Create `{cv_id, version, locale, company, title, url?, description?, status, notes?}` | owner |
-| GET | /api/v1/job-descriptions/{id} | Detail incl. linked CV version | owner |
-| PATCH | /api/v1/job-descriptions/{id} | Update fields / status / linked version | owner |
-| DELETE | /api/v1/job-descriptions/{id} | Delete | owner |
+| GET | /api/v1/job-descriptions | `{items: JobDescription[]}`, most recent status change first; filters `cv_id`, `status`, `q` (case-insensitive substring of company or title) | owner |
+| POST | /api/v1/job-descriptions | Create `{cv_id, version?, locale?, company, title, url?, description?, status?, notes?}` → `201 JobDescription`; `status` defaults to `saved` | owner |
+| GET | /api/v1/job-descriptions/{id} | `JobDescription` | owner |
+| PATCH | /api/v1/job-descriptions/{id} | Any subset of the create fields → `JobDescription`; `version: null` unlinks the version, and changing `cv_id` without `version` unlinks it too | owner |
+| DELETE | /api/v1/job-descriptions/{id} | Delete → `204` | owner |
+
+`JobDescription`: `{id, cv_id, cv_title, version, locale, company, title, url, description,
+status, status_changed_at, notes, created_at, updated_at}`. `version` is the version
+number (or null) and `locale` the language sent with it.
 
 Status values: `saved`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`.
+
+Rules:
+- Only `saved` may have no version. Any other status needs `version` and `locale`
+  (`422 VERSION_REQUIRED`).
+- The version must belong to the CV (`404 VERSION_NOT_FOUND`) and have content in that
+  locale (`422 LOCALE_INVALID`).
+- `company` and `title` are 1-200 characters (`422 COMPANY_INVALID`, `TITLE_INVALID`).
+- `url` must be an `http(s)` address (`422 URL_INVALID`).
+- `description` is limited to 50 KB and `notes` to 10 KB (`413 CONTENT_TOO_LARGE`).
+- An empty `url`, `description` or `notes` clears the field.
+- `status_changed_at` moves only when the status changes.
+- A job description owned by another user, or a malformed ID, is
+  `404 JOB_DESCRIPTION_NOT_FOUND`.
 
 ### Share links
 
@@ -175,7 +192,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | 403 | FORBIDDEN | Also: unsafe method without a matching `Origin` header |
 | 401 | AUTH_REQUIRED | No valid session |
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |
-| 404 | NOT_FOUND, CV_NOT_FOUND, DRAFT_NOT_FOUND, VERSION_NOT_FOUND | Resource does not exist or belongs to another user (never 403, so IDs leak nothing) |
+| 404 | NOT_FOUND, CV_NOT_FOUND, DRAFT_NOT_FOUND, VERSION_NOT_FOUND, JOB_DESCRIPTION_NOT_FOUND | Resource does not exist or belongs to another user (never 403, so IDs leak nothing) |
 | 409 | DRAFT_CONFLICT | Draft changed since `if_revision` |
 | 409 | VERSION_NOTHING_TO_SAVE | Draft identical to base version |
 | 409 | NO_BASE_VERSION | Discard requested before the first version |

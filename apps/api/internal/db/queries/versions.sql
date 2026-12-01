@@ -42,7 +42,8 @@ SELECT v.*,
                          ORDER BY vc.locale)
         FROM cv_version_contents vc
         LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = vc.locale
-        WHERE vc.version_id = v.id)::jsonb AS locales
+        WHERE vc.version_id = v.id)::jsonb AS locales,
+       (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications
 FROM cv_versions v
 WHERE v.cv_id = $1
 ORDER BY v.number DESC;

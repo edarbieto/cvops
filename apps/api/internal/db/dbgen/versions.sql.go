@@ -166,7 +166,8 @@ SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version,
                          ORDER BY vc.locale)
         FROM cv_version_contents vc
         LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = vc.locale
-        WHERE vc.version_id = v.id)::jsonb AS locales
+        WHERE vc.version_id = v.id)::jsonb AS locales,
+       (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications
 FROM cv_versions v
 WHERE v.cv_id = $1
 ORDER BY v.number DESC
@@ -181,6 +182,7 @@ type ListVersionsRow struct {
 	EngineVersion   string
 	CreatedAt       time.Time
 	Locales         []byte
+	Applications    int32
 }
 
 // same_as_draft: the saved draft of that locale holds exactly this content, so restoring
@@ -203,6 +205,7 @@ func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersi
 			&i.EngineVersion,
 			&i.CreatedAt,
 			&i.Locales,
+			&i.Applications,
 		); err != nil {
 			return nil, err
 		}
