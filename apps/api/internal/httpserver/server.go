@@ -10,6 +10,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/assets"
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/cvs"
+	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 )
@@ -20,6 +21,7 @@ type Deps struct {
 	Auth         *auth.Service
 	Preview      *preview.Handlers
 	CVs          *cvs.Handlers
+	Exports      *exports.Handlers
 	Assets       *assets.Handlers
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
 	Version      string
@@ -48,6 +50,7 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/render/typst", auth.RequireUser(d.Preview.HandleTypst))
 	mux.HandleFunc("POST /api/v1/render/validate", auth.RequireUser(d.Preview.HandleValidate))
 	d.CVs.Register(mux)
+	d.Exports.Register(mux)
 	d.Assets.Register(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
@@ -86,6 +89,9 @@ func (r *statusRecorder) WriteHeader(status int) {
 	r.status = status
 	r.ResponseWriter.WriteHeader(status)
 }
+
+// Unwrap lets http.ResponseController reach Flush on the real writer (SSE).
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

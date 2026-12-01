@@ -46,6 +46,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Google.Enabled() || cfg.GitHub.Enabled() {
 		t.Fatal("providers must be disabled without credentials")
 	}
+	if cfg.ArtifactsDir != "/data/artifacts" || cfg.ArtifactTTL != 168*time.Hour {
+		t.Fatalf("artifacts: %q %v", cfg.ArtifactsDir, cfg.ArtifactTTL)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -58,6 +61,8 @@ func TestLoadOverrides(t *testing.T) {
 		"SIGNUP_ALLOWLIST":       " Me@Example.org , @corp.example ,",
 		"GITHUB_CLIENT_ID":       "id",
 		"GITHUB_CLIENT_SECRET":   "secret",
+		"ARTIFACTS_DIR":          "/tmp/a",
+		"ARTIFACT_TTL":           "24h",
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +72,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.SignupMode != SignupOpen || strings.Join(cfg.SignupAllowlist, "|") != "me@example.org|@corp.example" {
 		t.Fatalf("signup: %q %q", cfg.SignupMode, cfg.SignupAllowlist)
+	}
+	if cfg.ArtifactsDir != "/tmp/a" || cfg.ArtifactTTL != 24*time.Hour {
+		t.Fatalf("artifacts: %q %v", cfg.ArtifactsDir, cfg.ArtifactTTL)
 	}
 	if !cfg.SecureCookies() || !cfg.GitHub.Enabled() || cfg.Google.Enabled() {
 		t.Fatalf("secure=%v github=%v google=%v", cfg.SecureCookies(), cfg.GitHub.Enabled(), cfg.Google.Enabled())
@@ -83,6 +91,8 @@ func TestLoadInvalid(t *testing.T) {
 		"relative url":    required(map[string]string{"PUBLIC_URL": "/app"}),
 		"signup mode":     required(map[string]string{"SIGNUP_MODE": "everyone"}),
 		"half credential": required(map[string]string{"GOOGLE_CLIENT_ID": "id"}),
+		"artifact ttl":    required(map[string]string{"ARTIFACT_TTL": "7d"}),
+		"zero ttl":        required(map[string]string{"ARTIFACT_TTL": "0s"}),
 	}
 	for name, env := range cases {
 		if _, err := Load(lookupFrom(env)); err == nil {

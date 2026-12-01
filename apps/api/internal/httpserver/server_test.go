@@ -11,6 +11,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/edarbieto/cvops/apps/api/internal/assets"
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
@@ -18,8 +21,10 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/cvs"
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbtest"
 	"github.com/edarbieto/cvops/apps/api/internal/engine"
+	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
+	"github.com/edarbieto/cvops/apps/api/internal/tasks"
 )
 
 const publicURL = "http://cvops.test"
@@ -51,6 +56,10 @@ type harness struct {
 	cookie      map[string]*http.Cookie
 	engineCalls atomic.Int32
 	engineDown  atomic.Bool
+
+	pool         *pgxpool.Pool
+	events       *tasks.Events
+	artifactsDir string
 }
 
 // fakeEngine answers like engine-http: typst for any content except "bad".
@@ -88,13 +97,18 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	cfg := config.Config{PublicURL: pub, SignupMode: mode, SignupAllowlist: allowlist}
 	idp := &fakeProvider{id: auth.Identity{Subject: "42", Email: "octo@example.org", EmailVerified: true, Name: "Octo"}}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}}
+	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}, pool: pool, artifactsDir: t.TempDir()}
 	eng := engine.New(hs.fakeEngine().URL)
+	hs.events = tasks.NewEvents(pool, logger)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go hs.events.Run(ctx)
 	hs.h = NewHandler(Deps{
 		Logger:       logger,
 		Auth:         auth.NewService(pool, cfg, logger, idp),
 		Preview:      preview.New(eng, ratelimit.New(1, 3), logger),
 		CVs:          cvs.New(pool, eng, logger),
+		Exports:      exports.New(pool, eng, hs.events, hs.artifactsDir, 24*time.Hour, logger),
 		Assets:       assets.New("http://127.0.0.1:1", logger),
 		PublicOrigin: publicURL,
 		Version:      "test",

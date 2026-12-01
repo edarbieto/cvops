@@ -12,6 +12,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createDoneTask = `-- name: CreateDoneTask :one
+INSERT INTO tasks (id, user_id, kind, payload, status, result)
+VALUES ($1, $2, $3, $4, 'done', $5)
+RETURNING id, user_id, kind, payload, status, attempts, max_attempts, run_after, locked_at, locked_by, result, error, created_at, updated_at
+`
+
+type CreateDoneTaskParams struct {
+	ID      uuid.UUID
+	UserID  pgtype.UUID
+	Kind    string
+	Payload []byte
+	Result  []byte
+}
+
+// Records an export served from cache, so the user is granted the artifact like any
+// export they ran (artifact access goes through the user's tasks).
+func (q *Queries) CreateDoneTask(ctx context.Context, arg CreateDoneTaskParams) (Task, error) {
+	row := q.db.QueryRow(ctx, createDoneTask,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.Payload,
+		arg.Result,
+	)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.RunAfter,
+		&i.LockedAt,
+		&i.LockedBy,
+		&i.Result,
+		&i.Error,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createTask = `-- name: CreateTask :one
 
 INSERT INTO tasks (id, user_id, kind, payload, max_attempts)
@@ -36,6 +80,63 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		arg.Payload,
 		arg.MaxAttempts,
 	)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.RunAfter,
+		&i.LockedAt,
+		&i.LockedBy,
+		&i.Result,
+		&i.Error,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getTask = `-- name: GetTask :one
+SELECT id, user_id, kind, payload, status, attempts, max_attempts, run_after, locked_at, locked_by, result, error, created_at, updated_at FROM tasks WHERE id = $1
+`
+
+func (q *Queries) GetTask(ctx context.Context, id uuid.UUID) (Task, error) {
+	row := q.db.QueryRow(ctx, getTask, id)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.RunAfter,
+		&i.LockedAt,
+		&i.LockedBy,
+		&i.Result,
+		&i.Error,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserTask = `-- name: GetUserTask :one
+SELECT id, user_id, kind, payload, status, attempts, max_attempts, run_after, locked_at, locked_by, result, error, created_at, updated_at FROM tasks WHERE id = $1 AND user_id = $2
+`
+
+type GetUserTaskParams struct {
+	ID     uuid.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) GetUserTask(ctx context.Context, arg GetUserTaskParams) (Task, error) {
+	row := q.db.QueryRow(ctx, getUserTask, arg.ID, arg.UserID)
 	var i Task
 	err := row.Scan(
 		&i.ID,

@@ -42,6 +42,9 @@ type Config struct {
 	SignupMode      SignupMode // SIGNUP_MODE, default "allowlist"
 	SignupAllowlist []string   // SIGNUP_ALLOWLIST: comma-separated emails and/or "@domain" entries
 
+	ArtifactsDir string        // ARTIFACTS_DIR, default "/data/artifacts": exports written by engine-worker
+	ArtifactTTL  time.Duration // ARTIFACT_TTL, default "168h": how long an unused export is kept
+
 	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 }
@@ -64,6 +67,8 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		LogLevel:        slog.LevelInfo,
 		ShutdownTimeout: 10 * time.Second,
 		SignupMode:      SignupAllowlist,
+		ArtifactsDir:    "/data/artifacts",
+		ArtifactTTL:     7 * 24 * time.Hour,
 		DatabaseURL:     get("DATABASE_URL"),
 		EngineURL:       strings.TrimSuffix(get("ENGINE_URL"), "/"),
 		Google:          OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
@@ -85,6 +90,17 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 			errs = append(errs, fmt.Errorf("CVOPS_SHUTDOWN_TIMEOUT: %w", err))
 		}
 		cfg.ShutdownTimeout = d
+	}
+
+	if v := get("ARTIFACTS_DIR"); v != "" {
+		cfg.ArtifactsDir = v
+	}
+	if v := get("ARTIFACT_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			errs = append(errs, fmt.Errorf("ARTIFACT_TTL must be a positive duration such as 168h, got %q", v))
+		}
+		cfg.ArtifactTTL = d
 	}
 
 	if cfg.DatabaseURL == "" {

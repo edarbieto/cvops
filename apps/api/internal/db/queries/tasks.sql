@@ -7,3 +7,16 @@ RETURNING *;
 
 -- name: NotifyTaskQueued :exec
 SELECT pg_notify('tasks_new', @task_id::text);
+
+-- name: CreateDoneTask :one
+-- Records an export served from cache, so the user is granted the artifact like any
+-- export they ran (artifact access goes through the user's tasks).
+INSERT INTO tasks (id, user_id, kind, payload, status, result)
+VALUES ($1, $2, $3, $4, 'done', $5)
+RETURNING *;
+
+-- name: GetUserTask :one
+SELECT * FROM tasks WHERE id = $1 AND user_id = $2;
+
+-- name: GetTask :one
+SELECT * FROM tasks WHERE id = $1;

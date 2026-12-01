@@ -106,10 +106,17 @@ overrides never resolve.
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {artifact}` if cached, else `202 {task_id}` | owner |
-| GET | /api/v1/tasks/{taskId} | Task status `{kind, status, error?, result?}` | owner |
-| GET | /api/v1/tasks/events | SSE stream of the user's task events (`task.updated`, `task.completed`, `task.failed`) | user |
-| GET | /api/v1/artifacts/{artifactId} | Download artifact (`Content-Disposition: attachment`) | owner |
+| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {task_id, artifact}` if an identical export is cached, else `202 {task_id}`; the CV is validated first (`422 CV_INVALID`) | owner |
+| GET | /api/v1/tasks/{taskId} | Task status `{id, kind, status, attempts, error?, result?, download_url?}` | owner |
+| GET | /api/v1/tasks/events | SSE stream of the user's finished tasks: `task.completed`, `task.failed` (data = task status above); `: ping` comment every 15 s | user |
+| GET | /api/v1/artifacts/{artifactId} | Download artifact (`Content-Disposition: attachment; filename="<title>-<vN\|draft>-<locale>.<ext>"`, `.zip` for multi-page PNG) | owner |
+
+`artifact`: `{id, format, media_type, size_bytes, filename, download_url}`. Artifacts are
+shared by identical content (db-schema.md "artifacts"); a user can download one only
+through their own task, so a cached answer still records a `done` task for the user.
+Clients subscribe to the SSE stream before posting an export and fall back to
+`GET /tasks/{id}` after reconnecting, since events are not replayed. `task.updated`
+(retries, progress) is reserved and not emitted yet.
 
 ### Job descriptions
 
@@ -155,7 +162,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 
 ```jsonc
 // kind = "export"
-{ "user_id": "…", "content_sha256": "<hex>", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf" }
+{ "user_id": "…", "content_sha256": "<hex>", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf", "filename": "Backend-v3-es.pdf" }
 // kind = "translate"
 { "cv_id": "…", "version_id": "…", "source_locale": "en", "target_locale": "es" }
 ```
@@ -176,6 +183,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |
 | 422 | TITLE_INVALID, LOCALE_INVALID, MESSAGE_INVALID | Field out of range |
+| 422 | FORMAT_INVALID | Export format not one of pdf, png, typst, markdown, html |
 | 422 | LOCALE_STRUCTURE_MISMATCH | Secondary-locale save changes structure |
 | 422 | LOCALE_UNSUPPORTED | Locale not supported by translation provider |
 | 429 | RATE_LIMITED | Too many requests |

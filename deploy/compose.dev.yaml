@@ -69,6 +69,8 @@ services:
       CVOPS_LOG_LEVEL: debug
       DATABASE_URL: postgres://cvops:cvops@postgres:5432/cvops?sslmode=disable
       ENGINE_URL: http://engine-http:8000
+      ARTIFACTS_DIR: /data/artifacts
+      ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5173}
       SIGNUP_MODE: ${SIGNUP_MODE:-open}
       SIGNUP_ALLOWLIST: ${SIGNUP_ALLOWLIST:-}
@@ -80,6 +82,7 @@ services:
       - "18080:8080"
     volumes:
       - ../apps/api:/src
+      - artifacts:/data/artifacts:ro
       - go-mod:/go/pkg/mod
       - go-build:/root/.cache/go-build
     depends_on:

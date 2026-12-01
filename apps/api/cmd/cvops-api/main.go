@@ -17,9 +17,11 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/cvs"
 	"github.com/edarbieto/cvops/apps/api/internal/db"
 	"github.com/edarbieto/cvops/apps/api/internal/engine"
+	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/httpserver"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
+	"github.com/edarbieto/cvops/apps/api/internal/tasks"
 )
 
 // version is set at build time with -ldflags "-X main.version=…".
@@ -70,6 +72,8 @@ func run() error {
 	authSvc := auth.NewService(pool, cfg, logger, providers...)
 	engineClient := engine.New(cfg.EngineURL)
 	go purgeSessions(ctx, authSvc, logger)
+	taskEvents := tasks.NewEvents(pool, logger)
+	go taskEvents.Run(ctx)
 
 	srv := &http.Server{
 		Addr: cfg.Addr,
@@ -79,6 +83,7 @@ func run() error {
 			// Preview requests are debounced at 400 ms by the editor (~2.5/s per user).
 			Preview:      preview.New(engineClient, ratelimit.New(5, 10), logger),
 			CVs:          cvs.New(pool, engineClient, logger),
+			Exports:      exports.New(pool, engineClient, taskEvents, cfg.ArtifactsDir, cfg.ArtifactTTL, logger),
 			Assets:       assets.New(cfg.EngineURL, logger),
 			PublicOrigin: cfg.PublicOrigin(),
 			Version:      version,
