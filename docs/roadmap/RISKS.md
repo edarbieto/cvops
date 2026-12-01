@@ -32,11 +32,10 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Critical:** R4, R5, R6
 - **Done:** engine hardening on the first endpoint (empty working dir, photos rejected, size limit); immutable versions with `engine_version`; preview timings recorded.
 
-### M3 — Outputs & tracking (next)
+### M3 — Outputs & tracking ✅
 - **Critical:** R4, R9, R11
-- **Done:** bounded worker concurrency; sandboxed worker compilation (ADR-011); imported YAML validated as untrusted input.
-- **Done:** share links with privacy headers, per-IP limits and pre-rendered output.
+- **Done:** bounded worker concurrency; sandboxed worker compilation (ADR-011); imported YAML validated as untrusted input; share links with privacy headers, per-IP limits and pre-rendered output.
 
-### M4 — Locales & launch
+### M4 — Locales & launch (next)
 - **Critical:** R1, R3, R4, R7, R8, R10, R12
 - **Action:** markup-protection tests; quotas on by default; restore drill; read-only containers and security pass; operator-guide dry run on a clean VPS; license audit.

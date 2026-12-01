@@ -25,8 +25,8 @@ UI decisions.
 | **M0** | Plan, ADRs, contracts, skeleton, preview spike | ✅ Done |
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
-| **M3** | Outputs & tracking: export, import, applications, share links | Next |
-| **M4** | Locales & launch: parallel EN/ES with translation, self-host package | |
+| **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
+| **M4** | Locales & launch: parallel EN/ES with translation, self-host package | Next |
 
 **Later (post-MVP):** Microsoft login · LibreTranslate and LLM providers · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
@@ -75,7 +75,7 @@ reads the diff between them.
 ✅ Closed 2026-12-01: approved by the maintainer. Functional; visual design deferred to
 the UI design pass (Later).
 
-## M3 — Outputs & tracking
+## M3 — Outputs & tracking ✅
 
 - [x] Task queue per ADR-003 (enqueue + NOTIFY, SKIP LOCKED claim, retries, reaper) with concurrent-claim tests
 - [x] Exports: pdf, png (zip), typst, markdown, html; content-addressed artifacts with TTL cleanup; SSE task events in the UI
