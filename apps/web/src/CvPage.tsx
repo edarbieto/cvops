@@ -443,7 +443,7 @@ export default function CvPage({ id }: { id: string }) {
               locale={cv.primary_locale}
               draft={draftText}
               refreshKey={historyKey}
-              cleanVersion={cleanVersion}
+              draftSaved={state === 'saved'}
               onRestore={onRestore}
             />
           )}

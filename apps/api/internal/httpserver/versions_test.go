@@ -125,3 +125,36 @@ func TestVersionsAreIsolatedBetweenUsers(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionListMarksVersionsIdenticalToDraft(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"one"}`), http.StatusCreated)
+	base := "/api/v1/cvs/" + cv.ID
+	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"1","if_revision":1}`), http.StatusCreated)
+	decode[draftFull](t, hs.api("PUT", base+"/drafts/en", `{"content":"two","if_revision":1}`), http.StatusOK)
+	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"2","if_revision":2}`), http.StatusCreated)
+
+	type item struct {
+		Number  int `json:"number"`
+		Locales []struct {
+			SameAsDraft bool `json:"same_as_draft"`
+		} `json:"locales"`
+	}
+	same := func() map[int]bool {
+		list := decode[struct{ Items []item }](t, hs.api("GET", base+"/versions", ""), http.StatusOK)
+		out := map[int]bool{}
+		for _, v := range list.Items {
+			out[v.Number] = v.Locales[0].SameAsDraft
+		}
+		return out
+	}
+	if got := same(); !got[2] || got[1] {
+		t.Fatalf("after saving v2: %v", got)
+	}
+	// Restoring v1 makes the draft identical to v1, although its base stays v2.
+	decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"locale":"en","if_revision":2}`), http.StatusOK)
+	if got := same(); !got[1] || got[2] {
+		t.Fatalf("after restoring v1: %v", got)
+	}
+}

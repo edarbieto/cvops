@@ -12,19 +12,19 @@ type Props = {
   draft: () => string
   /** Bumped by the parent when versions change (save, restore). */
   refreshKey: number
-  /** The version the draft is identical to (no changes since it), if any. */
-  cleanVersion: number | null
+  /** False while edits are not autosaved yet; same_as_draft compares the saved draft. */
+  draftSaved: boolean
   onRestore: (n: number) => void
 }
 
 type Side = number | 'draft'
 
-export default function HistoryPanel({ cvId, locale, draft, refreshKey, cleanVersion, onRestore }: Props) {
+export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore }: Props) {
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState<Side | null>(null)
   const [right, setRight] = useState<Side>('draft')
-  const [texts, setTexts] = useState<{ before: string; after: string; left: Side } | null>(null)
+  const [texts, setTexts] = useState<{ before: string; after: string } | null>(null)
 
   useEffect(() => {
     listVersions(cvId).then(
@@ -34,13 +34,14 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, cleanVer
       },
       (e: Error) => setError(e.message),
     )
-  }, [cvId, refreshKey])
+    // Reloaded after each autosave too, so same_as_draft follows the draft.
+  }, [cvId, refreshKey, draftSaved])
 
   useEffect(() => {
     if (left === null) return
     const load = (side: Side) => (side === 'draft' ? Promise.resolve(draft()) : getVersionContent(cvId, side, locale))
     Promise.all([load(left), load(right)]).then(
-      ([before, after]) => setTexts({ before, after, left }),
+      ([before, after]) => setTexts({ before, after }),
       (e: Error) => setError(e.message),
     )
   }, [cvId, locale, left, right, draft, refreshKey])
@@ -50,10 +51,9 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, cleanVer
   if (versions.length === 0) return <p className="muted history-empty">No versions yet. Use “Save version” to create v1.</p>
 
   const label = (s: Side) => (s === 'draft' ? 'Draft' : `v${s}`)
-  // Restoring a version identical to the draft would change nothing. Besides the version
-  // the draft is based on, the selected one is checked against its loaded text (an older
-  // twin, e.g. after a restore). Read at render so edits show the button again.
-  const leftSameAsDraft = typeof left === 'number' && texts?.left === left && texts.before === draft() ? left : null
+  // Restoring a version identical to the draft would change nothing.
+  const sameAsDraft = (v: Version) =>
+    draftSaved && v.locales.some((l) => l.locale === locale && l.same_as_draft === true)
   const options: Side[] = ['draft', ...versions.map((v) => v.number)]
   const pick = (value: string): Side => (value === 'draft' ? 'draft' : Number(value))
 
@@ -68,7 +68,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, cleanVer
                 {dateFormat.format(new Date(v.created_at))} · rendercv {v.engine_version}
               </span>
             </button>
-            {v.number !== cleanVersion && v.number !== leftSameAsDraft && (
+            {!sameAsDraft(v) && (
               <button type="button" onClick={() => onRestore(v.number)} title="Copy this version into the draft">
                 Restore
               </button>

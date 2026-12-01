@@ -66,7 +66,7 @@ malformed ID, is `404 CV_NOT_FOUND`.
 | GET | /api/v1/cvs/{cvId}/drafts/{locale} | `Draft` | owner |
 | PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
 | DELETE | /api/v1/cvs/{cvId}/drafts/{locale}?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
-| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per-locale translation status) | owner |
+| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per locale: `translation_status` and `same_as_draft`, true when the saved draft equals that content) | owner |
 | POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message, if_revision}` → `201 {number, tasks[]}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`) | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + per-locale status, `needs_review` | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `{content}` of one locale | owner |

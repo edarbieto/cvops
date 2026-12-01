@@ -117,7 +117,7 @@ export type Version = {
   committed_locale: string
   engine_version: string
   created_at: string
-  locales: { locale: string; translation_status: string }[]
+  locales: { locale: string; translation_status: string; same_as_draft?: boolean }[]
 }
 
 const draftPath = (id: string, locale: string) => `/cvs/${id}/drafts/${encodeURIComponent(locale)}`

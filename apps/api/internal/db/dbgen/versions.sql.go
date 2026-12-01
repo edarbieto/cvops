@@ -161,9 +161,12 @@ func (q *Queries) GetVersionContentByID(ctx context.Context, arg GetVersionConte
 
 const listVersions = `-- name: ListVersions :many
 SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
-       (SELECT jsonb_agg(jsonb_build_object('locale', vc.locale, 'translation_status', vc.translation_status)
+       (SELECT jsonb_agg(jsonb_build_object('locale', vc.locale, 'translation_status', vc.translation_status,
+                                            'same_as_draft', coalesce(vc.content = d.content, false))
                          ORDER BY vc.locale)
-        FROM cv_version_contents vc WHERE vc.version_id = v.id)::jsonb AS locales
+        FROM cv_version_contents vc
+        LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = vc.locale
+        WHERE vc.version_id = v.id)::jsonb AS locales
 FROM cv_versions v
 WHERE v.cv_id = $1
 ORDER BY v.number DESC
@@ -180,6 +183,8 @@ type ListVersionsRow struct {
 	Locales         []byte
 }
 
+// same_as_draft: the saved draft of that locale holds exactly this content, so restoring
+// the version would change nothing.
 func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersionsRow, error) {
 	rows, err := q.db.Query(ctx, listVersions, cvID)
 	if err != nil {
