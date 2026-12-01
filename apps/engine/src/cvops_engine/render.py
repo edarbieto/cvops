@@ -24,7 +24,7 @@ from rendercv.exception import (
     RenderCVUserValidationError,
     RenderCVValidationError,
 )
-from rendercv.renderer.templater.templater import render_full_template
+from rendercv.renderer.templater.templater import render_full_template, render_html
 from rendercv.schema.models.rendercv_model import RenderCVModel
 from rendercv.schema.rendercv_model_builder import (
     build_rendercv_dictionary,
@@ -161,25 +161,37 @@ def _build_model(content: str) -> tuple[RenderCVModel | None, list[Diagnostic]]:
     return model, diagnostics
 
 
-def _run(content: str, *, typst: bool) -> RenderResult:
+def _render(model: RenderCVModel, output: str) -> str:
+    if output == "html":
+        return render_html(model, render_full_template(model, "markdown"))
+    return render_full_template(model, output)
+
+
+def render_text(content: str, output: str | None) -> tuple[str | None, list[Diagnostic]]:
+    """Validate ``content`` and, when valid, render it as ``output`` ("typst", "markdown"
+    or "html"; None only validates). The text is None when any diagnostic is an error."""
+    if output not in (None, "typst", "markdown", "html"):
+        raise ValueError(f"unknown output {output!r}")
     if len(content.encode("utf-8")) > MAX_CONTENT_BYTES:
         raise ContentTooLargeError(f"content exceeds {MAX_CONTENT_BYTES} bytes")
     with _rendercv_lock:
         try:
             model, diagnostics = _build_model(content)
-            if model is None or not typst:
-                return RenderResult(typst=None, diagnostics=diagnostics)
-            return RenderResult(typst=render_full_template(model, "typst"), diagnostics=diagnostics)
+            if model is None or output is None:
+                return None, diagnostics
+            return _render(model, output), diagnostics
         except Exception:
             # rendercv raises plain KeyError/TypeError on some malformed input (e.g. a
             # `design` mapping without `theme`); report it like any invalid document.
             logger.warning("rendercv failed on user input", exc_info=True)
-            return RenderResult(typst=None, diagnostics=[Diagnostic("error", None, UNEXPECTED)])
+            return None, [Diagnostic("error", None, UNEXPECTED)]
 
 
 def validate(content: str) -> RenderResult:
-    return _run(content, typst=False)
+    _, diagnostics = render_text(content, None)
+    return RenderResult(typst=None, diagnostics=diagnostics)
 
 
 def render_typst(content: str) -> RenderResult:
-    return _run(content, typst=True)
+    typst, diagnostics = render_text(content, "typst")
+    return RenderResult(typst=typst, diagnostics=diagnostics)
