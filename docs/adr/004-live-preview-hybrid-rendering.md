@@ -85,8 +85,25 @@ Spike completed on 2026-11-30 (`spikes/typst-preview/`), approved by the maintai
 - Engine timings (median, content changed per run): validate 30 ms, templating 36 ms,
   Typst→SVG 40 ms, Typst→PDF 36 ms, compiler cold start 510 ms once per process.
 - typst.ts in Node: init ~125 ms, warm compile ~73 ms.
-- Browser: verified visually (live recompilation while typing); timings to be measured
-  in M2.
+- Browser: verified visually (live recompilation while typing).
+- Browser timings (M2, 2026-12-01): headless Chromium from Playwright 1.57 (software
+  rendering) on the 4-core dev server, dev build, the sample CV (2 pages), 20 edits with
+  distinct content each:
+
+  | Stage | Median | p95 |
+  |-------|--------|-----|
+  | API round trip (validate + Typst source) | 88 ms | 101 ms |
+  | Font set change | 0 ms (fonts already loaded) | 0 ms |
+  | Compile in the worker (typst.ts) | 76 ms | 85 ms |
+  | Vector → SVG | 7 ms | 8 ms |
+  | Image decode + paint | 112 ms | 143 ms |
+  | **Pipeline total** (after the debounce) | **284 ms** | **314 ms** |
+  | Last keystroke → paint (incl. 400 ms debounce) | 684 ms | 715 ms |
+
+  Cold load to first preview (compiler WASM cached by the browser): ~2.3 s. The
+  pipeline stays under the 400 ms debounce, so previews never queue. Painting is the
+  largest stage; removing typst.ts's invisible text-selection layers from the SVG cut it
+  from 127 to 112 ms (p95 185 → 143 ms).
 
 ## Pros and Cons of the Options
 

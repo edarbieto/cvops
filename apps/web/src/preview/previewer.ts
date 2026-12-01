@@ -27,10 +27,14 @@ function serialized<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * typst.ts embeds a text-selection <script> whose source is not valid XML (raw `&&`), so
- * browsers refuse the SVG as an image. Scripts never run inside <img> anyway.
+ * browsers refuse the SVG as an image. Scripts never run inside <img> anyway, and the
+ * selection layers it drives are invisible there.
  */
 export function standaloneSvg(svg: string): string {
-  return svg.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
+  return svg
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
+    // Invisible HTML text-selection layers: useless in an <img>, slower to rasterize.
+    .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/g, '')
 }
 
 /** Main-thread side of the preview: compiles in a worker, renders SVG here. */

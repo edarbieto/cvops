@@ -60,11 +60,11 @@ URI, so its live check moves to M4 together with the HTTPS self-host guide.
 - [x] API: preview proxy with per-user rate limit
 - [x] API: CV CRUD, drafts (autosave, `409 DRAFT_CONFLICT`); new CVs start from the engine sample
 - [x] Web: CV list (create, archive, delete) and draft page with autosave and conflict handling
-- [ ] Web: YAML editor (CodeMirror) with inline diagnostics, live preview pane (400 ms debounce, typst.ts, assets cached)
+- [x] Web: YAML editor (CodeMirror) with inline diagnostics, live preview pane (400 ms debounce, typst.ts in a worker, packages and fonts cached per engine version)
 - [ ] Web: form view for the core sections, editing through the `yaml` document API (comments preserved)
 - [ ] Versions: save with message, history list, restore to draft, `engine_version` recorded
 - [ ] Diff view (`@codemirror/merge`): version↔version and draft↔base
-- [ ] Measure browser preview timings (edit → paint) and record them in ADR-004
+- [x] Measure browser preview timings (edit → paint) and record them in ADR-004
 
 **Done when:** the maintainer edits their real CV with live preview, saves v1 and v2, and
 reads the diff between them.
