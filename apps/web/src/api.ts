@@ -129,6 +129,8 @@ export type Version = {
   engine_version: string
   created_at: string
   locales: { locale: string; translation_status: string; same_as_draft?: boolean }[]
+  /** Job descriptions sent with this version (list only). */
+  applications?: number
 }
 
 const draftPath = (id: string, locale: string) => `/cvs/${id}/drafts/${encodeURIComponent(locale)}`
@@ -171,3 +173,44 @@ export type Task = {
 export const requestExport = (cvId: string, version: number | 'draft', locale: string, format: ExportFormat) =>
   request<{ task_id: string; artifact?: Artifact }>('POST', '/exports', { cv_id: cvId, version, locale, format })
 export const getTask = (id: string) => request<Task>('GET', `/tasks/${id}`)
+
+export const JOB_STATUSES = ['saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn'] as const
+export type JobStatus = (typeof JOB_STATUSES)[number]
+
+export type JobDescription = {
+  id: string
+  cv_id: string
+  cv_title: string
+  version: number | null
+  locale: string | null
+  company: string
+  title: string
+  url: string | null
+  description: string | null
+  status: JobStatus
+  status_changed_at: string
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type JobInput = Partial<{
+  cv_id: string
+  version: number | null
+  locale: string | null
+  company: string
+  title: string
+  url: string
+  description: string
+  status: JobStatus
+  notes: string
+}>
+
+export function listJobs(filter: { cv_id?: string; status?: string; q?: string } = {}) {
+  const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][])
+  return request<{ items: JobDescription[] }>('GET', `/job-descriptions${qs.size ? `?${qs}` : ''}`).then((r) => r.items)
+}
+export const createJob = (input: JobInput) => request<JobDescription>('POST', '/job-descriptions', input)
+/** Throws VERSION_REQUIRED when moving past saved without a version. */
+export const updateJob = (id: string, patch: JobInput) => request<JobDescription>('PATCH', `/job-descriptions/${id}`, patch)
+export const deleteJob = (id: string) => request<void>('DELETE', `/job-descriptions/${id}`)

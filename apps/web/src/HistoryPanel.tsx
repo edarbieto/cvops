@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getVersionContent, listVersions, type Version } from './api'
 import DiffView from './editor/DiffView'
 import ExportMenu from './ExportMenu'
+import { navigate } from './router'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -68,6 +69,18 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                 {dateFormat.format(new Date(v.created_at))} · rendercv {v.engine_version}
               </span>
             </button>
+            {!!v.applications && (
+              <a
+                className="version-apps"
+                href={`/applications?cv_id=${cvId}`}
+                onClick={(e) => {
+                  e.preventDefault()
+                  navigate(`/applications?cv_id=${cvId}`)
+                }}
+              >
+                {v.applications} application{v.applications === 1 ? '' : 's'}
+              </a>
+            )}
             {!sameAsDraft(v) && (
               <button type="button" onClick={() => onRestore(v.number)} title="Copy this version into the draft">
                 Restore

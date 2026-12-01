@@ -28,8 +28,9 @@ erDiagram
   cvs ||--o{ cv_versions : history
   cvs ||--o{ translation_memory : remembers
   cvs ||--o{ share_links : exposes
+  cvs ||--o{ job_descriptions : "applied with"
   cv_versions ||--o{ cv_version_contents : "one per locale"
-  cv_versions ||--o{ job_descriptions : "sent as"
+  cv_versions |o--o{ job_descriptions : "sent as"
   cv_versions |o--o{ share_links : "pinned to"
   tasks |o--o| artifacts : produces
 ```
