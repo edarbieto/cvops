@@ -110,3 +110,20 @@ def test_render_command_output_paths_are_dropped_silently():
     )
     result = render.render_typst(content)
     assert result.valid and result.diagnostics == []
+
+
+def test_concurrent_calls_do_not_corrupt_each_other():
+    from concurrent.futures import ThreadPoolExecutor
+
+    def go(i: int) -> bool:
+        return render.render_typst(MINIMAL.replace("Jane", f"Jane{i}")).valid
+
+    with ThreadPoolExecutor(8) as pool:
+        assert all(pool.map(go, range(64)))
+
+
+def test_rendercv_internal_errors_become_diagnostics():
+    # rendercv 2.8 raises KeyError for a design mapping without `theme`.
+    result = render.render_typst(MINIMAL + "design:\n  page:\n    size: a4\n")
+    assert not result.valid
+    assert result.diagnostics[0].message == render.UNEXPECTED

@@ -11,9 +11,11 @@ Everything here treats the YAML as hostile input (RISKS R4):
   dropped, with a warning when it points to overlay files (``design``/``locale``).
 """
 
+import logging
 import os
 import pathlib
 import tempfile
+import threading
 from dataclasses import asdict, dataclass
 
 from rendercv.exception import (
@@ -30,6 +32,15 @@ from rendercv.schema.rendercv_model_builder import (
 )
 
 MAX_CONTENT_BYTES = 256 * 1024
+
+logger = logging.getLogger(__name__)
+
+# rendercv keeps module-level state (one shared ruamel YAML parser, Jinja environment) and
+# is not thread-safe; concurrent calls corrupt each other. The work is CPU-bound under the
+# GIL anyway, so serializing costs no throughput.
+_rendercv_lock = threading.Lock()
+
+UNEXPECTED = "The CV could not be processed. Check the structure around your last edit."
 
 
 class ContentTooLargeError(ValueError):
@@ -150,13 +161,25 @@ def _build_model(content: str) -> tuple[RenderCVModel | None, list[Diagnostic]]:
     return model, diagnostics
 
 
+def _run(content: str, *, typst: bool) -> RenderResult:
+    if len(content.encode("utf-8")) > MAX_CONTENT_BYTES:
+        raise ContentTooLargeError(f"content exceeds {MAX_CONTENT_BYTES} bytes")
+    with _rendercv_lock:
+        try:
+            model, diagnostics = _build_model(content)
+            if model is None or not typst:
+                return RenderResult(typst=None, diagnostics=diagnostics)
+            return RenderResult(typst=render_full_template(model, "typst"), diagnostics=diagnostics)
+        except Exception:
+            # rendercv raises plain KeyError/TypeError on some malformed input (e.g. a
+            # `design` mapping without `theme`); report it like any invalid document.
+            logger.warning("rendercv failed on user input", exc_info=True)
+            return RenderResult(typst=None, diagnostics=[Diagnostic("error", None, UNEXPECTED)])
+
+
 def validate(content: str) -> RenderResult:
-    _, diagnostics = _build_model(content)
-    return RenderResult(typst=None, diagnostics=diagnostics)
+    return _run(content, typst=False)
 
 
 def render_typst(content: str) -> RenderResult:
-    model, diagnostics = _build_model(content)
-    if model is None:
-        return RenderResult(typst=None, diagnostics=diagnostics)
-    return RenderResult(typst=render_full_template(model, "typst"), diagnostics=diagnostics)
+    return _run(content, typst=True)
