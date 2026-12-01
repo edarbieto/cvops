@@ -9,6 +9,7 @@ dependencies = [
     "rendercv[full]==2.8",
     "fastapi>=0.115",
     "uvicorn>=0.32",
+    "psycopg[binary]>=3.2",
 ]
 
 [project.scripts]

@@ -35,7 +35,7 @@ test-api:
 	cd $(API_DIR) && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test ./...
 
 test-engine:
-	cd $(ENGINE_DIR) && uv run pytest
+	cd $(ENGINE_DIR) && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" uv run pytest
 
 test-web:
 	cd $(WEB_DIR) && pnpm typecheck

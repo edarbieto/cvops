@@ -34,6 +34,19 @@ jobs:
 
   engine:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cvops
+          POSTGRES_PASSWORD: cvops
+          POSTGRES_DB: cvops
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cvops" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://cvops:cvops@localhost:5432/cvops?sslmode=disable
+      CVOPS_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

@@ -59,3 +59,15 @@ SOFTWARE.
 - License: SIL Open Font License 1.1 for every bundled family; each family folder in the
   installed package carries its own `OFL.txt` (Font Awesome Free: `LICENSE.txt`) with the
   copyright notices of its authors
+
+## psycopg (`psycopg`, `psycopg-binary`)
+
+- Source: https://github.com/psycopg/psycopg
+- Used by: `apps/engine` (engine-worker connects to PostgreSQL), installed unmodified
+- License: LGPL-3.0-only — full text in each installed package's `LICENSE.txt`
+  (`site-packages/psycopg-*.dist-info/`, `site-packages/psycopg_binary-*.dist-info/`)
+- Copyright (C) 2020 The Psycopg Team
+- `psycopg-binary` bundles shared libraries under `site-packages/psycopg_binary.libs/`:
+  libpq (PostgreSQL License), OpenSSL (Apache-2.0), MIT Kerberos (MIT), OpenLDAP
+  (OpenLDAP Public License) and Cyrus SASL (BSD-style); their notices ship with the
+  upstream sources of each library
