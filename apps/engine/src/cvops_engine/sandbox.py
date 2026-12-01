@@ -7,16 +7,18 @@ open-file budget, a wall-clock timeout, and an environment without the worker's
 secrets, and package downloads routed to a dead proxy. Network isolation proper is the
 deployment's job (an internal-only network).
 
-Protocol: the parent runs ``python -I -m cvops_engine.sandbox <fmt> <ppi> <packages>
+Protocol: the parent runs ``python -I -c <bootstrap> <src dir> <fmt> <ppi> <packages>
 <cpu_seconds> <memory_bytes>`` in an empty temporary directory, writes the source to
 stdin and reads framed pages from stdout: each page is an 8-byte big-endian length
 followed by its bytes. Exit code 2 means Typst rejected the source (stderr says why);
-anything else non-zero, or a signal, is treated as a resource limit or a crash.
+3 means the output is too large, 4 or a signal means a resource limit was hit, and any
+other failure is a crash (retryable).
 """
 
 from __future__ import annotations
 
 import os
+import pathlib
 import struct
 import subprocess
 import sys
@@ -29,6 +31,14 @@ MAX_SOURCE_BYTES = 2 << 20
 _OPEN_FILES = 256
 _EXIT_INVALID = 2
 _EXIT_TOO_LARGE = 3
+_EXIT_MEMORY = 4
+# Bootstrap that finds this package whether it is installed or only on the parent's
+# PYTHONPATH (dev containers), which the isolated child (-I, clean env) would not see.
+_BOOTSTRAP = (
+    "import sys; sys.path.insert(0, sys.argv.pop(1)); "
+    "from cvops_engine.sandbox import _child; sys.exit(_child(sys.argv[1:]))"
+)
+_SRC = os.fspath(pathlib.Path(__file__).resolve().parents[1])
 _FRAME = struct.Struct(">Q")
 # Typst downloads packages it cannot find locally; point every proxy variable at a
 # closed port so that fails fast even where the network is reachable.
@@ -71,7 +81,7 @@ def compile_typst(
     # first; RLIMIT_CPU still catches multi-threaded burn within the window.
     cpu = int(timeout) + 2
     argv = [
-        sys.executable, "-I", "-m", "cvops_engine.sandbox",
+        sys.executable, "-I", "-c", _BOOTSTRAP, _SRC,
         fmt, str(ppi or 0), os.fspath(package_path), str(cpu), str(memory),
     ]  # fmt: skip
     with tempfile.TemporaryDirectory(prefix="cvops-typst-") as workdir:
@@ -97,12 +107,12 @@ def compile_typst(
         raise CompileError(stderr[-2000:] or "typst rejected the document")
     if proc.returncode == _EXIT_TOO_LARGE:
         raise CompileLimitError("the compiled CV is too large")
+    if proc.returncode == _EXIT_MEMORY or proc.returncode < 0:
+        # MemoryError, or killed by a signal: RLIMIT_CPU (SIGXCPU/SIGKILL) or an aborted
+        # allocation under RLIMIT_AS (SIGABRT).
+        raise CompileLimitError("the CV used too much time or memory to compile")
     if proc.returncode != 0:
-        # Killed by RLIMIT_CPU (SIGXCPU/SIGKILL) or out of memory (allocation failure).
-        raise CompileLimitError(
-            "the CV used too much time or memory to compile"
-            + (f" (exit {proc.returncode})" if proc.returncode > 0 else "")
-        )
+        raise RuntimeError(f"the Typst compiler failed (exit {proc.returncode}): {stderr[-500:]}")
     return _unframe(proc.stdout)
 
 
@@ -144,7 +154,7 @@ def _child(args: list[str]) -> int:
         )
         out = compiler.compile(input=source, format=fmt, ppi=ppi or None)
     except MemoryError:
-        return 1
+        return _EXIT_MEMORY
     except Exception as exc:  # typst raises its own error types for invalid documents
         sys.stderr.write(str(exc))
         return _EXIT_INVALID
@@ -160,7 +170,3 @@ def _child(args: list[str]) -> int:
         w.write(page)
     w.flush()
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(_child(sys.argv[1:]))

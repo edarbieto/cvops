@@ -68,3 +68,9 @@ def test_typst_errors_are_reported() -> None:
 def test_oversized_source_is_refused_without_compiling() -> None:
     with pytest.raises(sandbox.CompileLimitError, match="too large"):
         compile_pdf("x" * (sandbox.MAX_SOURCE_BYTES + 1))
+
+
+def test_a_crashing_child_is_not_mistaken_for_a_limit(monkeypatch) -> None:
+    monkeypatch.setattr(sandbox, "_BOOTSTRAP", "raise SystemExit('boom')")
+    with pytest.raises(RuntimeError, match="boom"):
+        compile_pdf("hi")
