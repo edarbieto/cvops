@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { logout, type Me } from './api'
+import CvList from './CvList'
+import CvPage from './CvPage'
+import { usePath } from './router'
 
 export default function Shell({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false)
+  const path = usePath()
+  const cvMatch = path.match(/^\/cvs\/([0-9a-f-]{36})$/)
 
   async function onLogout() {
     setBusy(true)
@@ -26,8 +31,7 @@ export default function Shell({ me }: { me: Me }) {
         </div>
       </header>
       <main className="app">
-        <h1>Your CVs</h1>
-        <p className="muted">No CVs yet.</p>
+        {cvMatch ? <CvPage key={cvMatch[1]} id={cvMatch[1]} /> : <CvList />}
       </main>
     </>
   )

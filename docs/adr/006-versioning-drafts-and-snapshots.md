@@ -44,7 +44,7 @@ Chosen option: **A**.
   between any two versions of the same locale, or between the draft and its base version.
   The API only serves contents.
 - Restoring an old version copies its content into the draft (history is never rewritten).
-- Conflict on concurrent tabs: draft `PUT` carries the last seen `updated_at`; a mismatch
+- Conflict on concurrent tabs: draft `PUT` carries the last seen `revision` (a counter, immune to clock precision); a mismatch
   returns `409 DRAFT_CONFLICT` and the UI offers to reload or overwrite.
 
 ### Positive consequences

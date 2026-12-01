@@ -71,3 +71,86 @@ body {
 .button:hover {
   border-color: var(--accent);
 }
+
+button {
+  font: inherit;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.danger {
+  color: #c0392b;
+}
+input,
+select {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.new-cv {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.new-cv input {
+  flex: 1;
+}
+
+.cv-list {
+  list-style: none;
+  padding: 0;
+}
+.cv-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.cv-list li.archived a {
+  opacity: 0.6;
+}
+.cv-list .actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.crumbs {
+  margin-bottom: 0.5rem;
+}
+.cv-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cv-head h1 {
+  margin: 0;
+}
+.save-state {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.save-state.conflict,
+.save-state.error {
+  color: #c0392b;
+}
+.yaml {
+  width: 100%;
+  height: 70vh;
+  margin-top: 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  tab-size: 2;
+  box-sizing: border-box;
+}

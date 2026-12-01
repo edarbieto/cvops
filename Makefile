@@ -18,7 +18,7 @@ install: ## Install dependencies for all apps
 lint: lint-api lint-engine lint-web ## Lint all apps
 
 lint-api:
-	cd $(API_DIR) && go vet ./... && test -z "$$(gofmt -l .)"
+	cd $(API_DIR) && go vet ./... && test -z "$$(gofmt -l .)" && go mod tidy -diff
 
 lint-engine:
 	cd $(ENGINE_DIR) && uv run ruff check . && uv run ruff format --check .

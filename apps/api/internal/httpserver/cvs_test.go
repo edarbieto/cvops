@@ -1,0 +1,146 @@
+package httpserver
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/edarbieto/cvops/apps/api/internal/auth"
+	"github.com/edarbieto/cvops/apps/api/internal/config"
+)
+
+type cvBody struct {
+	ID            string   `json:"id"`
+	Title         string   `json:"title"`
+	PrimaryLocale string   `json:"primary_locale"`
+	Locales       []string `json:"locales"`
+	ArchivedAt    *string  `json:"archived_at"`
+}
+
+type draftBody struct {
+	Content  string `json:"content"`
+	Revision int64  `json:"revision"`
+	Dirty    bool   `json:"dirty"`
+}
+
+func (hs *harness) api(method, target, body string) *httptest.ResponseRecorder {
+	return hs.doBody(method, target, body, map[string]string{"Origin": publicURL})
+}
+
+func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, want int) T {
+	t.Helper()
+	if rec.Code != want {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, want, rec.Body)
+	}
+	var v T
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode %s: %v", rec.Body, err)
+	}
+	return v
+}
+
+func TestCVLifecycle(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	if rec := hs.api("GET", "/api/v1/cvs", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous list = %d", rec.Code)
+	}
+	hs.login("good")
+
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"  Backend  ","primary_locale":"es"}`), http.StatusCreated)
+	if cv.Title != "Backend" || cv.PrimaryLocale != "es" || strings.Join(cv.Locales, ",") != "es" {
+		t.Fatalf("created: %+v", cv)
+	}
+	draftURL := "/api/v1/cvs/" + cv.ID + "/drafts/es"
+	d := decode[draftBody](t, hs.api("GET", draftURL, ""), http.StatusOK)
+	if d.Content != "cv:\n  name: Octo (es)\n" || d.Revision != 1 || !d.Dirty {
+		t.Fatalf("sample draft: %+v", d)
+	}
+
+	d = decode[draftBody](t, hs.api("PUT", draftURL, `{"content":"cv:\n  name: A\n","if_revision":1}`), http.StatusOK)
+	if d.Revision != 2 || d.Content != "cv:\n  name: A\n" {
+		t.Fatalf("saved: %+v", d)
+	}
+	// A second tab still on revision 1 must not overwrite.
+	rec := hs.api("PUT", draftURL, `{"content":"stale","if_revision":1}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"revision":2`) {
+		t.Fatalf("stale save: %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.api("PUT", "/api/v1/cvs/"+cv.ID+"/drafts/en", `{"content":"x","if_revision":1}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("missing locale draft = %d", rec.Code)
+	}
+
+	cv = decode[cvBody](t, hs.api("PATCH", "/api/v1/cvs/"+cv.ID, `{"title":"Platform","archived":true}`), http.StatusOK)
+	if cv.Title != "Platform" || cv.ArchivedAt == nil {
+		t.Fatalf("patched: %+v", cv)
+	}
+	list := decode[struct{ Items []cvBody }](t, hs.api("GET", "/api/v1/cvs", ""), http.StatusOK)
+	if len(list.Items) != 1 || list.Items[0].ID != cv.ID {
+		t.Fatalf("list: %+v", list)
+	}
+
+	if rec := hs.api("DELETE", "/api/v1/cvs/"+cv.ID, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete = %d", rec.Code)
+	}
+	if rec := hs.api("GET", draftURL, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("draft after delete = %d", rec.Code)
+	}
+}
+
+func TestCVCreateWithContentAndValidation(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	calls := hs.engineCalls.Load()
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"Imported","primary_locale":"pt-BR","content":"cv: {}"}`), http.StatusCreated)
+	if hs.engineCalls.Load() != calls {
+		t.Fatal("explicit content must not ask the engine for a sample")
+	}
+	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cv.ID+"/drafts/pt-BR", ""), http.StatusOK)
+	if d.Content != "cv: {}" {
+		t.Fatalf("content: %q", d.Content)
+	}
+
+	for body, want := range map[string]int{
+		`{"title":"","primary_locale":"en"}`:                                                      http.StatusUnprocessableEntity,
+		`{"title":"x","primary_locale":"english"}`:                                                http.StatusUnprocessableEntity,
+		`{"title":"x","primary_locale":"en","content":"` + strings.Repeat("y", 256*1024+1) + `"}`: http.StatusRequestEntityTooLarge,
+		`not json`: http.StatusBadRequest,
+	} {
+		if rec := hs.api("POST", "/api/v1/cvs", body); rec.Code != want {
+			t.Errorf("%.40s: got %d want %d", body, rec.Code, want)
+		}
+	}
+	hs.engineDown.Store(true)
+	if rec := hs.api("POST", "/api/v1/cvs", `{"title":"x","primary_locale":"en"}`); rec.Code != http.StatusBadGateway {
+		t.Errorf("engine down = %d", rec.Code)
+	}
+}
+
+func TestCVsAreIsolatedBetweenUsers(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"Mine","primary_locale":"en"}`), http.StatusCreated)
+
+	hs.cookie = map[string]*http.Cookie{}
+	hs.idp.id = auth.Identity{Subject: "43", Email: "mallory@example.org", EmailVerified: true, Name: "Mallory"}
+	hs.login("good")
+
+	list := decode[struct{ Items []cvBody }](t, hs.api("GET", "/api/v1/cvs", ""), http.StatusOK)
+	if len(list.Items) != 0 {
+		t.Fatalf("other user's CVs visible: %+v", list.Items)
+	}
+	for _, req := range [][2]string{
+		{"GET", "/api/v1/cvs/" + cv.ID},
+		{"PATCH", "/api/v1/cvs/" + cv.ID},
+		{"DELETE", "/api/v1/cvs/" + cv.ID},
+		{"GET", "/api/v1/cvs/" + cv.ID + "/drafts/en"},
+		{"PUT", "/api/v1/cvs/" + cv.ID + "/drafts/en"},
+		{"GET", "/api/v1/cvs/not-a-uuid"},
+	} {
+		body := map[string]string{"PATCH": `{"title":"pwned"}`, "PUT": `{"content":"x","if_revision":1}`}[req[0]]
+		if rec := hs.api(req[0], req[1], body); rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s = %d", req[0], req[1], rec.Code)
+		}
+	}
+}

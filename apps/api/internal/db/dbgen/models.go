@@ -11,6 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Cv struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Title         string
+	PrimaryLocale string
+	ArchivedAt    pgtype.Timestamptz
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type CvDraft struct {
+	CvID          uuid.UUID
+	Locale        string
+	Content       string
+	BaseVersionID pgtype.UUID
+	Revision      int64
+	UpdatedAt     time.Time
+}
+
+type CvLocale struct {
+	CvID      uuid.UUID
+	Locale    string
+	CreatedAt time.Time
+}
+
 type Identity struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID

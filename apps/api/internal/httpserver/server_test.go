@@ -14,6 +14,7 @@ import (
 
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
+	"github.com/edarbieto/cvops/apps/api/internal/cvs"
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbtest"
 	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
@@ -59,9 +60,13 @@ func (hs *harness) fakeEngine() *httptest.Server {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		var req struct{ Content string }
+		var req struct{ Content, Name, Locale string }
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/internal/sample" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"content": "cv:\n  name: " + req.Name + " (" + req.Locale + ")\n"})
+			return
+		}
 		if req.Content == "bad" {
 			_, _ = w.Write([]byte(`{"typst":null,"diagnostics":[{"severity":"error","path":"cv","message":"nope"}]}`))
 			return
@@ -79,10 +84,12 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	idp := &fakeProvider{id: auth.Identity{Subject: "42", Email: "octo@example.org", EmailVerified: true, Name: "Octo"}}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}}
+	eng := engine.New(hs.fakeEngine().URL)
 	hs.h = NewHandler(Deps{
 		Logger:       logger,
 		Auth:         auth.NewService(pool, cfg, logger, idp),
-		Preview:      preview.New(engine.New(hs.fakeEngine().URL), ratelimit.New(1, 3), logger),
+		Preview:      preview.New(eng, ratelimit.New(1, 3), logger),
+		CVs:          cvs.New(pool, eng, logger),
 		PublicOrigin: publicURL,
 		Version:      "test",
 	})

@@ -1,0 +1,354 @@
+// Package cvs serves CVs and their per-locale drafts (ADR-006).
+package cvs
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/edarbieto/cvops/apps/api/internal/auth"
+	"github.com/edarbieto/cvops/apps/api/internal/db/dbgen"
+	"github.com/edarbieto/cvops/apps/api/internal/engine"
+	"github.com/edarbieto/cvops/apps/api/internal/httpx"
+)
+
+const maxTitleRunes = 200
+
+// maxBody leaves room for JSON escaping of a full-size YAML document.
+const maxBody = 2*engine.MaxContentBytes + 4096
+
+// localePattern accepts the BCP 47 subset the MVP needs: "en", "es", "pt-BR", "es-419".
+var localePattern = regexp.MustCompile(`^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$`)
+
+// Handlers implement the /api/v1/cvs endpoints. Every route requires a signed-in user.
+type Handlers struct {
+	pool   *pgxpool.Pool
+	q      *dbgen.Queries
+	engine *engine.Client
+	logger *slog.Logger
+}
+
+// New creates the handlers.
+func New(pool *pgxpool.Pool, e *engine.Client, logger *slog.Logger) *Handlers {
+	return &Handlers{pool: pool, q: dbgen.New(pool), engine: e, logger: logger}
+}
+
+// Register mounts the routes on mux, wrapped with auth.RequireUser.
+func (h *Handlers) Register(mux *http.ServeMux) {
+	for pattern, fn := range map[string]http.HandlerFunc{
+		"GET /api/v1/cvs":                        h.list,
+		"POST /api/v1/cvs":                       h.create,
+		"GET /api/v1/cvs/{cvId}":                 h.get,
+		"PATCH /api/v1/cvs/{cvId}":               h.update,
+		"DELETE /api/v1/cvs/{cvId}":              h.delete,
+		"GET /api/v1/cvs/{cvId}/drafts/{locale}": h.getDraft,
+		"PUT /api/v1/cvs/{cvId}/drafts/{locale}": h.saveDraft,
+	} {
+		mux.HandleFunc(pattern, auth.RequireUser(fn))
+	}
+}
+
+type cvJSON struct {
+	ID            uuid.UUID  `json:"id"`
+	Title         string     `json:"title"`
+	PrimaryLocale string     `json:"primary_locale"`
+	Locales       []string   `json:"locales"`
+	ArchivedAt    *time.Time `json:"archived_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	LatestVersion *int       `json:"latest_version"` // versions arrive in M2 slice 4
+}
+
+func toCV(c dbgen.Cv, locales []string) cvJSON {
+	out := cvJSON{
+		ID: c.ID, Title: c.Title, PrimaryLocale: c.PrimaryLocale, Locales: locales,
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+	if out.Locales == nil {
+		out.Locales = []string{c.PrimaryLocale}
+	}
+	if c.ArchivedAt.Valid {
+		out.ArchivedAt = &c.ArchivedAt.Time
+	}
+	return out
+}
+
+type draftJSON struct {
+	Locale      string    `json:"locale"`
+	Content     string    `json:"content"`
+	Revision    int64     `json:"revision"`
+	BaseVersion *int      `json:"base_version"`
+	Dirty       bool      `json:"dirty"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func toDraft(d dbgen.CvDraft) draftJSON {
+	// Without a base version every draft is unsaved work.
+	return draftJSON{
+		Locale: d.Locale, Content: d.Content, Revision: d.Revision,
+		Dirty: !d.BaseVersionID.Valid, UpdatedAt: d.UpdatedAt,
+	}
+}
+
+func userID(r *http.Request) uuid.UUID {
+	u, _ := auth.UserFrom(r.Context())
+	return u.ID
+}
+
+func cvNotFound(w http.ResponseWriter) {
+	httpx.WriteError(w, http.StatusNotFound, "CV_NOT_FOUND", "CV not found")
+}
+
+func (h *Handlers) internalError(w http.ResponseWriter, r *http.Request, msg string, err error) {
+	h.logger.ErrorContext(r.Context(), msg, "error", err)
+	httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "internal error")
+}
+
+// cvID parses {cvId}; malformed IDs are indistinguishable from missing CVs.
+func cvID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, err := uuid.Parse(r.PathValue("cvId"))
+	if err != nil {
+		cvNotFound(w)
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func validTitle(w http.ResponseWriter, title string) (string, bool) {
+	title = strings.TrimSpace(title)
+	if title == "" || utf8.RuneCountInString(title) > maxTitleRunes {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "TITLE_INVALID", "title must have 1 to 200 characters")
+		return "", false
+	}
+	return title, true
+}
+
+func contentTooLarge(w http.ResponseWriter, content string) bool {
+	if len(content) > engine.MaxContentBytes {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "CONTENT_TOO_LARGE", "YAML exceeds 256 KB")
+		return true
+	}
+	return false
+}
+
+func (h *Handlers) list(w http.ResponseWriter, r *http.Request) {
+	rows, err := h.q.ListCVs(r.Context(), userID(r))
+	if err != nil {
+		h.internalError(w, r, "list cvs", err)
+		return
+	}
+	out := make([]cvJSON, 0, len(rows))
+	for _, c := range rows {
+		out = append(out, toCV(dbgen.Cv{
+			ID: c.ID, UserID: c.UserID, Title: c.Title, PrimaryLocale: c.PrimaryLocale,
+			ArchivedAt: c.ArchivedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		}, c.Locales))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Title         string  `json:"title"`
+		PrimaryLocale string  `json:"primary_locale"`
+		Content       *string `json:"content"`
+	}
+	if !httpx.DecodeJSON(w, r, maxBody, &req) {
+		return
+	}
+	title, ok := validTitle(w, req.Title)
+	if !ok {
+		return
+	}
+	if !localePattern.MatchString(req.PrimaryLocale) {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "LOCALE_INVALID", "primary_locale must be a language tag like en, es or pt-BR")
+		return
+	}
+	user, _ := auth.UserFrom(r.Context())
+	var content string
+	if req.Content != nil {
+		if contentTooLarge(w, *req.Content) {
+			return
+		}
+		content = *req.Content
+	} else {
+		sample, err := h.engine.Sample(r.Context(), user.DisplayName, req.PrimaryLocale)
+		if err != nil {
+			h.logger.ErrorContext(r.Context(), "engine sample", "error", err)
+			httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
+			return
+		}
+		content = sample
+	}
+
+	var cv dbgen.Cv
+	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		q := h.q.WithTx(tx)
+		var err error
+		if cv, err = q.CreateCV(r.Context(), dbgen.CreateCVParams{
+			ID: uuid.Must(uuid.NewV7()), UserID: user.ID, Title: title, PrimaryLocale: req.PrimaryLocale,
+		}); err != nil {
+			return err
+		}
+		if err := q.CreateCVLocale(r.Context(), dbgen.CreateCVLocaleParams{CvID: cv.ID, Locale: cv.PrimaryLocale}); err != nil {
+			return err
+		}
+		_, err = q.CreateDraft(r.Context(), dbgen.CreateDraftParams{CvID: cv.ID, Locale: cv.PrimaryLocale, Content: content})
+		return err
+	})
+	if err != nil {
+		h.internalError(w, r, "create cv", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, toCV(cv, nil))
+}
+
+func (h *Handlers) get(w http.ResponseWriter, r *http.Request) {
+	id, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	c, err := h.q.GetCV(r.Context(), dbgen.GetCVParams{ID: id, UserID: userID(r)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		cvNotFound(w)
+		return
+	} else if err != nil {
+		h.internalError(w, r, "get cv", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toCV(dbgen.Cv{
+		ID: c.ID, UserID: c.UserID, Title: c.Title, PrimaryLocale: c.PrimaryLocale,
+		ArchivedAt: c.ArchivedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}, c.Locales))
+}
+
+func (h *Handlers) update(w http.ResponseWriter, r *http.Request) {
+	id, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Title    *string `json:"title"`
+		Archived *bool   `json:"archived"`
+	}
+	if !httpx.DecodeJSON(w, r, 4096, &req) {
+		return
+	}
+	params := dbgen.UpdateCVParams{ID: id, UserID: userID(r)}
+	if req.Title != nil {
+		title, ok := validTitle(w, *req.Title)
+		if !ok {
+			return
+		}
+		params.Title = pgtype.Text{String: title, Valid: true}
+	}
+	if req.Archived != nil {
+		params.Archived = pgtype.Bool{Bool: *req.Archived, Valid: true}
+	}
+	if _, err := h.q.UpdateCV(r.Context(), params); errors.Is(err, pgx.ErrNoRows) {
+		cvNotFound(w)
+		return
+	} else if err != nil {
+		h.internalError(w, r, "update cv", err)
+		return
+	}
+	h.get(w, r)
+}
+
+func (h *Handlers) delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	n, err := h.q.DeleteCV(r.Context(), dbgen.DeleteCVParams{ID: id, UserID: userID(r)})
+	if err != nil {
+		h.internalError(w, r, "delete cv", err)
+		return
+	}
+	if n == 0 {
+		cvNotFound(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handlers) loadDraft(ctx context.Context, w http.ResponseWriter, r *http.Request, id uuid.UUID) (dbgen.CvDraft, bool) {
+	d, err := h.q.GetDraft(ctx, dbgen.GetDraftParams{CvID: id, Locale: r.PathValue("locale"), UserID: userID(r)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.WriteError(w, http.StatusNotFound, "DRAFT_NOT_FOUND", "no draft for this CV and locale")
+		return d, false
+	} else if err != nil {
+		h.internalError(w, r, "get draft", err)
+		return d, false
+	}
+	return d, true
+}
+
+func (h *Handlers) getDraft(w http.ResponseWriter, r *http.Request) {
+	id, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	if d, ok := h.loadDraft(r.Context(), w, r, id); ok {
+		httpx.WriteJSON(w, http.StatusOK, toDraft(d))
+	}
+}
+
+func (h *Handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
+	id, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Content    *string `json:"content"`
+		IfRevision *int64  `json:"if_revision"`
+	}
+	if !httpx.DecodeJSON(w, r, maxBody, &req) {
+		return
+	}
+	if req.Content == nil || req.IfRevision == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "content and if_revision are required")
+		return
+	}
+	if contentTooLarge(w, *req.Content) {
+		return
+	}
+
+	var saved dbgen.CvDraft
+	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		q := h.q.WithTx(tx)
+		var err error
+		saved, err = q.SaveDraft(r.Context(), dbgen.SaveDraftParams{
+			Content: *req.Content, UserID: userID(r), CvID: id, Locale: r.PathValue("locale"), IfRevision: *req.IfRevision,
+		})
+		if err != nil {
+			return err
+		}
+		return q.TouchCV(r.Context(), id)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Either the draft does not exist (404) or someone saved first (409).
+		current, ok := h.loadDraft(r.Context(), w, r, id)
+		if ok {
+			httpx.WriteErrorDetails(w, http.StatusConflict, "DRAFT_CONFLICT",
+				"the draft changed in another tab or device", map[string]any{
+					"revision": current.Revision, "updated_at": current.UpdatedAt,
+				})
+		}
+		return
+	} else if err != nil {
+		h.internalError(w, r, "save draft", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDraft(saved))
+}

@@ -43,3 +43,9 @@ def test_oversized_content_returns_413() -> None:
     response = client.post("/internal/validate", json={"content": "x" * (256 * 1024 + 1)})
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "CONTENT_TOO_LARGE"
+
+
+def test_sample_endpoint() -> None:
+    client = TestClient(create_app())
+    body = client.post("/internal/sample", json={"name": "Jane Doe", "locale": "es"}).json()
+    assert "  name: Jane Doe\n" in body["content"]

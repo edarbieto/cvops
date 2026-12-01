@@ -1,7 +1,7 @@
 # Database Schema — CVOps
 
 > Source of truth for tables/columns. Migrations only additive during MVP.
-> Status: v1 (M0) — Last updated: 2026-11-30
+> Status: v1 (M0) — Last updated: 2026-12-01
 
 ## Conventions
 
@@ -91,11 +91,11 @@ erDiagram
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
-| cv_id | uuid | PK part, FK cvs ON DELETE CASCADE | |
-| locale | text | PK part | |
+| cv_id, locale | uuid, text | PK, FK cv_locales ON DELETE CASCADE | |
 | content | text | NOT NULL | YAML as typed |
-| base_version_id | uuid | FK cv_versions, NULL | NULL before first version |
-| updated_at | timestamptz | NOT NULL | Optimistic concurrency token |
+| base_version_id | uuid | FK cv_versions, NULL | NULL before first version (FK added with `cv_versions`) |
+| revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency token, +1 per save |
+| updated_at | timestamptz | NOT NULL | |
 
 ### cv_versions
 

@@ -55,8 +55,18 @@ func (c *Client) Validate(ctx context.Context, content string) (ValidateResult, 
 	return out, err
 }
 
-func (c *Client) post(ctx context.Context, path, content string, out any) error {
-	body, err := json.Marshal(map[string]string{"content": content})
+// Sample returns starter CV YAML for a new CV in the given locale.
+func (c *Client) Sample(ctx context.Context, name, locale string) (string, error) {
+	var out struct{ Content string }
+	err := c.post(ctx, "/internal/sample", map[string]string{"name": name, "locale": locale}, &out)
+	return out.Content, err
+}
+
+func (c *Client) post(ctx context.Context, path string, in, out any) error {
+	if content, ok := in.(string); ok {
+		in = map[string]string{"content": content}
+	}
+	body, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}

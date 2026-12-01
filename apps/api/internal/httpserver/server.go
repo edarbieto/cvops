@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
+	"github.com/edarbieto/cvops/apps/api/internal/cvs"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 )
@@ -17,6 +18,7 @@ type Deps struct {
 	Logger       *slog.Logger
 	Auth         *auth.Service
 	Preview      *preview.Handlers
+	CVs          *cvs.Handlers
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
 	Version      string
 }
@@ -43,6 +45,7 @@ func NewHandler(d Deps) http.Handler {
 
 	mux.HandleFunc("POST /api/v1/render/typst", auth.RequireUser(d.Preview.HandleTypst))
 	mux.HandleFunc("POST /api/v1/render/validate", auth.RequireUser(d.Preview.HandleValidate))
+	d.CVs.Register(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "no such endpoint")

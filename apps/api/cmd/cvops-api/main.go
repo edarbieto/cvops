@@ -13,6 +13,7 @@ import (
 
 	"github.com/edarbieto/cvops/apps/api/internal/auth"
 	"github.com/edarbieto/cvops/apps/api/internal/config"
+	"github.com/edarbieto/cvops/apps/api/internal/cvs"
 	"github.com/edarbieto/cvops/apps/api/internal/db"
 	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/httpserver"
@@ -66,6 +67,7 @@ func run() error {
 		logger.Warn("no identity provider configured: nobody can sign in (set GOOGLE_* or GITHUB_* credentials)")
 	}
 	authSvc := auth.NewService(pool, cfg, logger, providers...)
+	engineClient := engine.New(cfg.EngineURL)
 	go purgeSessions(ctx, authSvc, logger)
 
 	srv := &http.Server{
@@ -74,7 +76,8 @@ func run() error {
 			Logger: logger,
 			Auth:   authSvc,
 			// Preview requests are debounced at 400 ms by the editor (~2.5/s per user).
-			Preview:      preview.New(engine.New(cfg.EngineURL), ratelimit.New(5, 10), logger),
+			Preview:      preview.New(engineClient, ratelimit.New(5, 10), logger),
+			CVs:          cvs.New(pool, engineClient, logger),
 			PublicOrigin: cfg.PublicOrigin(),
 			Version:      version,
 		}),

@@ -5,11 +5,16 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from cvops_engine import engine_version, render
+from cvops_engine import engine_version, render, sample
 
 
 class ContentRequest(BaseModel):
     content: str
+
+
+class SampleRequest(BaseModel):
+    name: str = ""
+    locale: str = "en"
 
 
 def _too_large() -> JSONResponse:
@@ -42,5 +47,9 @@ def create_app() -> FastAPI:
         except render.ContentTooLargeError:
             return _too_large()
         return {"valid": result.valid, "diagnostics": [d.as_dict() for d in result.diagnostics]}
+
+    @app.post("/internal/sample")
+    def new_sample(req: SampleRequest) -> dict[str, str]:
+        return {"content": sample.sample_yaml(req.name[:200], req.locale)}
 
     return app

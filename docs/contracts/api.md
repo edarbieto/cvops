@@ -1,8 +1,8 @@
 # API Contract — CVOps
 
-> Source of truth for the public API surface. OpenAPI 3.1 first: every documented
-> endpoint gets its schema entry in `apps/api/openapi.yaml` in the same change.
-> Status: v1 (M0) — Last updated: 2026-11-30
+> Source of truth for the public API surface. During the MVP this file is the spec;
+> an OpenAPI 3.1 document is planned post-MVP.
+> Status: v1 (M0) — Last updated: 2026-12-01
 
 ## Conventions
 
@@ -45,21 +45,26 @@
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/cvs | List CVs (title, locales, latest version, draft status) | owner |
-| POST | /api/v1/cvs | Create CV `{title, primary_locale, content?}` | owner |
+| GET | /api/v1/cvs | `{items: Cv[]}`; active first, then archived; most recently edited first | owner |
+| POST | /api/v1/cvs | Create CV `{title, primary_locale, content?}` → `201 Cv`; without `content` the draft starts from the engine's sample in that language | owner |
 | POST | /api/v1/cvs/import | Create CV from uploaded rendercv YAML `{title, primary_locale, content}`; validated by engine | owner |
 | GET | /api/v1/cvs/{cvId} | CV detail | owner |
-| PATCH | /api/v1/cvs/{cvId} | Rename / archive | owner |
+| PATCH | /api/v1/cvs/{cvId} | `{title?, archived?}` → `Cv` | owner |
 | DELETE | /api/v1/cvs/{cvId} | Delete CV with all versions, links, JDs | owner |
 | POST | /api/v1/cvs/{cvId}/locales | Add locale `{locale}`; enqueues translation of latest version | owner |
 | DELETE | /api/v1/cvs/{cvId}/locales/{locale} | Remove a secondary locale | owner |
+
+`Cv`: `{id, title, primary_locale, locales[] (primary first), archived_at, created_at, updated_at, latest_version}`.
+Titles are 1-200 characters (`422 TITLE_INVALID`); locales are BCP 47 tags of the form
+`xx`, `xx-YY` or `xx-999` (`422 LOCALE_INVALID`). A CV owned by another user, or a
+malformed ID, is `404 CV_NOT_FOUND`.
 
 ### Drafts and versions
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/cvs/{cvId}/drafts/{locale} | Current draft `{content, base_version, updated_at, dirty}` | owner |
-| PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_updated_at}`; `409 DRAFT_CONFLICT` on mismatch | owner |
+| GET | /api/v1/cvs/{cvId}/drafts/{locale} | `Draft` | owner |
+| PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
 | DELETE | /api/v1/cvs/{cvId}/drafts/{locale} | Discard draft (reset to base version) | owner |
 | GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per-locale translation status) | owner |
 | POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message}` → `201 {number, tasks[]}` | owner |
@@ -68,6 +73,10 @@
 | POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy version content into draft `{locale}` | owner |
 | POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/retry | Re-enqueue failed translation | owner |
 | POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/review | Mark `needs_review` paths as reviewed `{paths[]}` | owner |
+
+`Draft`: `{locale, content, revision, base_version, dirty, updated_at}`. `revision` starts at
+1 and grows on every save; it is the optimistic-concurrency token. Drafts are stored as
+typed, valid or not (max 256 KB).
 
 Diffs are computed client-side from two content responses (ADR-006).
 
@@ -132,6 +141,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 |--------|------|---------|
 | POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}`; `413` over 256 KB |
 | POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[]}`; with `primary_content`, also checks the locale structural invariant |
+| POST | /internal/sample | `{name, locale}` → `{content}`: starter YAML in that language (CLI-only settings removed) |
 | GET | /internal/schema | rendercv JSON schema |
 | GET | /healthz | `{status, engine_version}` |
 
@@ -154,7 +164,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |
 | 403 | FORBIDDEN | Resource belongs to another user |
 | 404 | NOT_FOUND | Resource does not exist (or is not visible) |
-| 409 | DRAFT_CONFLICT | Draft changed since `if_updated_at` |
+| 409 | DRAFT_CONFLICT | Draft changed since `if_revision` |
 | 409 | VERSION_NOTHING_TO_SAVE | Draft identical to base version |
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |
