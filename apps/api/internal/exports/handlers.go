@@ -4,6 +4,7 @@
 package exports
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -369,4 +370,22 @@ func (h *Handlers) download(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.ServeContent(w, r, "", a.CreatedAt, f)
+}
+
+// EnqueueVersionExport queues an export of one locale of a version on behalf of user,
+// unless an identical export is already queued or running. contentSHA is the content's
+// SHA-256. Used for share links, whose files are generated ahead of visits.
+func EnqueueVersionExport(ctx context.Context, tx pgx.Tx, user, versionID uuid.UUID, locale string, number int32, contentSHA []byte, format string) error {
+	sha := hex.EncodeToString(contentSHA)
+	q := dbgen.New(tx)
+	busy, err := q.ActiveExportExists(ctx, dbgen.ActiveExportExistsParams{ContentSha256: sha, Format: format})
+	if err != nil || busy {
+		return err
+	}
+	_, err = tasks.Enqueue(ctx, tx, &user, tasks.KindExport, exportPayload{
+		UserID: user, ContentSha256: sha, Format: format,
+		ContentRef: contentRef{VersionID: &versionID, Locale: locale},
+		Filename:   filename("cv", fmt.Sprintf("v%d", number), locale, formats[format]),
+	})
+	return err
 }

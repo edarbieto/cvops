@@ -14,6 +14,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
+	"github.com/edarbieto/cvops/apps/api/internal/shares"
 )
 
 // Deps are the collaborators the HTTP layer needs.
@@ -24,6 +25,7 @@ type Deps struct {
 	CVs          *cvs.Handlers
 	Exports      *exports.Handlers
 	Applications *applications.Handlers
+	Shares       *shares.Handlers
 	Assets       *assets.Handlers
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
 	Version      string
@@ -54,6 +56,7 @@ func NewHandler(d Deps) http.Handler {
 	d.CVs.Register(mux)
 	d.Exports.Register(mux)
 	d.Applications.Register(mux)
+	d.Shares.Register(mux)
 	d.Assets.Register(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

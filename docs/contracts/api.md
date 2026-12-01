@@ -151,12 +151,21 @@ Rules:
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/cvs/{cvId}/share-links | List links of a CV | owner |
-| POST | /api/v1/cvs/{cvId}/share-links | Create `{locale, version: n\|null (latest)}` → `{token, url}` | owner |
-| PATCH | /api/v1/share-links/{id} | Enable/disable, change pinned version/locale | owner |
-| DELETE | /api/v1/share-links/{id} | Revoke | owner |
+| GET | /api/v1/cvs/{cvId}/share-links | `{items: ShareLink[]}`, newest first | owner |
+| POST | /api/v1/cvs/{cvId}/share-links | Create `{locale, version?: n\|null}` → `201 ShareLink`; a null or absent `version` follows the latest version with content in that locale | owner |
+| PATCH | /api/v1/share-links/{id} | `{enabled?, version?: n\|null, locale?}` → `ShareLink` | owner |
+| DELETE | /api/v1/share-links/{id} | Revoke → `204` | owner |
 | GET | /api/v1/public/{token} | `{title, locale, version, typst}` for in-browser preview | public |
 | GET | /api/v1/public/{token}/download | PDF download (pre-generated on link create / version change); `202` + `Retry-After` while generating | public |
+
+`ShareLink`: `{id, token, url, locale, version (number, or null for latest), enabled,
+view_count, created_at}`. Rules:
+- Only saved versions are shared, never the draft. A CV without a saved version in that
+  locale is `404 VERSION_NOT_FOUND`, and a version without that locale is
+  `422 LOCALE_INVALID`.
+- Creating, re-pinning or re-enabling a link queues the PDF and PNG exports of the version
+  it shows, attributed to the owner, unless identical exports are cached or already queued.
+- A link owned by another user is `404 SHARE_LINK_NOT_FOUND`.
 
 Public endpoints are rate-limited per IP and return `404` for disabled or unknown tokens
 (no distinction). Tokens are 128-bit random, URL-safe.

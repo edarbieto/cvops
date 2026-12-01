@@ -22,6 +22,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/httpserver"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
+	"github.com/edarbieto/cvops/apps/api/internal/shares"
 	"github.com/edarbieto/cvops/apps/api/internal/tasks"
 )
 
@@ -86,6 +87,7 @@ func run() error {
 			CVs:          cvs.New(pool, engineClient, logger),
 			Exports:      exports.New(pool, engineClient, taskEvents, cfg.ArtifactsDir, cfg.ArtifactTTL, logger),
 			Applications: applications.New(pool, logger),
+			Shares:       shares.New(pool, cfg.PublicURL.String(), logger),
 			Assets:       assets.New(cfg.EngineURL, logger),
 			PublicOrigin: cfg.PublicOrigin(),
 			Version:      version,

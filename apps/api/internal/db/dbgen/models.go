@@ -109,6 +109,18 @@ type Session struct {
 	LastSeenAt time.Time
 }
 
+type ShareLink struct {
+	ID          uuid.UUID
+	CvID        uuid.UUID
+	Token       string
+	Locale      string
+	CvVersionID pgtype.UUID
+	Enabled     bool
+	ViewCount   int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type Task struct {
 	ID          uuid.UUID
 	UserID      pgtype.UUID

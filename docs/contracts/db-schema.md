@@ -174,7 +174,7 @@ description points at it.
 | cv_id | uuid | FK cvs ON DELETE CASCADE | |
 | token | text | NOT NULL, UNIQUE | 128-bit random, base64url |
 | locale | text | NOT NULL | |
-| cv_version_id | uuid | FK cv_versions, NULL | NULL = always latest |
+| cv_version_id | uuid | FK cv_versions (NO ACTION), NULL | NULL = always the latest version with content in `locale` |
 | enabled | boolean | NOT NULL DEFAULT true | |
 | view_count | int | NOT NULL DEFAULT 0 | |
 | created_at, updated_at | timestamptz | NOT NULL | |

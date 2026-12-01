@@ -25,6 +25,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/exports"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
+	"github.com/edarbieto/cvops/apps/api/internal/shares"
 	"github.com/edarbieto/cvops/apps/api/internal/tasks"
 )
 
@@ -115,6 +116,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		CVs:          cvs.New(pool, eng, logger),
 		Exports:      exports.New(pool, eng, hs.events, hs.artifactsDir, 24*time.Hour, logger),
 		Applications: applications.New(pool, logger),
+		Shares:       shares.New(pool, publicURL, logger),
 		Assets:       assets.New("http://127.0.0.1:1", logger),
 		PublicOrigin: publicURL,
 		Version:      "test",
