@@ -3,6 +3,7 @@ package shares
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,6 +22,18 @@ import (
 
 // retryAfter is how long visitors wait before asking again for files being generated.
 const retryAfter = "3"
+
+// failureBackoff: after a permanent export failure, visits do not queue the export again
+// for this long (a hostile or broken CV would otherwise be recompiled on every poll).
+const failureBackoff = 15 * time.Minute
+
+type fileState int
+
+const (
+	fileReady fileState = iota
+	fileGenerating
+	fileUnavailable
+)
 
 // public wraps an unauthenticated endpoint: per-IP rate limit, and headers that keep
 // shared CVs out of search engines, caches and Referer headers.
@@ -48,6 +62,20 @@ func generating(w http.ResponseWriter) {
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"status": "generating"})
 }
 
+func unavailable(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(failureBackoff.Seconds())))
+	httpx.WriteError(w, http.StatusServiceUnavailable, "SHARE_UNAVAILABLE", "this CV cannot be shown right now")
+}
+
+// notReady answers for a file that is not ready.
+func notReady(w http.ResponseWriter, st fileState) {
+	if st == fileUnavailable {
+		unavailable(w)
+	} else {
+		generating(w)
+	}
+}
+
 // share loads the enabled link behind {token} and the version it shows now.
 func (h *Handlers) share(w http.ResponseWriter, r *http.Request) (dbgen.GetPublicShareRow, bool) {
 	token := r.PathValue("token")
@@ -66,27 +94,38 @@ func (h *Handlers) share(w http.ResponseWriter, r *http.Request) (dbgen.GetPubli
 	return s, true
 }
 
-// artifact returns the ready file of the shared version in format, or ok=false with
-// nothing written when it still has to be generated (it is then queued).
-func (h *Handlers) artifact(w http.ResponseWriter, r *http.Request, s dbgen.GetPublicShareRow, format string) (a dbgen.Artifact, ready, ok bool) {
-	a, err := h.q.LatestArtifact(r.Context(), dbgen.LatestArtifactParams{
+// artifact returns the file of the shared version in format and its state. When it is
+// missing it is queued for the owner, unless its last export failed recently. ok=false
+// means an error response was written.
+func (h *Handlers) artifact(w http.ResponseWriter, r *http.Request, s dbgen.GetPublicShareRow, format string) (a dbgen.Artifact, st fileState, ok bool) {
+	ctx := r.Context()
+	a, err := h.q.LatestArtifact(ctx, dbgen.LatestArtifactParams{
 		Ttl: pgtype.Interval{Microseconds: h.opt.ArtifactTTL.Microseconds(), Valid: true}, ContentSha256: s.ContentSha256, Format: format,
 	})
 	if err == nil && h.fileExists(a.Path) {
-		return a, true, true
+		return a, fileReady, true
 	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		h.internalError(w, r, "find shared artifact", err)
-		return a, false, false
+		return a, 0, false
 	}
-	// Missing or expiring: queue it (once) for the owner, whose content it is.
+	failed, err := h.q.RecentExportFailure(ctx, dbgen.RecentExportFailureParams{
+		ContentSha256: hex.EncodeToString(s.ContentSha256), Format: format,
+		Within: pgtype.Interval{Microseconds: failureBackoff.Microseconds(), Valid: true},
+	})
+	if err != nil {
+		h.internalError(w, r, "check shared export", err)
+		return a, 0, false
+	} else if failed {
+		return a, fileUnavailable, true
+	}
 	v := dbgen.ResolveShareVersionRow{ID: s.VersionID, Number: s.Number, ContentSha256: s.ContentSha256}
-	if err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
-		return h.generate(r.Context(), tx, s.UserID, v, s.Locale)
+	if err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
+		return h.generate(ctx, tx, s.UserID, v, s.Locale)
 	}); err != nil {
 		h.internalError(w, r, "queue shared export", err)
-		return a, false, false
+		return a, 0, false
 	}
-	return a, false, true
+	return a, fileGenerating, true
 }
 
 func (h *Handlers) fileExists(rel string) bool {
@@ -121,16 +160,16 @@ func (h *Handlers) view(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "count share view", err)
 		return
 	}
-	png, pngReady, ok := h.artifact(w, r, s, "png")
+	png, pngState, ok := h.artifact(w, r, s, "png")
 	if !ok {
 		return
 	}
-	_, pdfReady, ok := h.artifact(w, r, s, "pdf")
+	_, pdfState, ok := h.artifact(w, r, s, "pdf")
 	if !ok {
 		return
 	}
-	if !pngReady || !pdfReady {
-		generating(w)
+	if st := max(pngState, pdfState); st != fileReady {
+		notReady(w, st)
 		return
 	}
 	pages, err := h.pageCount(png)
@@ -154,11 +193,11 @@ func (h *Handlers) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a, ready, ok := h.artifact(w, r, s, "png")
+	a, st, ok := h.artifact(w, r, s, "png")
 	if !ok {
 		return
-	} else if !ready {
-		generating(w)
+	} else if st != fileReady {
+		notReady(w, st)
 		return
 	}
 	if a.MediaType != "application/zip" {
@@ -196,11 +235,11 @@ func (h *Handlers) downloadPDF(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a, ready, ok := h.artifact(w, r, s, "pdf")
+	a, st, ok := h.artifact(w, r, s, "pdf")
 	if !ok {
 		return
-	} else if !ready {
-		generating(w)
+	} else if st != fileReady {
+		notReady(w, st)
 		return
 	}
 	h.serveFile(w, r, a.Path, "application/pdf", fmt.Sprintf("cv-v%d-%s.pdf", s.Number, sanitize(s.Locale)))

@@ -174,6 +174,8 @@ Public endpoints:
 - While the PNG or PDF of the version shown is being generated, they answer
   `202 {status: "generating"}` with `Retry-After`. A missing or expiring file is queued
   again for the owner, and every visit extends the files' expiry.
+- When the last export of a file failed permanently within the past 15 minutes, they
+  answer `503 SHARE_UNAVAILABLE` with `Retry-After: 900` instead of queuing it again.
 - They are rate-limited per client IP (`429 RATE_LIMITED` with `Retry-After`). Behind a
   reverse proxy, set `TRUSTED_PROXIES` so the visitor's address is read from
   `X-Forwarded-For`.

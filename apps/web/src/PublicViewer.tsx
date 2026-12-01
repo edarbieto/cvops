@@ -38,7 +38,9 @@ export default function PublicViewer({ token }: { token: string }) {
         (err) => {
           if (!live) return
           if (err instanceof ApiError && err.status === 429) timer = setTimeout(load, POLL_MS * 3)
-          else setError(err instanceof ApiError && err.status === 404 ? 'This link does not exist or was turned off.' : 'The CV could not be loaded.')
+          else if (err instanceof ApiError && err.status === 404) setError('This link does not exist or was turned off.')
+          else if (err instanceof ApiError && err.status === 503) setError('This CV cannot be shown right now. Please try again later.')
+          else setError('The CV could not be loaded.')
         },
       )
     load()

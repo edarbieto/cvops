@@ -81,3 +81,17 @@ WHERE id = (
     LIMIT 1
 )
 RETURNING *;
+
+-- name: RecentExportFailure :one
+-- The latest export of this content and format failed permanently within the window,
+-- with nothing queued or running since: retrying on every visit would only fail again.
+SELECT EXISTS (
+    SELECT 1 FROM (
+        SELECT status, updated_at FROM tasks
+        WHERE kind = 'export'
+          AND payload ->> 'content_sha256' = @content_sha256::text AND payload ->> 'format' = @format::text
+        ORDER BY created_at DESC
+        LIMIT 1
+    ) last
+    WHERE last.status = 'failed' AND last.updated_at > now() - @within::interval
+)::boolean;

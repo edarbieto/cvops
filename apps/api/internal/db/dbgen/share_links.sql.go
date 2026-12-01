@@ -267,6 +267,34 @@ func (q *Queries) ListShareLinks(ctx context.Context, arg ListShareLinksParams) 
 	return items, nil
 }
 
+const recentExportFailure = `-- name: RecentExportFailure :one
+SELECT EXISTS (
+    SELECT 1 FROM (
+        SELECT status, updated_at FROM tasks
+        WHERE kind = 'export'
+          AND payload ->> 'content_sha256' = $1::text AND payload ->> 'format' = $2::text
+        ORDER BY created_at DESC
+        LIMIT 1
+    ) last
+    WHERE last.status = 'failed' AND last.updated_at > now() - $3::interval
+)::boolean
+`
+
+type RecentExportFailureParams struct {
+	ContentSha256 string
+	Format        string
+	Within        pgtype.Interval
+}
+
+// The latest export of this content and format failed permanently within the window,
+// with nothing queued or running since: retrying on every visit would only fail again.
+func (q *Queries) RecentExportFailure(ctx context.Context, arg RecentExportFailureParams) (bool, error) {
+	row := q.db.QueryRow(ctx, recentExportFailure, arg.ContentSha256, arg.Format, arg.Within)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const resolveShareVersion = `-- name: ResolveShareVersion :one
 
 SELECT v.id, v.number, vc.content_sha256, c.title

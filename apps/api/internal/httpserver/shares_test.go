@@ -317,3 +317,38 @@ func TestPublicShareRateLimitPerVisitor(t *testing.T) {
 		t.Errorf("another proxied visitor = %d", rec.Code)
 	}
 }
+
+func TestPublicShareStopsRetryingAFailedExport(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID := hs.cvWithVersions(1)
+	link := decode[linkBody](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/share-links", `{"locale":"en"}`), http.StatusCreated)
+	base := "/api/v1/public/" + link.Token
+	exec := func(sql string) {
+		if _, err := hs.pool.Exec(context.Background(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The worker gives up on both files (e.g. the CV exceeds the compile budget).
+	exec(`UPDATE tasks SET status = 'failed', error = 'the CV took too long to compile', updated_at = now() WHERE kind = 'export'`)
+
+	for _, p := range []string{base, base + "/pages/1", base + "/download"} {
+		rec := hs.visit(p, visitor, "")
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "SHARE_UNAVAILABLE") || rec.Header().Get("Retry-After") != "900" {
+			t.Fatalf("%s after failure: %d %s", p, rec.Code, rec.Body)
+		}
+		checkPublicHeaders(t, rec)
+	}
+	if got := hs.queuedExports(); len(got) != 0 {
+		t.Fatalf("visits re-queued a failed export: %v", got)
+	}
+
+	// After the back-off, a visit tries again.
+	exec(`UPDATE tasks SET updated_at = now() - interval '16 minutes'`)
+	if rec := hs.visit(base, visitor, ""); rec.Code != http.StatusAccepted {
+		t.Fatalf("after back-off: %d %s", rec.Code, rec.Body)
+	}
+	if got := hs.queuedExports(); len(got) != 2 {
+		t.Fatalf("queued after back-off: %v", got)
+	}
+}
