@@ -1,41 +1,41 @@
 # Risk Register — CVOps
 
 > Identified risks, impact, likelihood, mitigations.
-> Status: v1 (M0) — Last updated: 2026-11-30
+> Status: v2 — Last updated: 2026-12-01 (after M2; milestones as in ROADMAP.md v2)
 
 ## Register
 
 | ID | Risk | Impact | Likelihood | Mitigation | Owner | Status |
 |----|------|--------|------------|------------|-------|--------|
-| R1 | **Scope creep** — versioning, translations, JDs, sharing and exports together are a large surface for a solo maintainer | High | High | Out-of-scope list in the plan is binding; any new feature goes to "Later" in ROADMAP.md first; each milestone ends with a usable build | Maintainer | Open |
-| R2 | **Bus factor = 1** — one maintainer holds all context | Medium | High | ADRs for every key decision; contracts kept current in the same PR as code; `make dev` reproduces the full stack from a clean clone | Maintainer | Open |
-| R3 | **Data loss on self-hosted instances** — operators skip backups; a bad migration corrupts versions | High | Medium | Additive-only migrations; backup guide with `pg_dump` cron + verified restore drill (M6); `GET /me/export` gives users their own copy; versions immutable | Maintainer | Open |
-| R4 | **Untrusted CV content reaching the render pipeline** — Typst/rendercv reading local files or making network calls (photo paths/URLs, includes, user template overrides searched in the working directory, Typst packages downloaded at runtime), YAML bombs, oversized input | High | Medium | Engine never exposed; run rendercv from an empty working directory with no input file path; vendor all Typst packages and block registry access; reject local file references and limit photo to uploaded/inline data; Typst compiled with a sandboxed root and no network; 256 KB content limit and safe YAML loader; containers non-root with read-only FS; security pass in M6 | Maintainer | Open |
-| R5 | **Typst version coupling** — typst.ts must match the Typst version and package rendercv targets; fonts/packages must load offline; compiler WASM is 10.8 MB gzipped | High | Low | Spike passed (ADR-004 Validation): typst.ts 0.7.0 compiles rendercv 2.8 offline with near-identical output. Pin rendercv, typst and typst.ts together; serve packages + fonts as versioned assets; CI fixture compiles in both; fallback = server SVG render | Maintainer | Mitigated |
-| R6 | **Upstream rendercv schema changes** break stored CVs or the translatable-leaf map | Medium | Medium | Pin exact rendercv version; record `engine_version` per CV version; upgrade only with fixture suite (validation, leaf map, rendering); release notes call out required migrations of content | Maintainer | Open |
-| R7 | **Translation quality and markup breakage** — Markdown/links mangled, wrong terminology | Medium | Medium | Markdown↔XML tag protection; protected spans for URLs/code; translation memory preserves manual fixes; `needs_review` highlights; provider swap via ADR-008 | Maintainer | Open |
-| R8 | **Shared provider quota exhaustion** — one user burns the instance's DeepL free tier | Medium | Medium | Translation memory (only changed text is sent); per-user monthly character quota; clear `TRANSLATION_QUOTA_EXCEEDED` error; `TRANSLATION_PROVIDER=none` fallback | Maintainer | Open |
-| R9 | **Capacity on 4 cores / 6 GB** — concurrent exports (Typst compile, PNG) starve previews or exhaust memory | Medium | Low | Preview never compiles server-side (ADR-004); separate `engine-http` and `engine-worker`; bounded `WORKER_CONCURRENCY`; artifact cache by content hash; k6 load test in M6 | Maintainer | Open |
-| R10 | **Auth misconfiguration by operators** — OAuth app setup is error-prone; open signup on a public instance invites abuse | Medium | Medium | Step-by-step provider registration guide; startup validation of auth env vars with explicit errors; default `SIGNUP_MODE=allowlist` in `.env.example`; rate limits | Maintainer | Open |
-| R11 | **Public share link leakage** — CVs contain personal data (phone, email, address) | High | Low | 128-bit random tokens; links disabled/revoked instantly; `noindex` headers on public pages; no enumeration (404 for unknown and disabled) | Maintainer | Open |
-| R12 | **License compliance** — missing notices for MIT dependencies and bundled fonts; AGPL §13 source offer | Medium | Low | `THIRD_PARTY_LICENSES.md` from W1, updated with each new dependency/font; footer "Source code" link; license check in CI | Maintainer | Open |
+| R1 | **Scope creep** — versioning, translations, JDs, sharing and exports together are a large surface for a solo maintainer | High | High | Out-of-scope list in the plan is binding; any new feature goes to "Later" in ROADMAP.md first; each milestone ends with a demo on a running instance. So far: M2 UI design pass moved to Later instead of extending the milestone | Maintainer | Open |
+| R2 | **Bus factor = 1** — one maintainer holds all context | Medium | High | ADRs for every key decision; contracts kept current in the same commit as code; `make dev` reproduces the full stack from a clean clone (done in M1) | Maintainer | Open |
+| R3 | **Data loss on self-hosted instances** — operators skip backups; a bad migration corrupts versions | High | Medium | Additive-only migrations; versions immutable (done in M2); backup guide with `pg_dump` cron + verified restore drill and `GET /me/export` (M4) | Maintainer | Open |
+| R4 | **Untrusted CV content reaching the render pipeline** — Typst/rendercv reading local files or making network calls (photo paths/URLs, includes, user template overrides searched in the working directory, Typst packages downloaded at runtime), YAML bombs, oversized input | High | Medium | Done: engine never exposed; vendored Typst packages, no registry access at runtime (M1); rendercv runs from an empty working dir with no input path, photos rejected, 256 KB limit, engine runs as non-root (M2). Pending: worker compiles Typst sandboxed with no network and imported YAML treated as untrusted (M3); read-only container FS and security pass (M4) | Maintainer | Open |
+| R5 | **Typst version coupling** — typst.ts must match the Typst version and package rendercv targets; fonts/packages must load offline; compiler WASM is 10.8 MB gzipped | High | Low | Spike passed (ADR-004 Validation): typst.ts 0.7.0 compiles rendercv 2.8 offline with near-identical output; browser timings recorded in M2. Pin rendercv, typst and typst.ts together; serve packages + fonts as versioned assets, cached per engine version; fallback = server SVG render | Maintainer | Mitigated |
+| R6 | **Upstream rendercv schema changes** break stored CVs or the translatable-leaf map | Medium | Medium | Pinned rendercv version; `engine_version` recorded per CV version (done in M2); upgrade only with fixture suite (validation, leaf map, rendering); release notes call out required content migrations | Maintainer | Open |
+| R7 | **Translation quality and markup breakage** — Markdown/links mangled, wrong terminology | Medium | Medium | Markdown↔XML tag protection; protected spans for URLs/code; translation memory preserves manual fixes; `needs_review` highlights; provider swap via ADR-008 (all M4) | Maintainer | Open |
+| R8 | **Shared provider quota exhaustion** — one user burns the instance's DeepL free tier | Medium | Medium | Translation memory (only changed text is sent); per-user monthly character quota; clear `TRANSLATION_QUOTA_EXCEEDED` error; `TRANSLATION_PROVIDER=none` fallback (all M4) | Maintainer | Open |
+| R9 | **Capacity on 4 cores / 6 GB** — concurrent exports (Typst compile, PNG) starve previews or exhaust memory | Medium | Low | Preview never compiles server-side (done in M2, ADR-004); per-user preview rate limit (M2); separate `engine-http` and `engine-worker`, bounded `WORKER_CONCURRENCY`, artifact cache by content hash (M3); k6 load check (M4) | Maintainer | Open |
+| R10 | **Auth misconfiguration by operators** — OAuth app setup is error-prone; open signup on a public instance invites abuse | Medium | Medium | Done in M1: startup validation of auth env vars with explicit errors; `SIGNUP_MODE` defaults to `allowlist`. Pending (M4): step-by-step provider registration guide, `.env.example`, Google sign-in verified over HTTPS, rate limits in the security pass | Maintainer | Open |
+| R11 | **Public share link leakage** — CVs contain personal data (phone, email, address) | High | Low | 128-bit random tokens; links disabled/revoked instantly; `noindex` headers on public pages; no enumeration (404 for unknown and disabled); per-IP rate limit (all M3) | Maintainer | Open |
+| R12 | **License compliance** — missing notices for MIT dependencies and bundled fonts; AGPL §13 source offer | Medium | Low | `THIRD_PARTY_LICENSES.md` kept since M0, updated with each new dependency/font. Pending (M4 license audit): license check in CI, footer "Source code" link | Maintainer | Open |
 
 Status values: Open / Mitigated / Closed / Accepted.
 
 ## Risks by phase
 
-### M1 — Foundation
+### M1 — Foundation ✅
 - **Critical:** R4, R10
-- **Action:** vendored Typst packages in the engine image; validate auth configuration at startup.
+- **Done:** vendored Typst packages in the engine image; auth configuration validated at startup.
 
-### M2 — Editor & history
+### M2 — Editor & history ✅
 - **Critical:** R4, R5, R6
-- **Action:** engine hardening on the first endpoint (empty working dir, no photo URLs, size limit); immutable versions with `engine_version`; keep the fixture compile check green.
+- **Done:** engine hardening on the first endpoint (empty working dir, photos rejected, size limit); immutable versions with `engine_version`; preview timings recorded.
 
-### M3 — Outputs & tracking
+### M3 — Outputs & tracking (next)
 - **Critical:** R4, R9, R11
 - **Action:** sandboxed worker compilation; bounded concurrency; imported YAML treated as untrusted; share-link privacy headers.
 
 ### M4 — Locales & launch
-- **Critical:** R1, R3, R7, R8, R10, R12
-- **Action:** markup-protection tests; quotas on by default; restore drill; operator-guide dry run on a clean VPS; license audit.
+- **Critical:** R1, R3, R4, R7, R8, R10, R12
+- **Action:** markup-protection tests; quotas on by default; restore drill; read-only containers and security pass; operator-guide dry run on a clean VPS; license audit.
