@@ -25,7 +25,11 @@ const theme = EditorView.theme({
 })
 
 /** Imperative handle for changes made outside the editor (the form view). */
-export type EditorApi = { replace: (text: string) => void }
+export type EditorApi = {
+  replace: (text: string) => void
+  /** Moves the cursor to a 1-based line (and column) and scrolls it into view. */
+  goTo: (line: number, column?: number) => void
+}
 
 /** Smallest single change turning `a` into `b` (common prefix/suffix). */
 function minimalChange(a: string, b: string) {
@@ -89,6 +93,12 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
       replace(text) {
         const current = v.state.doc.toString()
         if (current !== text) v.dispatch({ changes: minimalChange(current, text) })
+      },
+      goTo(line, column) {
+        const l = v.state.doc.line(Math.min(Math.max(line, 1), v.state.doc.lines))
+        const pos = Math.min(l.from + Math.max((column ?? 1) - 1, 0), l.to)
+        v.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) })
+        v.focus()
       },
     })
     return () => v.destroy()

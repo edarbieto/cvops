@@ -80,7 +80,7 @@ the UI design pass (Later).
 - [x] Task queue per ADR-003 (enqueue + NOTIFY, SKIP LOCKED claim, retries, reaper) with concurrent-claim tests
 - [x] Exports: pdf, png (zip), typst, markdown, html; content-addressed artifacts with TTL cleanup; SSE task events in the UI
 - [x] Worker compiles Typst sandboxed: no network, no filesystem outside its root 🔒
-- [ ] Import an existing rendercv YAML with a validation report
+- [x] Import an existing rendercv YAML with a validation report
 - [ ] Job descriptions linked to version + locale, with status; applications list
 - [ ] Share links: create/disable, public viewer + pre-generated PDF (never compiles the owner's Typst in the visitor's browser, ADR-011), per-IP rate limit, `noindex`, 404 for unknown/disabled 🔒
 

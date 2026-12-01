@@ -105,6 +105,17 @@ export type RenderDiagnostic = {
   end_column?: number
 }
 
+export const validateYaml = (content: string) =>
+  request<{ valid: boolean; diagnostics: RenderDiagnostic[] }>('POST', '/render/validate', { content })
+
+/** Creates a CV from an uploaded rendercv YAML; invalid content is imported anyway. */
+export const importCv = (title: string, primaryLocale: string, content: string) =>
+  request<{ cv: Cv; valid: boolean; diagnostics: RenderDiagnostic[] }>('POST', '/cvs/import', {
+    title,
+    primary_locale: primaryLocale,
+    content,
+  })
+
 export const renderTypst = (content: string, seq: number) =>
   request<{ typst: string | null; diagnostics: RenderDiagnostic[]; seq: number }>('POST', '/render/typst', {
     content,

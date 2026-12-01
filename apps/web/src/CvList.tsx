@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createCv, deleteCv, listCvs, updateCv, type Cv } from './api'
+import ImportCv from './ImportCv'
 import { navigate } from './router'
 
 const LOCALES = [
@@ -19,6 +20,7 @@ export default function CvList() {
   const [title, setTitle] = useState('')
   const [locale, setLocale] = useState('en')
   const [busy, setBusy] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   const reload = () => listCvs().then(setCvs, (e: Error) => setError(e.message))
   useEffect(() => {
@@ -70,7 +72,11 @@ export default function CvList() {
         <button type="submit" disabled={busy || !title.trim()}>
           Create from sample
         </button>
+        <button type="button" onClick={() => setImporting((v) => !v)} aria-expanded={importing}>
+          Import YAML…
+        </button>
       </form>
+      {importing && <ImportCv locales={LOCALES} onClose={() => setImporting(false)} />}
       {error && <p className="alert">{error}</p>}
       {cvs?.length === 0 && <p className="muted">No CVs yet.</p>}
       <ul className="cv-list">

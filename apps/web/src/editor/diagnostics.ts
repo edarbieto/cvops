@@ -22,3 +22,12 @@ export function toEditorDiagnostics(doc: Text, diagnostics: RenderDiagnostic[]):
     }
   })
 }
+
+/** Error and warning counts with a short label such as "2 errors, 1 warning". */
+export function countProblems(diagnostics: RenderDiagnostic[]) {
+  const errors = diagnostics.filter((d) => d.severity === 'error').length
+  const warnings = diagnostics.length - errors
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const parts = [errors && plural(errors, 'error'), warnings && plural(warnings, 'warning')].filter(Boolean)
+  return { errors, warnings, label: parts.join(', ') }
+}

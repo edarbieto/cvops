@@ -192,6 +192,102 @@ select {
 .pane-foot .bad {
   color: #c0392b;
 }
+.pane-foot .warn {
+  color: #b7791f;
+}
+.problems-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.problems-panel {
+  max-height: 30%;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+.problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+}
+.problems li > * {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.problems button {
+  cursor: pointer;
+}
+.problems button:hover {
+  background: #8881;
+}
+.problems .sev {
+  flex: none;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.problems .sev.error {
+  color: #c0392b;
+}
+.problems .sev.warning {
+  color: #b7791f;
+}
+.problems .where {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.problems .path {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.problems-empty {
+  margin: 0.5rem 0;
+}
+.import-cv {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.import-cv textarea {
+  min-height: 10rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+.import-cv .row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.import-cv .row input[type='text'] {
+  flex: 1;
+  min-width: 12rem;
+}
+.import-cv .report {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-height: 16rem;
+  overflow: auto;
+}
 .paper-scroll {
   flex: 1;
   overflow: auto;

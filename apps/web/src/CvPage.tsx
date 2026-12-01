@@ -15,6 +15,8 @@ import {
 } from './api'
 import ExportMenu from './ExportMenu'
 import HistoryPanel from './HistoryPanel'
+import { countProblems } from './editor/diagnostics'
+import ProblemsList from './editor/ProblemsList'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import { Previewer } from './preview/previewer'
@@ -55,6 +57,7 @@ export default function CvPage({ id }: { id: string }) {
   const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
   const [tab, setTab] = useState<'preview' | 'history'>('preview')
   const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
+  const [showProblems, setShowProblems] = useState(false)
   // Mirrors the editor so the form view re-renders on every change.
   const [content, setContent] = useState('')
   const editorApi = useRef<EditorApi | null>(null)
@@ -302,7 +305,7 @@ export default function CvPage({ id }: { id: string }) {
   if (loadError) return <p className="alert">{loadError}</p>
   if (!cv || initial === null) return null
 
-  const errorCount = diagnostics.filter((d) => d.severity === 'error').length
+  const problems = countProblems(diagnostics)
   // Edits not yet autosaved count as changes too.
   const cleanVersion = base.version !== null && !base.dirty && state === 'saved' ? base.version : null
 
@@ -334,7 +337,7 @@ export default function CvPage({ id }: { id: string }) {
           locale={cv.primary_locale}
           version={cleanVersion ?? 'draft'}
           label={cleanVersion === null ? 'Export draft' : `Export v${cleanVersion}`}
-          before={async () => errorCount === 0 && (await flush())}
+          before={async () => problems.errors === 0 && (await flush())}
         />
         {base.version !== null && base.dirty && (
           <button type="button" onClick={onDiscard} disabled={busy}>
@@ -346,8 +349,8 @@ export default function CvPage({ id }: { id: string }) {
             type="button"
             className="primary"
             onClick={() => setVersionMessage('')}
-            disabled={busy || !base.dirty || errorCount > 0}
-            title={errorCount > 0 ? 'Fix the YAML errors first' : base.dirty ? undefined : 'No changes since the last version'}
+            disabled={busy || !base.dirty || problems.errors > 0}
+            title={problems.errors > 0 ? 'Fix the YAML errors first' : base.dirty ? undefined : 'No changes since the last version'}
           >
             Save version
           </button>
@@ -410,11 +413,29 @@ export default function CvPage({ id }: { id: string }) {
           {leftTab === 'form' && (
             <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
           )}
+          {showProblems && diagnostics.length > 0 && (
+            <div className="problems-panel" role="region" aria-label="Problems">
+              <ProblemsList
+                diagnostics={diagnostics}
+                onSelect={(d) => {
+                  setLeftTab('yaml')
+                  // The editor host is hidden while the form tab is shown; jump once it is visible.
+                  requestAnimationFrame(() => editorApi.current?.goTo(d.line!, d.column))
+                }}
+              />
+            </div>
+          )}
           <footer className="pane-foot">
-            {errorCount > 0 ? (
-              <span className="bad">
-                {errorCount} error{errorCount > 1 && 's'} — preview paused
-              </span>
+            {diagnostics.length > 0 ? (
+              <button
+                type="button"
+                className={`problems-toggle ${problems.errors ? 'bad' : 'warn'}`}
+                aria-expanded={showProblems}
+                onClick={() => setShowProblems((v) => !v)}
+              >
+                {showProblems ? '▾' : '▸'} {problems.label}
+                {problems.errors > 0 && ' — preview paused'}
+              </button>
             ) : (
               <span className="muted">{cv.primary_locale} · YAML</span>
             )}
