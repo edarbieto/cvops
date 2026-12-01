@@ -25,6 +25,14 @@ function serialized<T>(fn: () => Promise<T>): Promise<T> {
   return run
 }
 
+/**
+ * typst.ts embeds a text-selection <script> whose source is not valid XML (raw `&&`), so
+ * browsers refuse the SVG as an image. Scripts never run inside <img> anyway.
+ */
+export function standaloneSvg(svg: string): string {
+  return svg.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
+}
+
 /** Main-thread side of the preview: compiles in a worker, renders SVG here. */
 export class Previewer {
   private worker = new Worker(new URL('./typst.worker.ts', import.meta.url), { type: 'module' })
@@ -61,7 +69,7 @@ export class Previewer {
         renderer.manipulateData({ renderSession: session, action: 'reset', data: vector })
         return renderer.renderSvg({ renderSession: session })
       })
-      return { ok: true as const, svg, timings: { ...res.timings, svg: performance.now() - t0 } }
+      return { ok: true as const, svg: standaloneSvg(svg), timings: { ...res.timings, svg: performance.now() - t0 } }
     })
   }
 
