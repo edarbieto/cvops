@@ -191,7 +191,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}`; `413` over 256 KB |
-| POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[], engine_version}`; with `primary_content`, also checks the locale structural invariant |
+| POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[], engine_version, structure?}`; when `primary_content` is given and `content` is valid, `structure` is `{valid, diagnostics[], translations[]}`: the locale structural invariant (ADR-007) and, when it holds, every translatable leaf whose text differs from the primary as `{path, source_text, source_hash, text}` (`source_hash`: hex SHA-256 of the NFC, whitespace-collapsed source); `413` when either content is over 256 KB |
 | GET | /internal/assets/manifest | Vendored Typst packages and bundled fonts by family |
 | GET | /internal/assets/{path} | One file from the manifest; anything else `404` |
 | POST | /internal/sample | `{name, locale}` → `{content}`: starter YAML in that language (CLI-only settings removed) |

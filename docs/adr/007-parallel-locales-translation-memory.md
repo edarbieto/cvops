@@ -40,6 +40,14 @@ Chosen option: **A**.
   and the engine rejects violating saves (`422 LOCALE_STRUCTURE_MISMATCH`).
 - Because structure is identical, every secondary leaf maps 1:1 to the primary leaf at the
   same YAML path.
+- **Leaf map (engine `locales.py`, rendercv 2.8).** Translatable: `cv.headline`, section
+  titles, text entries, and the entry fields `position`, `degree`, `area`, `name`,
+  `summary`, `highlights[]`, `bullet`, `number`, `reversed_number`, `label`, `details`.
+  Copied from the primary: everything else in `cv` (name, location, contact details,
+  social networks, company, institution, publication title/authors/journal, dates, URLs)
+  and `design`. The top-level `locale` and `settings` keys are per language and never
+  compared. Paths address sections by position (`cv.sections[1].entries[0].highlights[2]`),
+  because a rendercv section key is its visible title and may be translated.
 
 **Translation memory** (`translation_memory`, unique on `cv_id, locale, source_hash`):
 `source_hash = sha256(normalized primary text)` → `target_text`, `origin` (`machine|manual`).

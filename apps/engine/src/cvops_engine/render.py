@@ -284,6 +284,14 @@ def render_text(content: str, output: str | None) -> tuple[str | None, list[Diag
             return None, [Diagnostic("error", None, UNEXPECTED)]
 
 
+def check_syntax(content: str) -> list[Diagnostic]:
+    """Size and YAML syntax check only (no schema); empty when the YAML parses."""
+    if len(content.encode("utf-8")) > MAX_CONTENT_BYTES:
+        raise ContentTooLargeError(f"content exceeds {MAX_CONTENT_BYTES} bytes")
+    with _rendercv_lock:
+        return _check_yaml(content)
+
+
 def validate(content: str) -> RenderResult:
     _, diagnostics = render_text(content, None)
     return RenderResult(typst=None, diagnostics=diagnostics)
