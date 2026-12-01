@@ -79,6 +79,23 @@ type Session struct {
 	LastSeenAt time.Time
 }
 
+type Task struct {
+	ID          uuid.UUID
+	UserID      pgtype.UUID
+	Kind        string
+	Payload     []byte
+	Status      string
+	Attempts    int32
+	MaxAttempts int32
+	RunAfter    time.Time
+	LockedAt    pgtype.Timestamptz
+	LockedBy    pgtype.Text
+	Result      []byte
+	Error       pgtype.Text
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type User struct {
 	ID          uuid.UUID
 	Email       string

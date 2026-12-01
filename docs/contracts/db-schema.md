@@ -182,7 +182,7 @@ guards against accidental orphaning through version deletion, which never happen
 | user_id | uuid | FK users ON DELETE CASCADE, NULL | NULL for system tasks |
 | kind | text | NOT NULL, CHECK in (`export`,`translate`) | |
 | payload | jsonb | NOT NULL | See api.md "Task payloads" |
-| status | text | NOT NULL, CHECK in (`queued`,`running`,`done`,`failed`) | |
+| status | text | NOT NULL DEFAULT `queued`, CHECK in (`queued`,`running`,`done`,`failed`) | |
 | attempts | int | NOT NULL DEFAULT 0 | |
 | max_attempts | int | NOT NULL DEFAULT 3 | |
 | run_after | timestamptz | NOT NULL DEFAULT now() | Backoff |
@@ -192,7 +192,9 @@ guards against accidental orphaning through version deletion, which never happen
 | error | text | | |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
-Index: partial `(created_at) WHERE status = 'queued'`; `(user_id, created_at)`.
+Index: partial `(created_at) WHERE status = 'queued'` (claim); partial `(locked_at) WHERE status = 'running'`
+(reaper); `(user_id, created_at)`. The API inserts with `status = 'queued'` and runs
+`pg_notify('tasks_new', '<task_id>')` in the same transaction (ADR-003).
 
 ### artifacts
 
