@@ -2,7 +2,7 @@
 
 > Four milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v2 — Last updated: 2026-11-30
+> Status: v2 — Last updated: 2026-12-01
 
 ## Working agreement
 
@@ -93,7 +93,8 @@ link while logged out.
 - [ ] `GET /me/export` and `DELETE /me` 🔒
 - [ ] Verify Google sign-in live over HTTPS 🔒
 - [ ] Self-host package: images on GHCR, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒
-- [ ] Security pass: engine isolation, cookies/CSRF, rate limits, dependency audit 🔒
+- [ ] Security pass: engine isolation (non-root, read-only container filesystems), cookies/CSRF, rate limits, dependency audit 🔒
+- [ ] License compliance: license check in CI, footer "Source code" link (AGPL §13), `THIRD_PARTY_LICENSES.md` audit
 - [ ] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY`
 - [ ] Maintainer's real CV in EN + ES; README with screenshots
 
