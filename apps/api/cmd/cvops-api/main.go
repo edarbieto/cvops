@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
@@ -84,8 +85,10 @@ func run() error {
 			Logger: logger,
 			Auth:   authSvc,
 			// Preview requests are debounced at 400 ms by the editor (~2.5/s per user).
-			Preview:      preview.New(engineClient, ratelimit.New(5, 10), logger),
-			CVs:          cvs.New(pool, engineClient, logger),
+			Preview: preview.New(engineClient, ratelimit.New(5, 10), logger),
+			CVs: cvs.New(pool, engineClient, cvs.Translation{
+				Enabled: cfg.TranslationEnabled(), MonthlyChars: int32(min(cfg.TranslationMonthlyChars, math.MaxInt32)),
+			}, logger),
 			Exports:      exports.New(pool, engineClient, taskEvents, cfg.ArtifactsDir, cfg.ArtifactTTL, logger),
 			Applications: applications.New(pool, logger),
 			// Share-link visitors: a viewer loads the metadata, each page and the PDF.
@@ -95,6 +98,7 @@ func run() error {
 			}, logger),
 			Assets:       assets.New(cfg.EngineURL, logger),
 			PublicOrigin: cfg.PublicOrigin(),
+			Translation:  cfg.TranslationEnabled(),
 			Version:      version,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

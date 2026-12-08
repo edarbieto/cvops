@@ -66,6 +66,11 @@ Chosen option: **A**.
 5. Content row becomes `translation_status=done` (`origin=machine` for the row, with
    per-path origins in `leaf_origins`).
 
+**Adding a locale** creates its draft as a copy of the latest primary content and, when a
+version exists, translates that version. A translation updates the locale's draft only
+while the draft holds no unsaved work (untouched since the locale was added, or equal to
+an older version's content), so machine output never overwrites hand edits.
+
 **Saving a version in a secondary locale** (version N+1):
 - Engine validates the structural invariant against the primary content of the latest
   version (version N), which is the primary content version N+1 carries.

@@ -106,3 +106,30 @@ func TestLoadInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadTranslation(t *testing.T) {
+	cfg, err := Load(lookupFrom(required(nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TranslationEnabled() || cfg.TranslationProvider != "none" || cfg.TranslationMonthlyChars != 50000 {
+		t.Fatalf("defaults: %q %d", cfg.TranslationProvider, cfg.TranslationMonthlyChars)
+	}
+
+	env := required(nil)
+	env["TRANSLATION_PROVIDER"], env["TRANSLATION_MONTHLY_CHARS_PER_USER"] = "DeepL", "0"
+	if cfg, err = Load(lookupFrom(env)); err != nil || !cfg.TranslationEnabled() || cfg.TranslationMonthlyChars != 0 {
+		t.Fatalf("deepl: %+v %v", cfg, err)
+	}
+
+	for k, v := range map[string]string{
+		"TRANSLATION_PROVIDER":               "magic",
+		"TRANSLATION_MONTHLY_CHARS_PER_USER": "-1",
+	} {
+		env := required(nil)
+		env[k] = v
+		if _, err := Load(lookupFrom(env)); err == nil || !strings.Contains(err.Error(), k) {
+			t.Errorf("%s=%s: %v", k, v, err)
+		}
+	}
+}

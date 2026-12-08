@@ -69,6 +69,10 @@ type harness struct {
 	shareLimiter *ratelimit.Limiter
 }
 
+// newTranslation configures machine translation for a harness; tests of the disabled
+// mode swap it.
+var newTranslation = func() cvs.Translation { return cvs.Translation{Enabled: true, MonthlyChars: 1000} }
+
 // newShareLimiter builds the per-IP limiter of public share endpoints; tests of the limit
 // itself swap it for a tight one.
 var newShareLimiter = func() *ratelimit.Limiter { return ratelimit.New(1000, 1000) }
@@ -140,6 +144,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}, pool: pool, artifactsDir: t.TempDir(), shareLimiter: newShareLimiter()}
 	eng := engine.New(hs.fakeEngine().URL)
+	translation := newTranslation()
 	hs.events = tasks.NewEvents(pool, logger)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -148,7 +153,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		Logger:       logger,
 		Auth:         auth.NewService(pool, cfg, logger, idp),
 		Preview:      preview.New(eng, ratelimit.New(1, 3), logger),
-		CVs:          cvs.New(pool, eng, logger),
+		CVs:          cvs.New(pool, eng, translation, logger),
 		Exports:      exports.New(pool, eng, hs.events, hs.artifactsDir, 24*time.Hour, logger),
 		Applications: applications.New(pool, logger),
 		Shares: shares.New(pool, shares.Options{
@@ -157,6 +162,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		}, logger),
 		Assets:       assets.New("http://127.0.0.1:1", logger),
 		PublicOrigin: publicURL,
+		Translation:  translation.Enabled,
 		Version:      "test",
 	})
 	return hs
@@ -328,7 +334,7 @@ func TestOpenRedirectBlocked(t *testing.T) {
 func TestInstance(t *testing.T) {
 	hs := newHarness(t, config.SignupAllowlist)
 	rec := hs.do("GET", "/api/v1/instance", nil)
-	if strings.TrimSpace(rec.Body.String()) != `{"providers":["github"],"signup_mode":"allowlist","version":"test"}` {
+	if strings.TrimSpace(rec.Body.String()) != `{"providers":["github"],"signup_mode":"allowlist","translation":{"enabled":true},"version":"test"}` {
 		t.Fatalf("instance = %s", rec.Body)
 	}
 }

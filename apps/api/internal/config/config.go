@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,7 +53,16 @@ type Config struct {
 
 	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+
+	// TRANSLATION_PROVIDER, default "none": machine translation of secondary locales
+	// (ADR-008). engine-worker calls the provider; the API only enqueues.
+	TranslationProvider string
+	// TRANSLATION_MONTHLY_CHARS_PER_USER, default 50000; 0 disables the quota.
+	TranslationMonthlyChars int
 }
+
+// TranslationEnabled reports whether saving a primary version enqueues translations.
+func (c Config) TranslationEnabled() bool { return c.TranslationProvider != "none" }
 
 // SecureCookies reports whether cookies must carry the Secure flag (HTTPS deployments).
 func (c Config) SecureCookies() bool { return c.PublicURL.Scheme == "https" }
@@ -68,16 +78,18 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	}
 
 	cfg := Config{
-		Addr:            ":8080",
-		LogLevel:        slog.LevelInfo,
-		ShutdownTimeout: 10 * time.Second,
-		SignupMode:      SignupAllowlist,
-		ArtifactsDir:    "/data/artifacts",
-		ArtifactTTL:     7 * 24 * time.Hour,
-		DatabaseURL:     get("DATABASE_URL"),
-		EngineURL:       strings.TrimSuffix(get("ENGINE_URL"), "/"),
-		Google:          OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
-		GitHub:          OAuthClient{ID: get("GITHUB_CLIENT_ID"), Secret: get("GITHUB_CLIENT_SECRET")},
+		Addr:                    ":8080",
+		LogLevel:                slog.LevelInfo,
+		ShutdownTimeout:         10 * time.Second,
+		SignupMode:              SignupAllowlist,
+		ArtifactsDir:            "/data/artifacts",
+		ArtifactTTL:             7 * 24 * time.Hour,
+		TranslationProvider:     "none",
+		TranslationMonthlyChars: 50000,
+		DatabaseURL:             get("DATABASE_URL"),
+		EngineURL:               strings.TrimSuffix(get("ENGINE_URL"), "/"),
+		Google:                  OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
+		GitHub:                  OAuthClient{ID: get("GITHUB_CLIENT_ID"), Secret: get("GITHUB_CLIENT_SECRET")},
 	}
 	var errs []error
 
@@ -122,6 +134,20 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 			p = netip.PrefixFrom(addr, addr.BitLen())
 		}
 		cfg.TrustedProxies = append(cfg.TrustedProxies, p.Masked())
+	}
+
+	if v := get("TRANSLATION_PROVIDER"); v != "" {
+		cfg.TranslationProvider = strings.ToLower(v)
+	}
+	if cfg.TranslationProvider != "none" && cfg.TranslationProvider != "deepl" {
+		errs = append(errs, fmt.Errorf("TRANSLATION_PROVIDER must be none or deepl, got %q", cfg.TranslationProvider))
+	}
+	if v := get("TRANSLATION_MONTHLY_CHARS_PER_USER"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			errs = append(errs, fmt.Errorf("TRANSLATION_MONTHLY_CHARS_PER_USER must be a number >= 0, got %q", v))
+		}
+		cfg.TranslationMonthlyChars = n
 	}
 
 	if cfg.DatabaseURL == "" {

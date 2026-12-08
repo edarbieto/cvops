@@ -77,7 +77,7 @@ func (h *Handlers) ownsCV(ctx context.Context, w http.ResponseWriter, r *http.Re
 // fn returns errRequestHandled when it already wrote the response.
 func (h *Handlers) withLockedDraft(
 	w http.ResponseWriter, r *http.Request, cvID uuid.UUID, locale string, ifRevision *int64,
-	fn func(q *dbgen.Queries, d dbgen.CvDraft) error,
+	fn func(tx pgx.Tx, q *dbgen.Queries, d dbgen.CvDraft) error,
 ) bool {
 	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		q := h.q.WithTx(tx)
@@ -92,7 +92,7 @@ func (h *Handlers) withLockedDraft(
 			draftConflict(w, d.Revision)
 			return errRequestHandled
 		}
-		return fn(q, d)
+		return fn(tx, q, d)
 	})
 	if errors.Is(err, errRequestHandled) {
 		return false
@@ -209,7 +209,8 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var created dbgen.CvVersion
-	ok = h.withLockedDraft(w, r, cvID, req.Locale, req.IfRevision, func(q *dbgen.Queries, locked dbgen.CvDraft) error {
+	queued := []translationTask{}
+	ok = h.withLockedDraft(w, r, cvID, req.Locale, req.IfRevision, func(tx pgx.Tx, q *dbgen.Queries, locked dbgen.CvDraft) error {
 		if err := q.LockCVForVersion(r.Context(), cvID); err != nil {
 			return err
 		}
@@ -240,6 +241,12 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 		}); err != nil {
 			return err
 		}
+		if !secondary {
+			// The other locales follow through machine translation (ADR-007).
+			if queued, err = h.enqueueTranslations(r.Context(), tx, q, userID(r), cvID, created.ID, cv.PrimaryLocale, nil); err != nil {
+				return err
+			}
+		}
 		if secondary {
 			// Other locales are carried over unchanged; no back-translation.
 			if err := q.CarryVersionContents(r.Context(), dbgen.CarryVersionContentsParams{
@@ -261,8 +268,7 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Saves in the primary locale get translation tasks for the other locales in M4.
-	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"number": created.Number, "tasks": []any{}})
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"number": created.Number, "tasks": queued})
 }
 
 // manualTranslations turns the engine's changed leaves into memory rows. A source text
@@ -381,7 +387,7 @@ func (h *Handlers) restoreVersion(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "if_revision is required")
 		return
 	}
-	ok = h.withLockedDraft(w, r, cvID, req.Locale, req.IfRevision, func(q *dbgen.Queries, _ dbgen.CvDraft) error {
+	ok = h.withLockedDraft(w, r, cvID, req.Locale, req.IfRevision, func(_ pgx.Tx, q *dbgen.Queries, _ dbgen.CvDraft) error {
 		c, err := q.GetVersionContent(r.Context(), dbgen.GetVersionContentParams{CvID: cvID, Number: n, Locale: req.Locale})
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !c.Content.Valid) {
 			versionNotFound(w)
@@ -414,7 +420,7 @@ func (h *Handlers) discardDraft(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "if_revision query parameter is required")
 		return
 	}
-	ok = h.withLockedDraft(w, r, cvID, locale, &rev, func(q *dbgen.Queries, d dbgen.CvDraft) error {
+	ok = h.withLockedDraft(w, r, cvID, locale, &rev, func(_ pgx.Tx, q *dbgen.Queries, d dbgen.CvDraft) error {
 		if !d.BaseVersionID.Valid {
 			httpx.WriteError(w, http.StatusConflict, "NO_BASE_VERSION", "save a version before discarding changes")
 			return errRequestHandled

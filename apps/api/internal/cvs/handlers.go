@@ -32,34 +32,45 @@ var localePattern = regexp.MustCompile(`^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$`)
 
 // Handlers implement the /api/v1/cvs endpoints. Every route requires a signed-in user.
 type Handlers struct {
-	pool   *pgxpool.Pool
-	q      *dbgen.Queries
-	engine *engine.Client
-	logger *slog.Logger
+	pool        *pgxpool.Pool
+	q           *dbgen.Queries
+	engine      *engine.Client
+	logger      *slog.Logger
+	translation Translation
+}
+
+// Translation configures machine translation of secondary locales (ADR-008).
+type Translation struct {
+	Enabled      bool  // false for TRANSLATION_PROVIDER=none: locales are edited by hand
+	MonthlyChars int32 // per-user quota; 0 disables it
 }
 
 // New creates the handlers.
-func New(pool *pgxpool.Pool, e *engine.Client, logger *slog.Logger) *Handlers {
-	return &Handlers{pool: pool, q: dbgen.New(pool), engine: e, logger: logger}
+func New(pool *pgxpool.Pool, e *engine.Client, t Translation, logger *slog.Logger) *Handlers {
+	return &Handlers{pool: pool, q: dbgen.New(pool), engine: e, translation: t, logger: logger}
 }
 
 // Register mounts the routes on mux, wrapped with auth.RequireUser.
 func (h *Handlers) Register(mux *http.ServeMux) {
 	for pattern, fn := range map[string]http.HandlerFunc{
-		"GET /api/v1/cvs":                                      h.list,
-		"POST /api/v1/cvs":                                     h.create,
-		"POST /api/v1/cvs/import":                              h.importYAML,
-		"GET /api/v1/cvs/{cvId}":                               h.get,
-		"PATCH /api/v1/cvs/{cvId}":                             h.update,
-		"DELETE /api/v1/cvs/{cvId}":                            h.delete,
-		"GET /api/v1/cvs/{cvId}/drafts/{locale}":               h.getDraft,
-		"PUT /api/v1/cvs/{cvId}/drafts/{locale}":               h.saveDraft,
-		"DELETE /api/v1/cvs/{cvId}/drafts/{locale}":            h.discardDraft,
-		"GET /api/v1/cvs/{cvId}/versions":                      h.listVersions,
-		"POST /api/v1/cvs/{cvId}/versions":                     h.createVersion,
-		"GET /api/v1/cvs/{cvId}/versions/{n}":                  h.getVersion,
-		"GET /api/v1/cvs/{cvId}/versions/{n}/content/{locale}": h.getVersionContent,
-		"POST /api/v1/cvs/{cvId}/versions/{n}/restore":         h.restoreVersion,
+		"GET /api/v1/cvs":                                                   h.list,
+		"POST /api/v1/cvs":                                                  h.create,
+		"POST /api/v1/cvs/import":                                           h.importYAML,
+		"GET /api/v1/cvs/{cvId}":                                            h.get,
+		"PATCH /api/v1/cvs/{cvId}":                                          h.update,
+		"DELETE /api/v1/cvs/{cvId}":                                         h.delete,
+		"GET /api/v1/cvs/{cvId}/drafts/{locale}":                            h.getDraft,
+		"PUT /api/v1/cvs/{cvId}/drafts/{locale}":                            h.saveDraft,
+		"DELETE /api/v1/cvs/{cvId}/drafts/{locale}":                         h.discardDraft,
+		"GET /api/v1/cvs/{cvId}/versions":                                   h.listVersions,
+		"POST /api/v1/cvs/{cvId}/versions":                                  h.createVersion,
+		"GET /api/v1/cvs/{cvId}/versions/{n}":                               h.getVersion,
+		"GET /api/v1/cvs/{cvId}/versions/{n}/content/{locale}":              h.getVersionContent,
+		"POST /api/v1/cvs/{cvId}/versions/{n}/restore":                      h.restoreVersion,
+		"POST /api/v1/cvs/{cvId}/locales":                                   h.addLocale,
+		"DELETE /api/v1/cvs/{cvId}/locales/{locale}":                        h.removeLocale,
+		"POST /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/retry":  h.retryTranslation,
+		"POST /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/review": h.reviewTranslation,
 	} {
 		mux.HandleFunc(pattern, auth.RequireUser(fn))
 	}

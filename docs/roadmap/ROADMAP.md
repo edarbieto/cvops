@@ -92,7 +92,7 @@ link while logged out.
 ## M4 — Locales & launch
 
 - [x] Translation memory, translatable-leaf map, structural-invariant validation (ADR-007)
-- [ ] DeepL provider with Markdown tag protection; translate task; per-user monthly quota
+- [x] DeepL provider with Markdown tag protection; translate task; per-user monthly quota; add/remove locales
 - [ ] UI: locale switcher, translation status, needs-review highlights
 - [ ] `GET /me/export` and `DELETE /me` 🔒
 - [ ] Verify Google sign-in live over HTTPS 🔒

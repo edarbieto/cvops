@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/edarbieto/cvops/apps/api/internal/config"
+	"github.com/edarbieto/cvops/apps/api/internal/cvs"
 )
 
 // addLocale adds a secondary locale with a draft directly in the database (the locales
@@ -139,4 +140,186 @@ func TestSecondaryLocaleVersions(t *testing.T) {
 	}
 	hs.api("PUT", base+"/drafts/en", `{"content":"v2","if_revision":1}`)
 	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"en","if_revision":2}`), http.StatusCreated)
+}
+
+type addLocaleBody struct {
+	CV    cvBody `json:"cv"`
+	Tasks []struct {
+		ID     string `json:"id"`
+		Locale string `json:"locale"`
+	} `json:"tasks"`
+}
+
+// translateTasks returns locale -> status of the CV's translate tasks.
+func (hs *harness) translateTasks(cvID string) map[string]string {
+	hs.t.Helper()
+	rows, err := hs.pool.Query(context.Background(),
+		`SELECT payload->>'target_locale', status FROM tasks WHERE kind = 'translate' AND payload->>'cv_id' = $1`, cvID)
+	if err != nil {
+		hs.t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var locale, status string
+		if err := rows.Scan(&locale, &status); err != nil {
+			hs.t.Fatal(err)
+		}
+		out[locale] = status
+	}
+	return out
+}
+
+func (hs *harness) contentStatus(cvID string, number int, locale string) string {
+	hs.t.Helper()
+	var status string
+	err := hs.pool.QueryRow(context.Background(), `
+		SELECT vc.translation_status FROM cv_version_contents vc JOIN cv_versions v ON v.id = vc.version_id
+		WHERE v.cv_id = $1 AND v.number = $2 AND vc.locale = $3`, cvID, number, locale).Scan(&status)
+	if err != nil {
+		return "missing"
+	}
+	return status
+}
+
+func TestAddLocaleBeforeAndAfterTheFirstVersion(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"v1"}`), http.StatusCreated)
+	base := "/api/v1/cvs/" + cv.ID
+
+	// No version yet: the draft is a copy of the primary draft and nothing is queued.
+	added := decode[addLocaleBody](t, hs.api("POST", base+"/locales", `{"locale":"es"}`), http.StatusCreated)
+	if len(added.Tasks) != 0 || strings.Join(added.CV.Locales, ",") != "en,es" {
+		t.Fatalf("added before v1: %+v", added)
+	}
+	if d := decode[draftFull](t, hs.api("GET", base+"/drafts/es", ""), http.StatusOK); d.Content != "v1" || d.BaseVersion != nil {
+		t.Fatalf("es draft: %+v", d)
+	}
+	for body, code := range map[string]string{
+		`{"locale":"es"}`:      "LOCALE_EXISTS",
+		`{"locale":"en"}`:      "LOCALE_EXISTS",
+		`{"locale":"Spanish"}`: "LOCALE_INVALID",
+	} {
+		if rec := hs.api("POST", base+"/locales", body); !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+
+	// A primary save queues one translation per secondary locale, in the same transaction.
+	saved := decode[struct {
+		Number int
+		Tasks  []struct{ Locale string }
+	}](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"v1","if_revision":1}`), http.StatusCreated)
+	if len(saved.Tasks) != 1 || saved.Tasks[0].Locale != "es" || hs.contentStatus(cv.ID, 1, "es") != "pending" {
+		t.Fatalf("v1 tasks: %+v, es %s", saved.Tasks, hs.contentStatus(cv.ID, 1, "es"))
+	}
+	if rec := hs.api("GET", base+"/versions/1/content/es", ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "CONTENT_PENDING") {
+		t.Fatalf("pending content: %d %s", rec.Code, rec.Body)
+	}
+
+	// With a version, a new locale is translated from it right away.
+	added = decode[addLocaleBody](t, hs.api("POST", base+"/locales", `{"locale":"fr"}`), http.StatusCreated)
+	if len(added.Tasks) != 1 || added.Tasks[0].Locale != "fr" || hs.contentStatus(cv.ID, 1, "fr") != "pending" {
+		t.Fatalf("fr after v1: %+v", added)
+	}
+	if got := hs.translateTasks(cv.ID); len(got) != 2 || got["es"] != "queued" || got["fr"] != "queued" {
+		t.Fatalf("tasks: %v", got)
+	}
+
+	// Removing: never the primary; the draft goes, saved content stays.
+	if rec := hs.api("DELETE", base+"/locales/en", ""); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("delete primary = %d", rec.Code)
+	}
+	if rec := hs.api("DELETE", base+"/locales/fr", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete fr = %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.api("DELETE", base+"/locales/fr", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("delete fr again = %d", rec.Code)
+	}
+	if rec := hs.api("GET", base+"/drafts/fr", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("fr draft after delete = %d", rec.Code)
+	}
+	if hs.contentStatus(cv.ID, 1, "fr") != "pending" {
+		t.Fatalf("fr content was dropped from v1")
+	}
+}
+
+func TestRetryAndReviewTranslations(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"v1"}`), http.StatusCreated)
+	base := "/api/v1/cvs/" + cv.ID
+	hs.api("POST", base+"/locales", `{"locale":"es"}`)
+	hs.api("POST", base+"/versions", `{"locale":"en","message":"v1","if_revision":1}`)
+	ctx := context.Background()
+
+	if rec := hs.api("POST", base+"/versions/1/translations/es/retry", ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "TRANSLATION_NOT_FAILED") {
+		t.Fatalf("retry pending: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := hs.pool.Exec(ctx, `UPDATE cv_version_contents SET translation_status = 'failed' WHERE locale = 'es'`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hs.api("POST", base+"/versions/1/translations/es/retry", ""); rec.Code != http.StatusAccepted {
+		t.Fatalf("retry failed: %d %s", rec.Code, rec.Body)
+	}
+	if hs.contentStatus(cv.ID, 1, "es") != "pending" {
+		t.Fatalf("retry did not reset the content")
+	}
+
+	// The quota counts characters of finished translate tasks this month (limit 1000 here).
+	if _, err := hs.pool.Exec(ctx, `UPDATE tasks SET status = 'done', result = '{"chars": 1000}' WHERE kind = 'translate'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hs.pool.Exec(ctx, `UPDATE cv_version_contents SET translation_status = 'failed' WHERE locale = 'es'`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hs.api("POST", base+"/versions/1/translations/es/retry", ""); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "TRANSLATION_QUOTA_EXCEEDED") {
+		t.Fatalf("retry over quota: %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.api("POST", base+"/locales", `{"locale":"fr"}`); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("add locale over quota: %d %s", rec.Code, rec.Body)
+	}
+
+	// Review drops paths from needs_review.
+	if _, err := hs.pool.Exec(ctx, `UPDATE cv_version_contents SET needs_review = '["a","b","c"]' WHERE locale = 'es'`); err != nil {
+		t.Fatal(err)
+	}
+	left := decode[struct {
+		NeedsReview []string `json:"needs_review"`
+	}](t, hs.api("POST", base+"/versions/1/translations/es/review", `{"paths":["a","c","zz"]}`), http.StatusOK)
+	if strings.Join(left.NeedsReview, ",") != "b" {
+		t.Fatalf("needs_review left: %v", left.NeedsReview)
+	}
+	if rec := hs.api("POST", base+"/versions/9/translations/es/review", `{"paths":[]}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("review missing version = %d", rec.Code)
+	}
+}
+
+func TestTranslationDisabled(t *testing.T) {
+	prev := newTranslation
+	newTranslation = func() cvs.Translation { return cvs.Translation{} }
+	t.Cleanup(func() { newTranslation = prev })
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"v1"}`), http.StatusCreated)
+	base := "/api/v1/cvs/" + cv.ID
+	hs.api("POST", base+"/versions", `{"locale":"en","message":"v1","if_revision":1}`)
+
+	added := decode[addLocaleBody](t, hs.api("POST", base+"/locales", `{"locale":"es"}`), http.StatusCreated)
+	hs.api("PUT", base+"/drafts/en", `{"content":"v2","if_revision":1}`)
+	saved := decode[struct{ Tasks []any }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"v2","if_revision":2}`), http.StatusCreated)
+
+	if len(added.Tasks) != 0 || len(saved.Tasks) != 0 || len(hs.translateTasks(cv.ID)) != 0 || hs.contentStatus(cv.ID, 2, "es") != "missing" {
+		t.Fatalf("disabled translation queued work: %+v %+v", added.Tasks, saved.Tasks)
+	}
+	if rec := hs.api("POST", base+"/versions/1/translations/es/retry", ""); !strings.Contains(rec.Body.String(), "TRANSLATION_DISABLED") {
+		t.Fatalf("retry while disabled: %d %s", rec.Code, rec.Body)
+	}
+	inst := decode[struct {
+		Translation struct{ Enabled bool }
+	}](t, hs.do("GET", "/api/v1/instance", nil), http.StatusOK)
+	if inst.Translation.Enabled {
+		t.Fatal("instance reports translation enabled")
+	}
 }
