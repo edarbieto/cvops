@@ -11,7 +11,7 @@ from cvops_engine.translation.providers import TranslationProvider
 @dataclass(frozen=True)
 class BatchResult:
     texts: list[str | None]  # None where the provider broke the markup of that text
-    chars: int  # characters sent to the provider (counts against the quota)
+    chars: int  # characters sent to the provider, retries included (counts against the quota)
 
 
 def characters(texts: list[str]) -> int:
@@ -27,7 +27,8 @@ def characters(texts: list[str]) -> int:
 def translate(
     provider: TranslationProvider, texts: list[str], source: str, target: str
 ) -> BatchResult:
-    """One provider call for every non-empty line of ``texts``; results keep the order."""
+    """One provider call for every non-empty line of ``texts`` (plus one for lines whose
+    markup came back broken); results keep the order."""
     layout: list[tuple[list[str], list[int | None]]] = []  # per text: prefixes, slot per line
     protected: list[markup.Protected] = []
     for text in texts:
@@ -42,6 +43,34 @@ def translate(
         layout.append((prefixes, slots))
 
     sent = [p.xml for p in protected]
+    restored = _restore(provider, sent, protected, source, target)
+    chars = sum(len(x) for x in sent)
+    # Texts whose markup came back broken are sent once more, alone in a smaller batch:
+    # models drop tags more often among many texts or when a tag wraps the whole text.
+    retry = [n for n, r in enumerate(restored) if r is None]
+    if retry:
+        again = _restore(
+            provider, [sent[n] for n in retry], [protected[n] for n in retry], source, target
+        )
+        for n, r in zip(retry, again, strict=True):
+            restored[n] = r
+        chars += sum(len(sent[n]) for n in retry)
+
+    out: list[str | None] = []
+    for (prefixes, slots), text in zip(layout, texts, strict=True):
+        original = markup.split_lines(text)[1]
+        bodies = [restored[s] if s is not None else original[n] for n, s in enumerate(slots)]
+        out.append(None if None in bodies else markup.join_lines(prefixes, bodies))
+    return BatchResult(out, chars)
+
+
+def _restore(
+    provider: TranslationProvider,
+    sent: list[str],
+    protected: list[markup.Protected],
+    source: str,
+    target: str,
+) -> list[str | None]:
     received = provider.translate(sent, source, target) if sent else []
     if len(received) != len(sent):
         raise markup.MarkupError("the provider returned a different number of texts")
@@ -51,10 +80,4 @@ def translate(
             restored.append(markup.from_xml(xml, p))
         except markup.MarkupError:
             restored.append(None)
-
-    out: list[str | None] = []
-    for (prefixes, slots), text in zip(layout, texts, strict=True):
-        original = markup.split_lines(text)[1]
-        bodies = [restored[s] if s is not None else original[n] for n, s in enumerate(slots)]
-        out.append(None if None in bodies else markup.join_lines(prefixes, bodies))
-    return BatchResult(out, sum(len(s) for s in sent))
+    return restored

@@ -2,15 +2,22 @@
 
 Providers receive plain text that may contain the XML tags of ``markup`` and must
 return the same number of texts, in order.
+
+The one provider is an OpenAI-compatible chat-completions endpoint (llama.cpp, Ollama,
+vLLM, LM Studio or a hosted API). The inference server runs outside cvops; the engine
+worker only gets its URL, an optional token and the model name.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
-from typing import Protocol
+from typing import Any, Protocol
+
+from cvops_engine.sample import LANGUAGES
 
 
 class ProviderError(Exception):
@@ -30,89 +37,172 @@ class TranslationProvider(Protocol):
     def translate(self, texts: list[str], source: str, target: str) -> list[str]: ...
 
 
-# DeepL target languages (primary subtags), https://developers.deepl.com/docs/getting-started/supported-languages
-_DEEPL_LANGUAGES = frozenset(
-    {
-        "ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "he", "hu", "id",
-        "it", "ja", "ko", "lt", "lv", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv",
-        "th", "tr", "uk", "vi", "zh",
-    }
-)  # fmt: skip
-# Languages whose target needs a variant in DeepL.
-_DEEPL_TARGET_DEFAULTS = {"en": "EN-US", "pt": "PT-PT", "zh": "ZH-HANS"}
-_DEEPL_TARGET_VARIANTS = {"en-GB": "EN-GB", "en-US": "EN-US", "pt-BR": "PT-BR", "pt-PT": "PT-PT"}
+_PROMPT = (
+    "You are a professional translator of résumés (CVs). Translate every string in the "
+    "input JSON array from {source} to {target}. Rules:\n"
+    '- Return only a JSON object {{"texts": [...]}} with exactly {n} strings, in the same '
+    "order.\n"
+    "- Translate everything a {target} reader would expect translated: job titles, degree "
+    "and field names, section titles, skill labels and descriptions, award and talk titles.\n"
+    "- Keep unchanged only proper nouns (people, companies, universities, products, "
+    "conferences), programming languages, technologies, acronyms and numbers.\n"
+    '- Keep XML tags exactly as given: <b>, </b>, <i>, </i>, <a i="N">, </a>, <x i="N"/>. '
+    "Translate the text inside them; never add, drop or change tags or attributes.\n"
+    "- Achievement bullets: use the impersonal style usual for {target} CVs, consistently.\n"
+    "- Concise CV tone; no added words, no notes."
+)
+_JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
 
 
-class DeepL:
-    """DeepL API v2 with XML tag handling. Free-tier keys (ending in ``:fx``) use the
-    free endpoint."""
+def language_name(locale: str) -> str:
+    """``es`` -> ``Spanish (es)``; tags without a known name are passed as they are."""
+    name = LANGUAGES.get(locale.split("-")[0].lower())
+    return f"{name.replace('_', ' ').title()} ({locale})" if name else locale
 
-    name = "deepl"
-    batch_size = 50  # texts per request (DeepL limit)
-    timeout = 30.0
 
-    def __init__(self, api_key: str, base_url: str | None = None) -> None:
-        if not api_key:
-            raise ValueError("DEEPL_API_KEY is required for TRANSLATION_PROVIDER=deepl")
-        self._key = api_key
-        self._url = (
-            base_url
-            or (
-                "https://api-free.deepl.com" if api_key.endswith(":fx") else "https://api.deepl.com"
+class _BadAnswer(Exception):
+    """The model answered, but not with the expected JSON."""
+
+
+class OpenAICompatible:
+    """Chat completions with a JSON answer: ``{"texts": [...]}``, one string per input.
+
+    Structured output (``response_format`` with a JSON schema) is asked for first; a
+    server that refuses it (HTTP 400) is asked again without it, and the answer is then
+    parsed leniently. A batch whose answer cannot be parsed or has the wrong length is
+    split in halves until single texts; only a single text that still fails is an error.
+    """
+
+    name = "openai"
+
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        api_key: str = "",
+        batch_size: int = 10,
+        timeout: float = 300.0,
+    ) -> None:
+        if not base_url or not model:
+            raise ValueError(
+                "TRANSLATION_API_URL and TRANSLATION_MODEL are required for "
+                "TRANSLATION_PROVIDER=openai"
             )
-        ).rstrip("/") + "/v2/translate"
+        if batch_size < 1 or timeout <= 0:
+            raise ValueError("TRANSLATION_BATCH_SIZE and TRANSLATION_TIMEOUT_SECONDS must be > 0")
+        self._url = base_url.rstrip("/") + "/chat/completions"
+        self._model = model
+        self._key = api_key
+        self.batch_size = batch_size
+        self.timeout = timeout
+        self._structured = True
 
     def supports(self, locale: str) -> bool:
-        return locale.split("-")[0].lower() in _DEEPL_LANGUAGES
-
-    @staticmethod
-    def source_code(locale: str) -> str:
-        return locale.split("-")[0].upper()
-
-    @staticmethod
-    def target_code(locale: str) -> str:
-        if locale in _DEEPL_TARGET_VARIANTS:
-            return _DEEPL_TARGET_VARIANTS[locale]
-        lang = locale.split("-")[0].lower()
-        return _DEEPL_TARGET_DEFAULTS.get(lang, lang.upper())
+        return True  # a general-purpose model; quality is left to the operator's choice
 
     def translate(self, texts: list[str], source: str, target: str) -> list[str]:
         out: list[str] = []
         for start in range(0, len(texts), self.batch_size):
-            out += self._request(texts[start : start + self.batch_size], source, target)
+            out += self._translate(texts[start : start + self.batch_size], source, target)
         return out
 
-    def _request(self, texts: list[str], source: str, target: str) -> list[str]:
-        body = {
-            "text": texts,
-            "source_lang": self.source_code(source),
-            "target_lang": self.target_code(target),
-            "tag_handling": "xml",
-            "ignore_tags": ["x"],
-            "preserve_formatting": True,
-        }
-        req = urllib.request.Request(
-            self._url,
-            data=json.dumps(body).encode(),
-            headers={
-                "Authorization": f"DeepL-Auth-Key {self._key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
+    def _translate(self, texts: list[str], source: str, target: str) -> list[str]:
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                data = json.load(resp)
+            return self._request(texts, source, target)
+        except _BadAnswer as exc:
+            if len(texts) == 1:
+                raise ProviderError(f"the model answered badly: {exc}", retryable=True) from None
+            half = len(texts) // 2
+            return self._translate(texts[:half], source, target) + self._translate(
+                texts[half:], source, target
+            )
+
+    def _request(self, texts: list[str], source: str, target: str) -> list[str]:
+        n = len(texts)
+        body: dict[str, Any] = {
+            "model": self._model,
+            "temperature": 0,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": _PROMPT.format(
+                        source=language_name(source), target=language_name(target), n=n
+                    ),
+                },
+                {"role": "user", "content": json.dumps(texts, ensure_ascii=False)},
+            ],
+        }
+        if self._structured:
+            body["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "translations",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "texts": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "minItems": n,
+                                "maxItems": n,
+                            }
+                        },
+                        "required": ["texts"],
+                        "additionalProperties": False,
+                    },
+                },
+            }
+        try:
+            data = self._post(body)
         except urllib.error.HTTPError as exc:
-            # 429 too many requests and 5xx are temporary; 456 is the account's quota.
-            retryable = exc.code == 429 or exc.code >= 500
-            raise ProviderError(f"DeepL answered HTTP {exc.code}", retryable=retryable) from None
+            if exc.code == 400 and self._structured:
+                self._structured = False  # the server has no structured output
+                return self._request(texts, source, target)
+            # 408/429 and 5xx are temporary; anything else (auth, unknown model) is not.
+            retryable = exc.code in (408, 429) or exc.code >= 500
+            raise ProviderError(
+                f"the translation API answered HTTP {exc.code}", retryable=retryable
+            ) from None
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ProviderError(f"DeepL unreachable: {exc}", retryable=True) from None
-        translations = data.get("translations") if isinstance(data, dict) else None
-        if not isinstance(translations, list) or len(translations) != len(texts):
-            raise ProviderError("DeepL returned an unexpected response", retryable=True)
-        return [str(t.get("text", "")) for t in translations]
+            raise ProviderError(
+                f"the translation API is unreachable: {exc}", retryable=True
+            ) from None
+        return self._parse(data, n)
+
+    def _post(self, body: dict[str, Any]) -> Any:
+        headers = {"Content-Type": "application/json"}
+        if self._key:
+            headers["Authorization"] = f"Bearer {self._key}"
+        req = urllib.request.Request(
+            self._url, data=json.dumps(body).encode(), headers=headers, method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            try:
+                return json.load(resp)
+            except ValueError:
+                raise ProviderError(
+                    "the translation API did not answer JSON", retryable=True
+                ) from None
+
+    @staticmethod
+    def _parse(data: Any, n: int) -> list[str]:
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            raise ProviderError("unexpected chat-completions response", retryable=True) from None
+        if not isinstance(content, str):
+            raise _BadAnswer("no text content")
+        match = _JSON_OBJECT.search(content)  # tolerate code fences and stray prose
+        try:
+            parsed = json.loads(match.group(0) if match else content)
+        except ValueError:
+            raise _BadAnswer("not JSON") from None
+        texts = parsed.get("texts") if isinstance(parsed, dict) else parsed
+        if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts):
+            raise _BadAnswer("no list of strings")
+        if len(texts) != n:
+            raise _BadAnswer(f"{len(texts)} texts for {n}")
+        return texts
 
 
 def from_env(env: dict[str, str] | None = None) -> TranslationProvider | None:
@@ -121,6 +211,12 @@ def from_env(env: dict[str, str] | None = None) -> TranslationProvider | None:
     name = env.get("TRANSLATION_PROVIDER", "none").strip().lower()
     if name in ("", "none"):
         return None
-    if name == "deepl":
-        return DeepL(env.get("DEEPL_API_KEY", ""), env.get("DEEPL_API_URL") or None)
-    raise ValueError(f"unknown TRANSLATION_PROVIDER {name!r} (expected none or deepl)")
+    if name == "openai":
+        return OpenAICompatible(
+            env.get("TRANSLATION_API_URL", "").strip(),
+            env.get("TRANSLATION_MODEL", "").strip(),
+            api_key=env.get("TRANSLATION_API_KEY", "").strip(),
+            batch_size=int(env.get("TRANSLATION_BATCH_SIZE") or 10),
+            timeout=float(env.get("TRANSLATION_TIMEOUT_SECONDS") or 300),
+        )
+    raise ValueError(f"unknown TRANSLATION_PROVIDER {name!r} (expected none or openai)")

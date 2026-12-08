@@ -51,7 +51,7 @@ Mechanics:
   connection; one listener thread holds `LISTEN tasks_new` and runs the reaper and the
   retention purge every minute.
 - Per-kind policy in the worker: export lock timeout 2 min, retry backoff 10 s doubling;
-  translate 5 min and 30 s. Backoff is capped at 1 h.
+  translate 30 min (language models on CPU are slow) and 30 s. Backoff is capped at 1 h.
 - Finishing or failing a task only updates a row still `running` under the same
   `locked_by`, so a worker whose lock was reaped cannot overwrite the next run.
 - `tasks_done` is notified when a task reaches `done` or `failed` (not on a retry).

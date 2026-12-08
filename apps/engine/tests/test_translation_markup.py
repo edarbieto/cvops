@@ -114,9 +114,37 @@ def test_batch_marks_only_texts_with_broken_markup() -> None:
         def translate(self, texts, source, target):
             return ["sin enlace" if "<a" in t else t for t in texts]
 
-    result = batch.translate(Lossy(), ["ok **a**", "x\n  - [l](https://e.com)"], "en", "es")
+    lossy = Lossy()
+    result = batch.translate(lossy, ["ok **a**", "x\n  - [l](https://e.com)"], "en", "es")
 
     assert result.texts == ["ok **a**", None]
+    assert result.chars == batch.characters(["ok **a**", "x\n  - [l](https://e.com)"]) + len(
+        '<a i="0">l</a>'
+    )
+
+
+def test_batch_retries_broken_texts_once_on_their_own() -> None:
+    class FlakyOnce(FakeProvider):
+        def translate(self, texts, source, target):
+            self.calls.append(texts)
+            if len(self.calls) == 1:
+                return [t.replace("<a", "<z").replace("</a>", "</z>") for t in texts]
+            return texts
+
+    flaky = FlakyOnce()
+    result = batch.translate(flaky, ["ok", "[FlashInfer](https://e.com)"], "en", "es")
+
+    assert result.texts == ["ok", "[FlashInfer](https://e.com)"]
+    assert flaky.calls[1] == ['<a i="0">FlashInfer</a>']
+
+
+def test_markdown_added_by_the_provider_is_refused() -> None:
+    p = markup.to_xml("Co-Founder & CTO")
+    with pytest.raises(markup.MarkupError):
+        markup.from_xml("**Cofundador y CTO**", p)
+    with pytest.raises(markup.MarkupError):
+        markup.from_xml("[Cofundador](https://x.com) y CTO", p)
+    assert markup.from_xml("5 * 3", markup.to_xml("5 * 3")) == "5 * 3"
 
 
 def test_batch_with_nothing_to_send_skips_the_provider() -> None:
@@ -126,24 +154,32 @@ def test_batch_with_nothing_to_send_skips_the_provider() -> None:
     assert fake.calls == []
 
 
-# --- DeepL over HTTP -------------------------------------------------------------------
+# --- OpenAI-compatible provider over HTTP ---------------------------------------------
 
 
-class _DeepLStub(BaseHTTPRequestHandler):
+class _ChatStub(BaseHTTPRequestHandler):
+    """Answers chat completions by prefixing each input text with ``ES:``. ``status``
+    forces an HTTP error; ``reject_schema`` answers 400 to structured-output requests;
+    ``answer`` overrides the message content."""
+
     status = 200
+    reject_schema = False
+    answer: str | None = None
     requests: list[dict] = []
 
     def do_POST(self) -> None:  # noqa: N802
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        type(self).requests.append(
-            {"path": self.path, "auth": self.headers["Authorization"], **body}
-        )
-        if type(self).status != 200:
-            self.send_response(type(self).status)
+        stub = type(self)
+        stub.requests.append({"path": self.path, "auth": self.headers.get("Authorization"), **body})
+        if stub.status != 200 or (stub.reject_schema and "response_format" in body):
+            self.send_response(400 if stub.status == 200 else stub.status)
             self.end_headers()
             return
-        out = {"translations": [{"text": "ES:" + t} for t in body["text"]]}
-        data = json.dumps(out).encode()
+        texts = json.loads(body["messages"][1]["content"])
+        content = stub.answer
+        if content is None:
+            content = json.dumps({"texts": ["ES:" + t for t in texts]})
+        data = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -155,57 +191,114 @@ class _DeepLStub(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def deepl_stub():
-    _DeepLStub.status, _DeepLStub.requests = 200, []
-    server = HTTPServer(("127.0.0.1", 0), _DeepLStub)
+def chat_stub():
+    _ChatStub.status, _ChatStub.reject_schema, _ChatStub.answer = 200, False, None
+    _ChatStub.requests = []
+    server = HTTPServer(("127.0.0.1", 0), _ChatStub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}", _DeepLStub
+    yield f"http://127.0.0.1:{server.server_port}/v1", _ChatStub
     server.shutdown()
 
 
-def test_deepl_request_shape_and_batching(deepl_stub) -> None:
-    url, stub = deepl_stub
-    deepl = providers.DeepL("key:fx", base_url=url)
-    deepl.batch_size = 2
+def test_openai_request_shape_and_batching(chat_stub) -> None:
+    url, stub = chat_stub
+    llm = providers.OpenAICompatible(url, "some-model", api_key="tok", batch_size=2)
 
-    out = deepl.translate(["a", "b", "c"], "en", "pt-BR")
+    out = llm.translate(["a", "b", "c"], "en", "pt-BR")
 
     assert out == ["ES:a", "ES:b", "ES:c"]
-    assert [len(r["text"]) for r in stub.requests] == [2, 1]
+    assert [json.loads(r["messages"][1]["content"]) for r in stub.requests] == [["a", "b"], ["c"]]
     first = stub.requests[0]
-    assert first["path"] == "/v2/translate" and first["auth"] == "DeepL-Auth-Key key:fx"
-    assert first["source_lang"] == "EN" and first["target_lang"] == "PT-BR"
-    assert first["tag_handling"] == "xml" and first["ignore_tags"] == ["x"]
+    assert first["path"] == "/v1/chat/completions" and first["auth"] == "Bearer tok"
+    assert first["model"] == "some-model" and first["temperature"] == 0
+    assert "English (en)" in first["messages"][0]["content"]
+    assert "Portuguese (pt-BR)" in first["messages"][0]["content"]
+    texts_schema = first["response_format"]["json_schema"]["schema"]["properties"]["texts"]
+    assert texts_schema["minItems"] == texts_schema["maxItems"] == 2
+
+
+def test_openai_without_key_sends_no_authorization(chat_stub) -> None:
+    url, stub = chat_stub
+    providers.OpenAICompatible(url, "m").translate(["a"], "en", "es")
+    assert stub.requests[0]["auth"] is None
+
+
+def test_openai_falls_back_when_structured_output_is_refused(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.reject_schema = True
+    llm = providers.OpenAICompatible(url, "m")
+
+    assert llm.translate(["a"], "en", "es") == ["ES:a"]
+    assert llm.translate(["b"], "en", "es") == ["ES:b"]
+    # The refusal is remembered: one rejected request, then plain ones.
+    assert ["response_format" in r for r in stub.requests] == [True, False, False]
+
+
+def test_openai_tolerates_fences_and_bare_lists(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.answer = 'Sure:\n```json\n{"texts": ["hola"]}\n```'
+    assert providers.OpenAICompatible(url, "m").translate(["hi"], "en", "es") == ["hola"]
+    stub.answer = '["hola"]'
+    assert providers.OpenAICompatible(url, "m").translate(["hi"], "en", "es") == ["hola"]
+
+
+def test_openai_splits_a_batch_with_a_wrong_count(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.answer = '{"texts": ["only one"]}'
+    llm = providers.OpenAICompatible(url, "m", batch_size=4)
+
+    assert llm.translate(["a", "b"], "en", "es") == ["only one", "only one"]
+    assert [len(json.loads(r["messages"][1]["content"])) for r in stub.requests] == [2, 1, 1]
+
+
+def test_openai_bad_answer_for_a_single_text_is_retryable(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.answer = "no json here"
+    with pytest.raises(providers.ProviderError) as exc:
+        providers.OpenAICompatible(url, "m").translate(["a"], "en", "es")
+    assert exc.value.retryable
 
 
 @pytest.mark.parametrize(
-    ("status", "retryable"), [(429, True), (503, True), (456, False), (403, False)]
+    ("status", "retryable"), [(429, True), (503, True), (401, False), (404, False)]
 )
-def test_deepl_errors(deepl_stub, status: int, retryable: bool) -> None:
-    url, stub = deepl_stub
+def test_openai_errors(chat_stub, status: int, retryable: bool) -> None:
+    url, stub = chat_stub
     stub.status = status
 
     with pytest.raises(providers.ProviderError) as exc:
-        providers.DeepL("key", base_url=url).translate(["a"], "en", "es")
+        providers.OpenAICompatible(url, "m").translate(["a"], "en", "es")
 
     assert exc.value.retryable is retryable
 
 
-def test_deepl_endpoint_and_codes() -> None:
-    assert providers.DeepL("k:fx")._url == "https://api-free.deepl.com/v2/translate"
-    assert providers.DeepL("k")._url == "https://api.deepl.com/v2/translate"
-    assert providers.DeepL.target_code("en") == "EN-US"
-    assert providers.DeepL.target_code("es-419") == "ES"
-    assert providers.DeepL("k").supports("es") and not providers.DeepL("k").supports("xx")
+def test_openai_unreachable_is_retryable() -> None:
+    llm = providers.OpenAICompatible("http://127.0.0.1:9/v1", "m", timeout=2)
+    with pytest.raises(providers.ProviderError) as exc:
+        llm.translate(["a"], "en", "es")
+    assert exc.value.retryable
+
+
+def test_language_names() -> None:
+    assert providers.language_name("es") == "Spanish (es)"
+    assert providers.language_name("pt-BR") == "Portuguese (pt-BR)"
+    assert providers.language_name("xx") == "xx"
 
 
 def test_provider_from_env() -> None:
     assert providers.from_env({}) is None
     assert providers.from_env({"TRANSLATION_PROVIDER": "none"}) is None
-    assert isinstance(
-        providers.from_env({"TRANSLATION_PROVIDER": "deepl", "DEEPL_API_KEY": "k"}), providers.DeepL
+    llm = providers.from_env(
+        {
+            "TRANSLATION_PROVIDER": "openai",
+            "TRANSLATION_API_URL": "http://inference:8080/v1/",
+            "TRANSLATION_MODEL": "m",
+            "TRANSLATION_BATCH_SIZE": "5",
+        }
     )
+    assert isinstance(llm, providers.OpenAICompatible)
+    assert llm._url == "http://inference:8080/v1/chat/completions" and llm.batch_size == 5
+    with pytest.raises(ValueError):
+        providers.from_env({"TRANSLATION_PROVIDER": "openai", "TRANSLATION_MODEL": "m"})
     with pytest.raises(ValueError):
         providers.from_env({"TRANSLATION_PROVIDER": "deepl"})
-    with pytest.raises(ValueError):
-        providers.from_env({"TRANSLATION_PROVIDER": "magic"})

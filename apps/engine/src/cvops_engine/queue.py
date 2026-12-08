@@ -37,7 +37,8 @@ class KindPolicy:
 
 POLICIES: dict[str, KindPolicy] = {
     "export": KindPolicy(timeout=timedelta(minutes=2), backoff=timedelta(seconds=10)),
-    "translate": KindPolicy(timeout=timedelta(minutes=5), backoff=timedelta(seconds=30)),
+    # Language models on CPU can take minutes per CV; the lock must outlive a slow run.
+    "translate": KindPolicy(timeout=timedelta(minutes=30), backoff=timedelta(seconds=30)),
 }
 
 

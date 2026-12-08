@@ -2,14 +2,15 @@
 
 rendercv text uses inline Markdown: ``**bold**``, ``*italic*``, ``[text](url)`` and
 ``code``. Providers mangle it (moved or spaced asterisks, translated URLs), so before
-sending, Markdown becomes XML that providers keep intact (DeepL ``tag_handling=xml``):
+sending, Markdown becomes XML tags that the provider is told to keep unchanged:
 
 * ``**x**`` -> ``<b>x</b>``, ``*x*`` -> ``<i>x</i>``
 * ``[x](url)`` -> ``<a i="0">x</a>``: the link text is translated, the URL never sent
 * code spans and bare URLs -> ``<x i="1"/>``: never sent, put back verbatim
 
 ``from_xml`` restores Markdown and raises ``MarkupError`` when a provider dropped,
-duplicated or invented a tag, so a broken translation is never stored.
+duplicated or invented a tag, or wrote Markdown of its own (language models sometimes
+bold a title), so a broken translation is never stored.
 
 Multi-line values (nested highlights) are split into lines first; each line's leading
 indentation and list marker stay out of the text that is translated.
@@ -32,6 +33,10 @@ _LINE_PREFIX = re.compile(r"^(\s*(?:[-*+]\s+)?)(.*)$")
 # survive XML escaping untouched.
 _KEEP_OPEN, _KEEP_CLOSE = "", ""
 _LINK_OPEN, _LINK_MID, _LINK_CLOSE = "", "", ""
+
+
+# Characters that would become Markdown if a provider added them as plain text.
+_MARKDOWN_MARKS = ("*", "`", "](")
 
 
 class MarkupError(ValueError):
@@ -71,6 +76,9 @@ def to_xml(text: str) -> Protected:
 
 
 def from_xml(xml: str, protected: Protected) -> str:
+    for mark in _MARKDOWN_MARKS:
+        if xml.count(mark) > protected.xml.count(mark):
+            raise MarkupError(f"the translation added Markdown ({mark!r})")
     try:
         root = ET.fromstring(f"<r>{xml}</r>")
     except ET.ParseError as exc:

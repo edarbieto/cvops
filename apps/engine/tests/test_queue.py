@@ -149,10 +149,10 @@ def test_reap_uses_the_kind_timeout(conn: psycopg.Connection) -> None:
     translate = enqueue(conn, kind="translate")
     queue.claim(conn, "w1")
     conn.execute(
-        "UPDATE tasks SET locked_at = now() - interval '3 minutes' WHERE id = %s", (translate,)
+        "UPDATE tasks SET locked_at = now() - interval '20 minutes' WHERE id = %s", (translate,)
     )
 
-    assert queue.reap(conn) == 0  # translate allows 5 minutes
+    assert queue.reap(conn) == 0  # translate allows 30 minutes
 
 
 def test_purge_deletes_only_old_finished_tasks(conn: psycopg.Connection) -> None:
