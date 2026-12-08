@@ -1,0 +1,55 @@
+"""Translate CV leaf texts through a provider with Markdown protection."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from cvops_engine.translation import markup
+from cvops_engine.translation.providers import TranslationProvider
+
+
+@dataclass(frozen=True)
+class BatchResult:
+    texts: list[str]
+    chars: int  # characters sent to the provider (counts against the quota)
+
+
+def characters(texts: list[str]) -> int:
+    """What ``translate`` will send for ``texts``: protected line bodies, empty ones skipped."""
+    total = 0
+    for text in texts:
+        for body in markup.split_lines(text)[1]:
+            if body.strip():
+                total += len(markup.to_xml(body).xml)
+    return total
+
+
+def translate(
+    provider: TranslationProvider, texts: list[str], source: str, target: str
+) -> BatchResult:
+    """One provider call for every non-empty line of ``texts``; results keep the order."""
+    layout: list[tuple[list[str], list[int | None]]] = []  # per text: prefixes, slot per line
+    protected: list[markup.Protected] = []
+    for text in texts:
+        prefixes, bodies = markup.split_lines(text)
+        slots: list[int | None] = []
+        for body in bodies:
+            if body.strip():
+                slots.append(len(protected))
+                protected.append(markup.to_xml(body))
+            else:
+                slots.append(None)
+        layout.append((prefixes, slots))
+
+    sent = [p.xml for p in protected]
+    received = provider.translate(sent, source, target) if sent else []
+    if len(received) != len(sent):
+        raise markup.MarkupError("the provider returned a different number of texts")
+    restored = [markup.from_xml(x, p) for x, p in zip(received, protected, strict=True)]
+
+    out = []
+    for (prefixes, slots), text in zip(layout, texts, strict=True):
+        original = markup.split_lines(text)[1]
+        bodies = [restored[s] if s is not None else original[n] for n, s in enumerate(slots)]
+        out.append(markup.join_lines(prefixes, bodies))
+    return BatchResult(out, sum(len(s) for s in sent))
