@@ -132,9 +132,10 @@ def format_path(path: tuple) -> str:
     return out
 
 
-def leaves(content: str) -> dict[str, str]:
-    """Translatable leaves of a parsed document, by path; empty values are skipped."""
-    found: dict[str, str] = {}
+def leaf_items(document) -> list[tuple[tuple, str]]:
+    """Translatable leaves of a loaded document as ``(path, text)`` in document order;
+    empty values are skipped. Paths use the shaped form (sections by position)."""
+    found: list[tuple[tuple, str]] = []
 
     def walk(node, path: tuple) -> None:
         if isinstance(node, dict):
@@ -144,10 +145,15 @@ def leaves(content: str) -> dict[str, str]:
             for i, value in enumerate(node):
                 walk(value, (*path, i))
         elif isinstance(node, str) and node.strip() and _translatable(path):
-            found[format_path(path)] = node
+            found.append((path, node))
 
-    walk(_shape(_load(content)), ())
+    walk(_shape(document), ())
     return found
+
+
+def leaves(content: str) -> dict[str, str]:
+    """Translatable leaves of YAML content, by formatted path."""
+    return {format_path(path): text for path, text in leaf_items(_load(content))}
 
 
 def _differences(primary, secondary, path: tuple, out: list[Diagnostic]) -> None:

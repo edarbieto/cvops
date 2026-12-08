@@ -207,6 +207,11 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 { "cv_id": "…", "version_id": "…", "source_locale": "en", "target_locale": "es" }
 ```
 
+Task results (`tasks.result`): export `{"artifact_id": "…"}`; translate
+`{"chars", "hits", "misses"}`, where `chars` (characters sent to the provider) is what the
+monthly quota sums. A translate task that fails leaves the content row `failed`; its
+`tasks.error` starts with `TRANSLATION_QUOTA_EXCEEDED:` when the quota stopped it.
+
 ## Error codes
 
 | HTTP | error.code | Meaning |

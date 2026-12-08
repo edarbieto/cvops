@@ -44,8 +44,19 @@ class TranslationProvider(Protocol):
 - **LibreTranslate** (later): fully self-hostable, lower quality; same markup protection.
 - **LLM** (later): OpenAI-compatible chat endpoint configured by URL + key + model, with a
   glossary-aware prompt and JSON-array input/output.
-- Per-user monthly character quota (`TRANSLATION_MONTHLY_CHARS_PER_USER`) protects the
-  instance's shared provider quota. Usage is derived from task results.
+- Per-user monthly character quota (`TRANSLATION_MONTHLY_CHARS_PER_USER`, default 50 000,
+  0 disables it) protects the instance's shared provider quota. Usage is derived from task
+  results: the characters actually sent, counted by calendar month.
+
+**Implementation notes (M4).** The engine's interface is `supports(locale)` plus
+`translate(texts, source, target)`. Markup protection (`translation/markup.py`): bold,
+italic and link text become `<b>`, `<i>` and `<a i="n">`; link targets, code spans and
+bare URLs never leave the engine (`<x i="n"/>`, DeepL `ignore_tags`). Multi-line values
+are translated line by line with indentation and nested-list markers kept. A text whose
+tags come back missing, duplicated or invented keeps its source text and is flagged in
+`needs_review`. DeepL is called with the standard library (no new dependency): 50 texts
+per request, free endpoint for keys ending in `:fx`, `429`/`5xx`/network errors retried,
+other errors (including `456`, the account quota) fail the task.
 
 ### Positive consequences
 

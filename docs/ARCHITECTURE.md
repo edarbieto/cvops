@@ -48,7 +48,7 @@ flowchart LR
 |-----------|----------------|---------|
 | `api` (Go) | Single public entry point. OIDC login, cookie sessions, REST API, SSE task updates, proxy to engine for preview/validation, serves the embedded SPA build | Yes (behind operator's reverse proxy / TLS) |
 | `engine-http` (Python) | Stateless: YAML → Typst source, YAML validation, JSON schema | No (internal network only) |
-| `engine-worker` (Python) | Claims tasks from Postgres: exports (PDF, PNG, Typst, Markdown, HTML) and translations | No |
+| `engine-worker` (Python) | Claims tasks from Postgres: exports (PDF, PNG, Typst, Markdown, HTML) and translations | No (outbound only, for the translation provider; ADR-011 amendment) |
 | `postgres` | All persistent state, sessions and the task queue | No |
 | artifacts volume | Exported files, content-addressed, TTL cleanup | No (served through `api`) |
 
@@ -143,9 +143,10 @@ cvops/
 
 ## Cross-cutting concerns
 
-- **Security:** engine is never exposed and sits on an internal-only network; Typst
+- **Security:** engine is never exposed: `engine-http` sits on an internal-only network and
+  `engine-worker` only has outbound access for the translation provider; Typst
   compilation runs in a resource-limited child process with an empty root, no secrets
-  in its environment and no network ([ADR-011](adr/011-sandboxed-typst-compilation.md));
+  in its environment and no network use ([ADR-011](adr/011-sandboxed-typst-compilation.md));
   CV content cannot reference local file paths. Session cookies are `HttpOnly`, `Secure`, `SameSite=Lax`;
   unsafe methods require an `Origin` check.
 - **Rate limiting:** in-memory token bucket per user in `api` (single instance) for

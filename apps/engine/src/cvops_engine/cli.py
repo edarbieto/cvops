@@ -42,6 +42,8 @@ def _run_worker(concurrency: int, log_level: str) -> None:
 
     from cvops_engine import render
     from cvops_engine.artifacts import ExportHandler, parse_ttl
+    from cvops_engine.translation import providers
+    from cvops_engine.translation.task import TranslateHandler
     from cvops_engine.worker import Worker
 
     logging.basicConfig(
@@ -55,6 +57,11 @@ def _run_worker(concurrency: int, log_level: str) -> None:
         ttl = parse_ttl(os.environ.get("ARTIFACT_TTL"))
     except ValueError as exc:
         sys.exit(str(exc))
+    try:
+        provider = providers.from_env()
+        monthly_chars = int(os.environ.get("TRANSLATION_MONTHLY_CHARS_PER_USER", "50000"))
+    except ValueError as exc:
+        sys.exit(str(exc))
     artifacts_dir = pathlib.Path(os.environ.get("ARTIFACTS_DIR", "/data/artifacts")).resolve()
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     render.ensure_empty_workdir()
@@ -62,7 +69,7 @@ def _run_worker(concurrency: int, log_level: str) -> None:
     exports = ExportHandler(artifacts_dir, ttl)
     w = Worker(
         database_url,
-        {"export": exports},
+        {"export": exports, "translate": TranslateHandler(provider, monthly_chars)},
         concurrency=concurrency,
         maintenance=[exports.purge_expired],
     )

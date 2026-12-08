@@ -61,16 +61,27 @@ Chosen option: **A**, as layered defenses:
    - Typst errors and limit hits fail the task permanently with a readable message
      ("the CV took too long to compile").
    - A crashing child is retryable.
-4. **Network:** in compose, `engine-http` and `engine-worker` sit only on an
-   `internal: true` network shared with `postgres` and `api`, so they have no route to
-   the internet. `api` and `postgres` also join the default network, for OAuth and
-   published ports.
+4. **Network:** in compose, `engine-http` sits only on an `internal: true` network
+   shared with `postgres` and `api`, so it has no route to the internet. `api` and
+   `postgres` also join the default network, for OAuth and published ports.
+   `engine-worker` started on the internal network only; see the amendment below.
+
+### Amendment (2026-12-08): outbound access for `engine-worker`
+
+Translation tasks (ADR-008) call the provider over HTTPS from `engine-worker`. Instead
+of a separate translation service, `engine-worker` also joins the default network:
+it can reach the internet but publishes no ports, so nothing outside reaches it. The
+compiler child keeps its other defenses (clean environment, proxy variables pointing at
+a closed port, vendored packages, rlimits, empty root), but a Typst escape could now
+open outbound connections. The provider key is the only secret in the worker's
+environment and is not passed to the child.
 
 ### Positive consequences
 
 - A hostile CV costs at most 30 s of one worker slot and 1 GiB. Other exports run in
   parallel, since the shared compiler lock is gone.
-- The compiler cannot see secrets, files outside its empty root, or the network.
+- The compiler cannot see secrets or files outside its empty root, and Typst itself has
+  no network use (packages vendored, proxies dead).
 - Overhead is about 0.15 to 0.2 s per PDF (interpreter start and font loading), which is
   negligible for a queued export.
 
@@ -86,7 +97,8 @@ Chosen option: **A**, as layered defenses:
 
 ### Follow-ups
 
-- **M4 production compose:** the same internal network, non-root user, read-only root
+- **M4 production compose:** `engine-http` on the internal network only, `engine-worker`
+  on it plus outbound access (amendment above), non-root user, read-only root
   filesystem, and a memory limit sized as above.
 - **Share links (M3):** the public viewer must not compile another user's Typst in a
   visitor's browser, because the same loop would hang the tab. Serve the worker-generated

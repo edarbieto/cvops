@@ -109,6 +109,16 @@ def test_batch_restores_markup_and_layout() -> None:
     assert result.texts == ["led **a** equipo", "first\n  - anidado\n"]
 
 
+def test_batch_marks_only_texts_with_broken_markup() -> None:
+    class Lossy(FakeProvider):
+        def translate(self, texts, source, target):
+            return ["sin enlace" if "<a" in t else t for t in texts]
+
+    result = batch.translate(Lossy(), ["ok **a**", "x\n  - [l](https://e.com)"], "en", "es")
+
+    assert result.texts == ["ok **a**", None]
+
+
 def test_batch_with_nothing_to_send_skips_the_provider() -> None:
     fake = FakeProvider()
 

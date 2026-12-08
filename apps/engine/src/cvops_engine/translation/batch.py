@@ -10,7 +10,7 @@ from cvops_engine.translation.providers import TranslationProvider
 
 @dataclass(frozen=True)
 class BatchResult:
-    texts: list[str]
+    texts: list[str | None]  # None where the provider broke the markup of that text
     chars: int  # characters sent to the provider (counts against the quota)
 
 
@@ -45,11 +45,16 @@ def translate(
     received = provider.translate(sent, source, target) if sent else []
     if len(received) != len(sent):
         raise markup.MarkupError("the provider returned a different number of texts")
-    restored = [markup.from_xml(x, p) for x, p in zip(received, protected, strict=True)]
+    restored: list[str | None] = []
+    for xml, p in zip(received, protected, strict=True):
+        try:
+            restored.append(markup.from_xml(xml, p))
+        except markup.MarkupError:
+            restored.append(None)
 
-    out = []
+    out: list[str | None] = []
     for (prefixes, slots), text in zip(layout, texts, strict=True):
         original = markup.split_lines(text)[1]
         bodies = [restored[s] if s is not None else original[n] for n, s in enumerate(slots)]
-        out.append(markup.join_lines(prefixes, bodies))
+        out.append(None if None in bodies else markup.join_lines(prefixes, bodies))
     return BatchResult(out, sum(len(s) for s in sent))
