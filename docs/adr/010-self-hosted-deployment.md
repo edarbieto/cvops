@@ -41,7 +41,7 @@ Chosen option: **A**.
   `ARTIFACTS_DIR` (default `/data/artifacts`).
 - Configuration exclusively via environment (`deploy/.env.example`): `PUBLIC_URL`,
   `DATABASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
-  `SIGNUP_MODE`, `SIGNUP_ALLOWLIST`, `TRANSLATION_PROVIDER`, `DEEPL_API_KEY`,
+  `SIGNUP_MODE`, `SIGNUP_ALLOWLIST`, `TRANSLATION_PROVIDER`, `TRANSLATION_API_URL/KEY`, `TRANSLATION_MODEL`,
   `ARTIFACTS_DIR`, `ARTIFACT_TTL`, `WORKER_CONCURRENCY`, `SOURCE_CODE_URL`,
   `TRUSTED_PROXIES` (the reverse proxy's address, so per-IP limits on public share links
   see visitors instead of the proxy).

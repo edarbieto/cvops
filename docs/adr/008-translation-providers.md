@@ -1,6 +1,7 @@
-# ADR-008: Pluggable translation providers, DeepL first
+# ADR-008: Pluggable translation providers, external OpenAI-compatible LLM first
 
-- Status: **Accepted**
+- Status: **Accepted** (revised 2026-12-08: the first provider changed from DeepL to an
+  external OpenAI-compatible LLM endpoint; see "Revision" below)
 - Date: 2026-11-30
 - Deciders: Project maintainer
 
@@ -16,79 +17,126 @@ contains inline Markdown (bold, links) that must survive translation. Which prov
 - Free or cheap for a self-hosted instance
 - Option to stay 100% self-hosted
 - Markup preservation
+- No extra service in the cvops stack (ADR-010: a small box must run it)
 
 ## Considered Options
 
 | Option | Description |
 |--------|-------------|
-| A | Provider interface in the engine; DeepL implemented first; LibreTranslate and an LLM provider later |
-| B | DeepL only |
-| C | LLM only |
+| A | Provider interface in the engine; an OpenAI-compatible LLM endpoint run outside cvops implemented first |
+| B | DeepL first (the original choice) |
+| C | Bundle a small model or LibreTranslate as a compose service |
+| D | No machine translation; secondary locales are edited by hand |
 
 ## Decision Outcome
 
-Chosen option: **A**.
+Chosen option: **A**, with D always available (`TRANSLATION_PROVIDER=none`, the default).
 
 ```python
 class TranslationProvider(Protocol):
     name: str
-    def supported_locales(self) -> set[str]: ...
+    def supports(self, locale: str) -> bool: ...
     def translate(self, texts: list[str], source: str, target: str) -> list[str]: ...
 ```
 
-- Selected with `TRANSLATION_PROVIDER=deepl|libretranslate|llm|none`. `none` disables
-  secondary-locale auto-translation (locales can still be edited manually).
-- **DeepL** (first): batched requests, `tag_handling=xml`. Inline Markdown is converted to
-  XML tags before sending and restored afterwards; URLs and code spans are protected as
-  non-translatable tags.
-- **LibreTranslate** (later): fully self-hostable, lower quality; same markup protection.
-- **LLM** (later): OpenAI-compatible chat endpoint configured by URL + key + model, with a
-  glossary-aware prompt and JSON-array input/output.
+- Selected with `TRANSLATION_PROVIDER=none|openai`. `none` disables secondary-locale
+  auto-translation (locales can still be edited manually).
+- **openai**: any OpenAI-compatible chat-completions server (llama.cpp, Ollama, vLLM,
+  LM Studio, or a hosted API). cvops does not ship or run the model: the inference server
+  is a general-purpose service the operator already runs, and `engine-worker` only gets
+  `TRANSLATION_API_URL`, an optional `TRANSLATION_API_KEY` and `TRANSLATION_MODEL`.
+  The same setup serves a self-hoster with their own GPU/Mac and a hosted instance
+  pointing at shared inference.
 - Per-user monthly character quota (`TRANSLATION_MONTHLY_CHARS_PER_USER`, default 50 000,
-  0 disables it) protects the instance's shared provider quota. Usage is derived from task
+  0 disables it) protects the shared inference server. Usage is derived from task
   results: the characters actually sent, counted by calendar month.
 
-**Implementation notes (M4).** The engine's interface is `supports(locale)` plus
-`translate(texts, source, target)`. Markup protection (`translation/markup.py`): bold,
-italic and link text become `<b>`, `<i>` and `<a i="n">`; link targets, code spans and
-bare URLs never leave the engine (`<x i="n"/>`, DeepL `ignore_tags`). Multi-line values
-are translated line by line with indentation and nested-list markers kept. A text whose
-tags come back missing, duplicated or invented keeps its source text and is flagged in
-`needs_review`. DeepL is called with the standard library (no new dependency): 50 texts
-per request, free endpoint for keys ending in `:fx`, `429`/`5xx`/network errors retried,
-other errors (including `456`, the account quota) fail the task.
+**Implementation notes (M4).** Markup protection (`translation/markup.py`): bold, italic
+and link text become `<b>`, `<i>` and `<a i="n">`; link targets, code spans and bare URLs
+never leave the engine (`<x i="n"/>`). Multi-line values are translated line by line with
+indentation and nested-list markers kept. A text whose tags come back missing, duplicated
+or invented, or with Markdown the model added itself, is sent once more in a batch of
+only the failed texts; if it fails again it keeps its source text and is flagged in
+`needs_review`.
+
+The provider (`translation/providers.py`, standard library only) sends
+`TRANSLATION_BATCH_SIZE` texts (default 10) per request as a JSON array, with a CV
+translation prompt (translate titles, degrees, labels; keep proper nouns, technologies
+and tags; consistent impersonal style) and `temperature: 0`. It asks for structured
+output (`response_format` with a JSON schema of exactly N strings); a server that answers
+400 to that is asked again without it, and the answer is parsed leniently (code fences,
+bare arrays). An answer with the wrong number of texts is split in halves down to single
+texts. HTTP 408/429/5xx, timeouts (`TRANSLATION_TIMEOUT_SECONDS`, default 300) and
+network errors are retried by the queue; other HTTP errors (auth, unknown model) fail the
+task. The translate task's lock timeout is 30 minutes (ADR-003) for slow CPU inference.
+
+### Trial (2026-12-08)
+
+The sample CV (67 leaves, 3 440 characters) translated English → Spanish, batches of 10:
+
+| Model | Where | Time | Broken markup | Quality |
+|-------|-------|------|---------------|---------|
+| Nemotron 3.5 Bolt E4B (~7.5B, Q5) | llama.cpp on a separate Apple-silicon machine | ~60 s | 2 (link-only texts) | Good: correct titles, degrees, awards; some mixed verb person |
+| Qwen2.5 3B (Q4) | Ollama, 4 CPU cores | 171 s, ~2.4 GB RAM | 0 | Poor: "foundation model" → "database model", added `**` |
+| Qwen2.5 1.5B (Q4) | Ollama, 4 CPU cores | 87 s, ~3.7 GB RAM peak | 1 | Unusable: invented titles, lost content |
+
+Models below ~7B are not good enough for CVs, and a 7B model does not fit next to the
+stack on the reference 6 GB box. Hence the model stays outside cvops. The link-only and
+added-Markdown failures led to the retry and the added-Markdown check above.
 
 ### Positive consequences
 
-- Operators choose cost/privacy trade-offs; development starts with the best quality/effort ratio.
+- No inference service, model download or GPU concern in the cvops stack.
+- Free and fully self-hosted when the operator runs a local model; any hosted API works
+  with the same code.
+- An LLM handles terminology and context ("Lead" as a title) better than phrase-based MT.
 - Translation memory (ADR-007) makes every provider cheaper.
 
 ### Negative consequences
 
-- Three adapters to maintain eventually (only one in MVP).
-- DeepL sends CV text to a third party; documented in the operator guide.
+- The operator must run (or rent) a capable inference server for good results.
+- LLM output is less predictable than dedicated MT: mitigated by the JSON schema, markup
+  validation, retries and `needs_review`.
+- With a hosted API, CV text goes to a third party; documented in the operator guide.
 
 ### Revisit trigger
 
-DeepL free-tier terms change, or operators predominantly request a different default.
+Operators predominantly lack an inference server and ask for a bundled option, or a small
+dedicated MT model reaches acceptable CV quality on CPU.
+
+## Revision
+
+The first version of this ADR chose DeepL first, with LibreTranslate and an LLM endpoint
+later. A DeepL adapter was built in M4 and removed before release: the maintainer chose a
+free, self-hostable default with no extra service, and the trial above showed that an
+external general-purpose model gives good quality. The provider interface is unchanged,
+so other adapters (DeepL, LibreTranslate) remain possible.
 
 ## Pros and Cons of the Options
 
-### A — Pluggable, DeepL first
+### A — External OpenAI-compatible LLM
 
-- Good, because flexible without upfront cost.
-- Bad, because the interface must stay provider-neutral.
+- Good, because free with a local model, private, and context-aware.
+- Good, because one adapter covers local servers and hosted APIs.
+- Bad, because quality depends on the model the operator picks.
 
-### B — DeepL only
+### B — DeepL first
 
-- Good, because simplest.
-- Bad, because no fully self-hosted path.
+- Good, because high, predictable quality and native XML tag handling.
+- Bad, because a third-party API with a limited free tier; no self-hosted path.
 
-### C — LLM only
+### C — Bundled small model or LibreTranslate
 
-- Good, because best handling of terminology and tone.
-- Bad, because paid per token and less predictable output.
+- Good, because works out of the box.
+- Bad, because small models translate CVs poorly (trial) and compete for RAM with the stack.
+
+### D — Manual only
+
+- Good, because no setup.
+- Bad, because translating a CV by hand is the work this feature should save.
 
 ## Links
 
+- [ADR-003](003-postgres-task-queue.md)
 - [ADR-007](007-parallel-locales-translation-memory.md)
+- [ADR-011](011-sandboxed-typst-compilation.md) (engine-worker network access)

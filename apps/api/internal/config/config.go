@@ -54,7 +54,7 @@ type Config struct {
 	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 
-	// TRANSLATION_PROVIDER, default "none": machine translation of secondary locales
+	// TRANSLATION_PROVIDER, "none" (default) or "openai": machine translation of secondary locales
 	// (ADR-008). engine-worker calls the provider; the API only enqueues.
 	TranslationProvider string
 	// TRANSLATION_MONTHLY_CHARS_PER_USER, default 50000; 0 disables the quota.
@@ -139,8 +139,8 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	if v := get("TRANSLATION_PROVIDER"); v != "" {
 		cfg.TranslationProvider = strings.ToLower(v)
 	}
-	if cfg.TranslationProvider != "none" && cfg.TranslationProvider != "deepl" {
-		errs = append(errs, fmt.Errorf("TRANSLATION_PROVIDER must be none or deepl, got %q", cfg.TranslationProvider))
+	if cfg.TranslationProvider != "none" && cfg.TranslationProvider != "openai" {
+		errs = append(errs, fmt.Errorf("TRANSLATION_PROVIDER must be none or openai, got %q", cfg.TranslationProvider))
 	}
 	if v := get("TRANSLATION_MONTHLY_CHARS_PER_USER"); v != "" {
 		n, err := strconv.Atoi(v)

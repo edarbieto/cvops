@@ -15,7 +15,7 @@ flowchart LR
   viewer([Public viewer]) -->|opens share link| cvops
   admin([Instance operator]) -->|docker compose, .env| cvops
   cvops -->|OIDC / OAuth2 login| idp[Google / GitHub]
-  cvops -->|translate text segments| tr[Translation provider<br/>DeepL · LibreTranslate · LLM]
+  cvops -->|translate text segments| tr[Inference server<br/>OpenAI-compatible LLM, run outside cvops]
 ```
 
 ## C4 Level 2 — Containers
@@ -144,7 +144,7 @@ cvops/
 ## Cross-cutting concerns
 
 - **Security:** engine is never exposed: `engine-http` sits on an internal-only network and
-  `engine-worker` only has outbound access for the translation provider; Typst
+  `engine-worker` only has outbound access, for the inference server; Typst
   compilation runs in a resource-limited child process with an empty root, no secrets
   in its environment and no network use ([ADR-011](adr/011-sandboxed-typst-compilation.md));
   CV content cannot reference local file paths. Session cookies are `HttpOnly`, `Secure`, `SameSite=Lax`;
@@ -169,7 +169,7 @@ cvops/
 | [005](adr/005-authentication.md) | Direct OIDC/OAuth2 with Google and GitHub, Postgres sessions |
 | [006](adr/006-versioning-drafts-and-snapshots.md) | Full-snapshot versions, drafts and client-side diff |
 | [007](adr/007-parallel-locales-translation-memory.md) | Parallel locales with a translation memory |
-| [008](adr/008-translation-providers.md) | Pluggable translation providers, DeepL first |
+| [008](adr/008-translation-providers.md) | Pluggable translation providers, external OpenAI-compatible LLM first |
 | [009](adr/009-license.md) | AGPL-3.0 license |
 | [010](adr/010-self-hosted-deployment.md) | docker compose self-hosting, SPA embedded in API, local artifact storage |
 | [011](adr/011-sandboxed-typst-compilation.md) | Typst compiled in a resource-limited child process, engine on an internal network |

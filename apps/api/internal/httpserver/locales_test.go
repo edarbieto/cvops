@@ -118,7 +118,7 @@ func TestSecondaryLocaleVersions(t *testing.T) {
 	}
 
 	// A machine translation that is saved unchanged stays a machine translation.
-	if _, err := hs.pool.Exec(context.Background(), `UPDATE translation_memory SET origin = 'machine', provider = 'deepl' WHERE cv_id = $1`, cv.ID); err != nil {
+	if _, err := hs.pool.Exec(context.Background(), `UPDATE translation_memory SET origin = 'machine', provider = 'openai' WHERE cv_id = $1`, cv.ID); err != nil {
 		t.Fatal(err)
 	}
 	hs.api("PUT", base+"/drafts/es", `{"content":"uno#tweak","if_revision":2}`)

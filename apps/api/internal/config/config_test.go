@@ -117,13 +117,13 @@ func TestLoadTranslation(t *testing.T) {
 	}
 
 	env := required(nil)
-	env["TRANSLATION_PROVIDER"], env["TRANSLATION_MONTHLY_CHARS_PER_USER"] = "DeepL", "0"
+	env["TRANSLATION_PROVIDER"], env["TRANSLATION_MONTHLY_CHARS_PER_USER"] = "OpenAI", "0"
 	if cfg, err = Load(lookupFrom(env)); err != nil || !cfg.TranslationEnabled() || cfg.TranslationMonthlyChars != 0 {
-		t.Fatalf("deepl: %+v %v", cfg, err)
+		t.Fatalf("openai: %+v %v", cfg, err)
 	}
 
 	for k, v := range map[string]string{
-		"TRANSLATION_PROVIDER":               "magic",
+		"TRANSLATION_PROVIDER":               "deepl",
 		"TRANSLATION_MONTHLY_CHARS_PER_USER": "-1",
 	} {
 		env := required(nil)

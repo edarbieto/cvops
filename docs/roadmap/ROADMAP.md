@@ -28,7 +28,7 @@ UI decisions.
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
 | **M4** | Locales & launch: parallel EN/ES with translation, self-host package | Next |
 
-**Later (post-MVP):** Microsoft login · LibreTranslate and LLM providers · application
+**Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
 UI design pass (layout, typography, dark mode polish of the editor, history and form views) ·
 delete a single version (no renumbering, numbers never reused, `409` while an application or
@@ -92,7 +92,7 @@ link while logged out.
 ## M4 — Locales & launch
 
 - [x] Translation memory, translatable-leaf map, structural-invariant validation (ADR-007)
-- [x] DeepL provider with Markdown tag protection; translate task; per-user monthly quota; add/remove locales
+- [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota; add/remove locales
 - [ ] UI: locale switcher, translation status, needs-review highlights
 - [ ] `GET /me/export` and `DELETE /me` 🔒
 - [ ] Verify Google sign-in live over HTTPS 🔒

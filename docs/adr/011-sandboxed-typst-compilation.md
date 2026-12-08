@@ -68,12 +68,13 @@ Chosen option: **A**, as layered defenses:
 
 ### Amendment (2026-12-08): outbound access for `engine-worker`
 
-Translation tasks (ADR-008) call the provider over HTTPS from `engine-worker`. Instead
+Translation tasks (ADR-008) call the inference server (on the LAN or a hosted API) from
+`engine-worker`. Instead
 of a separate translation service, `engine-worker` also joins the default network:
 it can reach the internet but publishes no ports, so nothing outside reaches it. The
 compiler child keeps its other defenses (clean environment, proxy variables pointing at
 a closed port, vendored packages, rlimits, empty root), but a Typst escape could now
-open outbound connections. The provider key is the only secret in the worker's
+open outbound connections. The provider token is the only secret in the worker's
 environment and is not passed to the child.
 
 ### Positive consequences

@@ -58,13 +58,17 @@ services:
       ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}
       ENGINE_LOG_LEVEL: info
       TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-none}
-      DEEPL_API_KEY: ${DEEPL_API_KEY:-}
+      TRANSLATION_API_URL: ${TRANSLATION_API_URL:-}
+      TRANSLATION_API_KEY: ${TRANSLATION_API_KEY:-}
+      TRANSLATION_MODEL: ${TRANSLATION_MODEL:-}
+      TRANSLATION_BATCH_SIZE: ${TRANSLATION_BATCH_SIZE:-10}
+      TRANSLATION_TIMEOUT_SECONDS: ${TRANSLATION_TIMEOUT_SECONDS:-300}
       TRANSLATION_MONTHLY_CHARS_PER_USER: ${TRANSLATION_MONTHLY_CHARS_PER_USER:-50000}
     volumes:
       - artifacts:/data/artifacts
       - ../apps/engine/src:/app/src:ro
       - ../apps/engine/typst-packages:/app/typst-packages:ro
-    # default: outbound access for the translation provider. No ports are published, so
+    # default: outbound access to the inference server (ADR-008). No ports are published, so
     # nothing outside reaches it; the Typst compiler child still gets no network use
     # (proxy variables point at a closed port, packages are vendored; ADR-011).
     networks: [engine, default]
