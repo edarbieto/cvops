@@ -26,7 +26,7 @@ UI decisions.
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
-| **M4** | Locales & launch: translations of saved versions, self-host package | Next |
+| **M4** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·

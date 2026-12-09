@@ -1,6 +1,6 @@
 # CVOps
 
-Self-hosted CV editor with git-like version history, parallel multilingual CVs and
+Self-hosted CV editor with git-like version history, translations of each version and
 job-application tracking. Built on the open-source [rendercv](https://github.com/rendercv/rendercv) engine.
 
 > Status: early development (pre-MVP). Not ready for use.
@@ -13,6 +13,7 @@ job-application tracking. Built on the open-source [rendercv](https://github.com
 - Job descriptions linked to the exact CV version and language you sent
 - Export to PDF, PNG, Typst, Markdown and HTML
 - Public share links
+- Download all your data, or delete your account
 - One-command self-hosting with docker compose
 
 ## Repository layout
@@ -39,7 +40,8 @@ make lint test  # checks for all apps
 ```
 
 Optional settings for the dev stack go in `deploy/.env` (not committed), e.g.
-`DEV_ALLOWED_HOSTS=myhost` to open the web app from another machine by host name.
+`DEV_ALLOWED_HOSTS=myhost` to open the web app from another machine by host name, or
+`DEV_DATABASE=name` to run the stack against another database in the same Postgres.
 
 ## License
 

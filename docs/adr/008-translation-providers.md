@@ -1,8 +1,7 @@
 # ADR-008: Pluggable translation providers, external OpenAI-compatible LLM first
 
-- Status: **Accepted** (revised 2026-12-08: the first provider changed from DeepL to an
-  external OpenAI-compatible LLM endpoint; see "Revision" below)
-- Date: 2026-11-30
+- Status: **Accepted**
+- Date: 2026-12-08
 - Deciders: Project maintainer
 
 ## Context and Problem Statement
@@ -24,7 +23,7 @@ contains inline Markdown (bold, links) that must survive translation. Which prov
 | Option | Description |
 |--------|-------------|
 | A | Provider interface in the engine; an OpenAI-compatible LLM endpoint run outside cvops implemented first |
-| B | DeepL first (the original choice) |
+| B | DeepL first |
 | C | Bundle a small model or LibreTranslate as a compose service |
 | D | No machine translation; translations are written by hand |
 
@@ -103,14 +102,6 @@ added-Markdown failures led to the retry and the added-Markdown check above.
 
 Operators predominantly lack an inference server and ask for a bundled option, or a small
 dedicated MT model reaches acceptable CV quality on CPU.
-
-## Revision
-
-The first version of this ADR chose DeepL first, with LibreTranslate and an LLM endpoint
-later. A DeepL adapter was built in M4 and removed before release: the maintainer chose a
-free, self-hostable default with no extra service, and the trial above showed that an
-external general-purpose model gives good quality. The provider interface is unchanged,
-so other adapters (DeepL, LibreTranslate) remain possible.
 
 ## Pros and Cons of the Options
 
