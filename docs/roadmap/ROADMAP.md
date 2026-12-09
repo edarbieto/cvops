@@ -93,7 +93,7 @@ link while logged out.
 
 - [x] Translations of saved versions (ADR-007): one draft in the CV's base language (en, es, de, fr, pt, it); per version, translations made on request by machine or as a copy, edited freely and saved explicitly; translatable-leaf map
 - [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota
-- [ ] UI: per version, a language picker with "translate" (machine or by hand), translation status (pending/failed, retry), and an editor that saves translations explicitly
+- [x] UI: per version, a language picker with "translate" (machine or by hand), translation status (pending/failed, retry), and an editor that saves translations explicitly
 - [ ] `GET /me/export` and `DELETE /me` 🔒
 - [ ] Verify Google sign-in live over HTTPS 🔒
 - [ ] Self-host package: images on GHCR, SPA served with `X-Robots-Tag: noindex` on `/s/*`, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒
