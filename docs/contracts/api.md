@@ -38,8 +38,8 @@
 | POST | /api/v1/auth/{provider}/link | Link another provider to the current user (not implemented yet) | user |
 | POST | /api/v1/auth/logout | Delete current session | user |
 | GET | /api/v1/me | Current user + linked identities | user |
-| DELETE | /api/v1/me | Delete account and all data | user |
-| GET | /api/v1/me/export | Download all user data (ZIP of YAML + JSON metadata) | user |
+| DELETE | /api/v1/me | Delete the account and everything it owns `{confirm}` → `204`, session cookie cleared; `confirm` must be the account's email, case-insensitive (`422 CONFIRMATION_INVALID`). CVs, versions, translations, share links, job applications and tasks go by cascade; generated files only this user's tasks point at expire at once and engine-worker deletes them | user |
+| GET | /api/v1/me/export | ZIP of all the account's data, from one snapshot: `account.json` (user, identities, job applications), and per CV `cvs/<title-slug>-<id[:8]>/` with `cv.json` (metadata, versions with their languages, share links), `draft.yaml` and `v<n>.<locale>.yaml` for every saved content | user |
 
 ### CVs
 
@@ -247,6 +247,7 @@ how many kept their source text because the provider broke their markup. A trans
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |
 | 422 | TITLE_INVALID, LOCALE_INVALID, MESSAGE_INVALID | Field out of range |
+| 422 | CONFIRMATION_INVALID | Account deletion without the account's email as `confirm` |
 | 422 | FORMAT_INVALID | Export format not one of pdf, png, typst, markdown, html |
 | 422 | LOCALE_UNSUPPORTED | Language not one of `en`, `es`, `de`, `fr`, `pt`, `it`; `details.supported` |
 | 429 | RATE_LIMITED | Too many requests |

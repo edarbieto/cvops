@@ -80,6 +80,10 @@ export async function getMe(): Promise<Me | null> {
 }
 
 export const logout = () => request<void>('POST', '/auth/logout')
+/** ZIP of all the account's data (api.md "Auth"); a plain link downloads it. */
+export const ACCOUNT_EXPORT_URL = '/api/v1/me/export'
+/** Throws CONFIRMATION_INVALID unless `confirm` is the account's email. */
+export const deleteAccount = (confirm: string) => request<void>('DELETE', '/me', { confirm })
 
 export const loginUrl = (provider: string, returnTo: string) =>
   `/api/v1/auth/${encodeURIComponent(provider)}/login?return_to=${encodeURIComponent(returnTo)}`

@@ -788,3 +788,35 @@ button.primary {
 .cv-page:has(.language-bar) .workspace {
   height: calc(100vh - 10.5rem);
 }
+
+/* Account page */
+.account {
+  max-width: 40rem;
+}
+.account section {
+  margin-top: 1.5rem;
+}
+.danger-zone {
+  border: 1px solid #c0392b66;
+  border-radius: 6px;
+  padding: 0 1rem 1rem;
+}
+.danger-zone form {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.danger-zone label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+.user a {
+  color: inherit;
+  text-decoration: none;
+}
+.user a[aria-current='page'],
+.user a:hover {
+  text-decoration: underline;
+}

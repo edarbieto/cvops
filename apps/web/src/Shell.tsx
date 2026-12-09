@@ -7,6 +7,7 @@ import { navigate, usePath } from './router'
 const CvPage = lazy(() => import('./CvPage'))
 const Applications = lazy(() => import('./Applications'))
 const TranslationPage = lazy(() => import('./TranslationPage'))
+const AccountPage = lazy(() => import('./AccountPage'))
 
 const NAV = [
   ['/', 'CVs'],
@@ -49,7 +50,16 @@ export default function Shell({ me }: { me: Me }) {
         </nav>
         <div className="user">
           {me.avatar_url && <img src={me.avatar_url} alt="" width={28} height={28} />}
-          <span>{me.display_name || me.email}</span>
+          <a
+            href="/account"
+            aria-current={path === '/account' ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              navigate('/account')
+            }}
+          >
+            {me.display_name || me.email}
+          </a>
           <button type="button" onClick={onLogout} disabled={busy}>
             Sign out
           </button>
@@ -68,6 +78,10 @@ export default function Shell({ me }: { me: Me }) {
         ) : cvMatch ? (
           <Suspense fallback={null}>
             <CvPage key={cvMatch[1]} id={cvMatch[1]} />
+          </Suspense>
+        ) : path === '/account' ? (
+          <Suspense fallback={null}>
+            <AccountPage me={me} />
           </Suspense>
         ) : path === '/applications' ? (
           <Suspense fallback={null}>
