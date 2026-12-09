@@ -25,7 +25,7 @@
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/instance | `{providers[], signup_mode, version, translation: {enabled}}`; later also the source URL | public |
+| GET | /api/v1/instance | `{locales[], providers[], signup_mode, version, translation: {enabled}}`; `locales`: the supported languages; later also the source URL | public |
 | GET | /api/v1/schema | rendercv JSON schema (proxied from engine, cached) | user |
 | GET | /healthz | Liveness/readiness | public |
 
@@ -51,28 +51,28 @@
 | GET | /api/v1/cvs/{cvId} | CV detail | owner |
 | PATCH | /api/v1/cvs/{cvId} | `{title?, archived?}` → `Cv` | owner |
 | DELETE | /api/v1/cvs/{cvId} | Delete CV with all versions, links, JDs | owner |
-| POST | /api/v1/cvs/{cvId}/locales | Add locale `{locale}` → `201 {cv, tasks[]}`; its draft starts as a copy of the latest version's primary content (or of the primary draft before the first version); with translation enabled and a version saved, that version is translated (`tasks`: `[{id, locale}]`) and the untouched draft follows it. `409 LOCALE_EXISTS`, `422 LOCALE_INVALID`, `429 TRANSLATION_QUOTA_EXCEEDED` | owner |
-| DELETE | /api/v1/cvs/{cvId}/locales/{locale} | Remove a secondary locale and its draft → `204`; saved versions keep their content in it. The primary locale is `422 LOCALE_INVALID`, an unknown one `404 LOCALE_NOT_FOUND` | owner |
 
-`Cv`: `{id, title, primary_locale, locales[] (primary first), archived_at, created_at, updated_at, latest_version}`.
-Titles are 1-200 characters (`422 TITLE_INVALID`); locales are BCP 47 tags of the form
-`xx`, `xx-YY` or `xx-999` (`422 LOCALE_INVALID`). A CV owned by another user, or a
-malformed ID, is `404 CV_NOT_FOUND`.
+`Cv`: `{id, title, primary_locale, locales[], archived_at, created_at, updated_at, latest_version}`;
+`primary_locale` is the CV's base language, and `locales` lists it first, then every
+language some version has a translation in.
+Titles are 1-200 characters (`422 TITLE_INVALID`); languages are one of `en`, `es`, `de`,
+`fr`, `pt`, `it` (`422 LOCALE_UNSUPPORTED` with `details.supported`). A CV owned by
+another user, or a malformed ID, is `404 CV_NOT_FOUND`.
 
 ### Drafts and versions
 
+A CV has one draft, in its base language (ADR-006).
+
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/cvs/{cvId}/drafts/{locale} | `Draft` | owner |
-| PUT | /api/v1/cvs/{cvId}/drafts/{locale} | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
-| DELETE | /api/v1/cvs/{cvId}/drafts/{locale}?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
-| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, per locale: `translation_status` and `same_as_draft`, true when the saved draft equals that content; `applications`: job descriptions sent with that version) | owner |
-| POST | /api/v1/cvs/{cvId}/versions | Save version from draft `{locale, message, if_revision}` → `201 {number, tasks[]}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`). From a secondary locale (ADR-007): a primary version must exist (`409 NO_BASE_VERSION`), the draft must keep the structure of the latest version's primary content (`422 LOCALE_STRUCTURE_MISMATCH` with `details.diagnostics`), the other locales' finished content is carried over, and changed translations are recorded as manual in the translation memory; `409 VERSION_CONFLICT` when another version was saved meanwhile. From the primary locale with translation enabled, every secondary locale of the new version starts `pending` and gets a translate task in the same transaction (`tasks`: `[{id, locale}]`); with translation disabled the new version holds only the primary | owner |
-| GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + per-locale status, `needs_review` | owner |
-| GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `{content}` of one locale | owner |
-| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy version content into the draft `{locale, if_revision}` → `Draft`; the base stays the latest version, so the restore is an unsaved change | owner |
-| POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/retry | Re-enqueue a `failed` translation → `202 {task: {id, locale}}`; `409 TRANSLATION_NOT_FAILED` otherwise, `409 TRANSLATION_DISABLED`, `429 TRANSLATION_QUOTA_EXCEEDED` | owner |
-| POST | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/review | Mark `needs_review` paths as reviewed `{paths[]}` → `{needs_review}` (the paths still flagged) | owner |
+| GET | /api/v1/cvs/{cvId}/draft | `Draft` | owner |
+| PUT | /api/v1/cvs/{cvId}/draft | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
+| DELETE | /api/v1/cvs/{cvId}/draft?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
+| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, `locales[]`: the base content first, then the translations, each `{locale, origin, translation_status, revision, updated_at}` and, for the base, `same_as_draft`, true when the saved draft equals it; `applications`: job descriptions sent with that version) | owner |
+| POST | /api/v1/cvs/{cvId}/versions | Save version from the draft `{message, if_revision}` → `201 {number}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`). The version holds only the base content; nothing is translated | owner |
+| GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + `locales[]` as in the list | owner |
+| GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `Translation` with `content` (the base or one translation); `404 VERSION_NOT_FOUND` when the version has no content in that language, `409 CONTENT_PENDING` while a machine translation is pending or failed | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy the version's base content into the draft `{if_revision}` → `Draft`; the base stays the latest version, so the restore is an unsaved change | owner |
 
 `Draft`: `{locale, content, revision, base_version, dirty, updated_at}`. `revision` starts at
 1 and grows on every save; it is the optimistic-concurrency token. Drafts are stored as
@@ -80,6 +80,22 @@ typed, valid or not (max 256 KB).
 
 Saving a version keeps the draft content and makes the new version its base (`dirty` becomes
 false). `Version`: `{number, message, committed_locale, engine_version, created_at, locales[]}`.
+
+### Translations
+
+Translations hang off saved versions, never the draft (ADR-007). Each one is made on
+request, then edited freely and saved explicitly; there is no draft for translations.
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| POST | /api/v1/cvs/{cvId}/versions/{n}/translations | `{locale, method: "machine"\|"copy", replace?}`. `machine` → `202 {translation, task: {id, locale}}`: the translation is `pending` until the translate task ends (`done` or `failed`); `409 TRANSLATION_DISABLED` with `TRANSLATION_PROVIDER=none`, `429 TRANSLATION_QUOTA_EXCEEDED`. `copy` → `201 {translation}`: a manual translation starting as a copy of the base content. An existing translation is replaced only with `replace: true` (`409 TRANSLATION_EXISTS`), never while pending (`409 TRANSLATION_PENDING`). The base language is `422 LOCALE_INVALID` | owner |
+| PUT | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale} | Save an edited translation `{content, if_revision}` → `Translation`; the content must be a valid CV (`422 CV_INVALID`); `409 TRANSLATION_CONFLICT` with `details.revision` when stale, `409 TRANSLATION_PENDING` before a machine translation has content, `409 TRANSLATION_IN_USE` once it was sent with a job application; the base is `422 LOCALE_INVALID` | owner |
+| DELETE | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale} | → `204`; `409 TRANSLATION_IN_USE` (`details.applications`, `details.share_links`) while a job application or a share link pinned to this version uses it; the base is `422 LOCALE_INVALID` | owner |
+
+`Translation`: `{locale, origin: "base"|"machine"|"manual", translation_status:
+"none"|"pending"|"done"|"failed", revision, provider, updated_at, content?}`. `revision`
+grows with every save and every new machine translation. A missing translation is
+`404 TRANSLATION_NOT_FOUND`.
 
 Diffs are computed client-side from two content responses (ADR-006).
 
@@ -106,7 +122,7 @@ overrides never resolve.
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {task_id, artifact}` if an identical export is cached, else `202 {task_id}`; the CV is validated first (`422 CV_INVALID`) | owner |
+| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {task_id, artifact}` if an identical export is cached, else `202 {task_id}`; the CV is validated first (`422 CV_INVALID`); the draft only exists in the base language (`404 DRAFT_NOT_FOUND` otherwise) | owner |
 | GET | /api/v1/tasks/{taskId} | Task status `{id, kind, status, attempts, error?, result?, download_url?}` | owner |
 | GET | /api/v1/tasks/events | SSE stream of the user's finished tasks: `task.completed`, `task.failed` (data = task status above); `: ping` comment every 15 s | user |
 | GET | /api/v1/artifacts/{artifactId} | Download artifact (`Content-Disposition: attachment; filename="<title>-<vN\|draft>-<locale>.<ext>"`, `.zip` for multi-page PNG) | owner |
@@ -191,7 +207,7 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | /internal/render/typst | `{content}` → `{typst, diagnostics[]}`; `413` over 256 KB |
-| POST | /internal/validate | `{content, primary_content?}` → `{valid, diagnostics[], engine_version, structure?}`; when `primary_content` is given and `content` is valid, `structure` is `{valid, diagnostics[], translations[]}`: the locale structural invariant (ADR-007) and, when it holds, every translatable leaf whose text differs from the primary as `{path, source_text, source_hash, text}` (`source_hash`: hex SHA-256 of the NFC, whitespace-collapsed source); `413` when either content is over 256 KB |
+| POST | /internal/validate | `{content}` → `{valid, diagnostics[], engine_version}` |
 | GET | /internal/assets/manifest | Vendored Typst packages and bundled fonts by family |
 | GET | /internal/assets/{path} | One file from the manifest; anything else `404` |
 | POST | /internal/sample | `{name, locale}` → `{content}`: starter YAML in that language (CLI-only settings removed) |
@@ -208,8 +224,9 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 ```
 
 Task results (`tasks.result`): export `{"artifact_id": "…"}`; translate
-`{"chars", "hits", "misses"}`, where `chars` (characters sent to the provider) is what the
-monthly quota sums. A translate task that fails leaves the content row `failed`; its
+`{"chars", "texts", "untranslated"}`, where `chars` (characters sent to the provider) is
+what the monthly quota sums, `texts` the distinct texts translated, and `untranslated`
+how many kept their source text because the provider broke their markup. A translate task that fails leaves the content row `failed`; its
 `tasks.error` starts with `TRANSLATION_QUOTA_EXCEEDED:` when the quota stopped it.
 
 ## Error codes
@@ -220,20 +237,18 @@ monthly quota sums. A translate task that fails leaves the content row `failed`;
 | 403 | FORBIDDEN | Also: unsafe method without a matching `Origin` header |
 | 401 | AUTH_REQUIRED | No valid session |
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |
-| 404 | NOT_FOUND, CV_NOT_FOUND, DRAFT_NOT_FOUND, VERSION_NOT_FOUND, LOCALE_NOT_FOUND, JOB_DESCRIPTION_NOT_FOUND | Resource does not exist or belongs to another user (never 403, so IDs leak nothing) |
+| 404 | NOT_FOUND, CV_NOT_FOUND, DRAFT_NOT_FOUND, VERSION_NOT_FOUND, TRANSLATION_NOT_FOUND, JOB_DESCRIPTION_NOT_FOUND | Resource does not exist or belongs to another user (never 403, so IDs leak nothing) |
 | 409 | DRAFT_CONFLICT | Draft changed since `if_revision` |
 | 409 | VERSION_NOTHING_TO_SAVE | Draft identical to base version |
-| 409 | NO_BASE_VERSION | Discard requested before the first version, or a secondary-locale save before the first primary version |
-| 409 | VERSION_CONFLICT | Another version was saved while a secondary-locale save was checked; retry |
-| 409 | CONTENT_PENDING | Version content of a locale still being translated |
-| 409 | LOCALE_EXISTS | The CV already has that locale |
-| 409 | TRANSLATION_NOT_FAILED, TRANSLATION_DISABLED | Retry of a translation that has not failed, or on an instance with `TRANSLATION_PROVIDER=none` |
+| 409 | NO_BASE_VERSION | Discard requested before the first version |
+| 409 | CONTENT_PENDING | A machine translation has no content yet (pending or failed) |
+| 409 | TRANSLATION_EXISTS, TRANSLATION_PENDING, TRANSLATION_CONFLICT, TRANSLATION_IN_USE | See Translations |
+| 409 | TRANSLATION_DISABLED | Machine translation on an instance with `TRANSLATION_PROVIDER=none` |
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |
 | 422 | TITLE_INVALID, LOCALE_INVALID, MESSAGE_INVALID | Field out of range |
 | 422 | FORMAT_INVALID | Export format not one of pdf, png, typst, markdown, html |
-| 422 | LOCALE_STRUCTURE_MISMATCH | Secondary-locale save changes structure |
-| 422 | LOCALE_UNSUPPORTED | Reserved. A locale the provider does not support is accepted and its translate task fails with that reason |
+| 422 | LOCALE_UNSUPPORTED | Language not one of `en`, `es`, `de`, `fr`, `pt`, `it`; `details.supported` |
 | 429 | RATE_LIMITED | Too many requests |
 | 429 | TRANSLATION_QUOTA_EXCEEDED | Monthly per-user translation quota reached |
 | 502 | ENGINE_UNAVAILABLE | Engine did not respond |

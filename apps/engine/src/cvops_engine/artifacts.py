@@ -57,7 +57,9 @@ def _load_content(conn: psycopg.Connection, ref: dict[str, Any]) -> str | None:
     elif "draft" in ref:
         draft = ref["draft"]
         row = conn.execute(
-            "SELECT content FROM cv_drafts WHERE cv_id = %s AND locale = %s",
+            # The draft is in the CV's base language only.
+            "SELECT d.content FROM cv_drafts d JOIN cvs c ON c.id = d.cv_id"
+            " WHERE d.cv_id = %s AND d.locale = c.primary_locale AND c.primary_locale = %s",
             (draft["cv_id"], draft["locale"]),
         ).fetchone()
     else:

@@ -28,7 +28,7 @@ type Deps struct {
 	Shares       *shares.Handlers
 	Assets       *assets.Handlers
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
-	Translation  bool   // machine translation of secondary locales is enabled
+	Translation  bool   // machine translation of saved versions is enabled
 	Version      string
 }
 
@@ -42,6 +42,7 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/instance", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{
 			"providers":   d.Auth.ProviderNames(),
+			"locales":     cvs.Locales,
 			"signup_mode": d.Auth.SignupMode(),
 			"translation": map[string]bool{"enabled": d.Translation},
 			"version":     d.Version,

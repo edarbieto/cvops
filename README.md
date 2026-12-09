@@ -9,7 +9,7 @@ job-application tracking. Built on the open-source [rendercv](https://github.com
 
 - Form and YAML editor with live preview
 - Versions with messages, git-style diffs and auto-saved drafts
-- Parallel locales with assisted translation that preserves manual corrections
+- Translations of saved versions, by machine on request or by hand, edited freely
 - Job descriptions linked to the exact CV version and language you sent
 - Export to PDF, PNG, Typst, Markdown and HTML
 - Public share links

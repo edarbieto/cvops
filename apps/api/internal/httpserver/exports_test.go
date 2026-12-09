@@ -165,7 +165,7 @@ func TestExportOfVersionAndValidation(t *testing.T) {
 	hs := newHarness(t, config.SignupOpen)
 	hs.login("good")
 	cvID := hs.newCV("v1")
-	decode[struct{ Number int }](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"locale":"en","message":"m","if_revision":1}`), http.StatusCreated)
+	decode[struct{ Number int }](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"message":"m","if_revision":1}`), http.StatusCreated)
 
 	decode[exportResp](t, hs.api("POST", "/api/v1/exports", exportBody(cvID, "1", "markdown")), http.StatusAccepted)
 

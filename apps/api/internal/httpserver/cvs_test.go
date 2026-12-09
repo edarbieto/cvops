@@ -52,7 +52,7 @@ func TestCVLifecycle(t *testing.T) {
 	if cv.Title != "Backend" || cv.PrimaryLocale != "es" || strings.Join(cv.Locales, ",") != "es" {
 		t.Fatalf("created: %+v", cv)
 	}
-	draftURL := "/api/v1/cvs/" + cv.ID + "/drafts/es"
+	draftURL := "/api/v1/cvs/" + cv.ID + "/draft"
 	d := decode[draftBody](t, hs.api("GET", draftURL, ""), http.StatusOK)
 	if d.Content != "cv:\n  name: Octo (es)\n" || d.Revision != 1 || !d.Dirty {
 		t.Fatalf("sample draft: %+v", d)
@@ -67,8 +67,8 @@ func TestCVLifecycle(t *testing.T) {
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"revision":2`) {
 		t.Fatalf("stale save: %d %s", rec.Code, rec.Body)
 	}
-	if rec := hs.api("PUT", "/api/v1/cvs/"+cv.ID+"/drafts/en", `{"content":"x","if_revision":1}`); rec.Code != http.StatusNotFound {
-		t.Fatalf("missing locale draft = %d", rec.Code)
+	if rec := hs.api("PUT", "/api/v1/cvs/00000000-0000-0000-0000-000000000000/draft", `{"content":"x","if_revision":1}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("draft of a missing CV = %d", rec.Code)
 	}
 
 	cv = decode[cvBody](t, hs.api("PATCH", "/api/v1/cvs/"+cv.ID, `{"title":"Platform","archived":true}`), http.StatusOK)
@@ -92,11 +92,11 @@ func TestCVCreateWithContentAndValidation(t *testing.T) {
 	hs := newHarness(t, config.SignupOpen)
 	hs.login("good")
 	calls := hs.engineCalls.Load()
-	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"Imported","primary_locale":"pt-BR","content":"cv: {}"}`), http.StatusCreated)
+	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"Imported","primary_locale":"pt","content":"cv: {}"}`), http.StatusCreated)
 	if hs.engineCalls.Load() != calls {
 		t.Fatal("explicit content must not ask the engine for a sample")
 	}
-	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cv.ID+"/drafts/pt-BR", ""), http.StatusOK)
+	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cv.ID+"/draft", ""), http.StatusOK)
 	if d.Content != "cv: {}" {
 		t.Fatalf("content: %q", d.Content)
 	}
@@ -104,6 +104,8 @@ func TestCVCreateWithContentAndValidation(t *testing.T) {
 	for body, want := range map[string]int{
 		`{"title":"","primary_locale":"en"}`:                                                      http.StatusUnprocessableEntity,
 		`{"title":"x","primary_locale":"english"}`:                                                http.StatusUnprocessableEntity,
+		`{"title":"x","primary_locale":"pt-BR"}`:                                                  http.StatusUnprocessableEntity,
+		`{"title":"x","primary_locale":"ja"}`:                                                     http.StatusUnprocessableEntity,
 		`{"title":"x","primary_locale":"en","content":"` + strings.Repeat("y", 256*1024+1) + `"}`: http.StatusRequestEntityTooLarge,
 		`not json`: http.StatusBadRequest,
 	} {
@@ -134,8 +136,8 @@ func TestCVsAreIsolatedBetweenUsers(t *testing.T) {
 		{"GET", "/api/v1/cvs/" + cv.ID},
 		{"PATCH", "/api/v1/cvs/" + cv.ID},
 		{"DELETE", "/api/v1/cvs/" + cv.ID},
-		{"GET", "/api/v1/cvs/" + cv.ID + "/drafts/en"},
-		{"PUT", "/api/v1/cvs/" + cv.ID + "/drafts/en"},
+		{"GET", "/api/v1/cvs/" + cv.ID + "/draft"},
+		{"PUT", "/api/v1/cvs/" + cv.ID + "/draft"},
 		{"GET", "/api/v1/cvs/not-a-uuid"},
 	} {
 		body := map[string]string{"PATCH": `{"title":"pwned"}`, "PUT": `{"content":"x","if_revision":1}`}[req[0]]
@@ -168,7 +170,7 @@ func TestImportYAML(t *testing.T) {
 	if !ok.Valid || len(ok.Diagnostics) != 0 || ok.CV.Title != "Mine" || ok.CV.PrimaryLocale != "es" {
 		t.Fatalf("valid import: %+v", ok)
 	}
-	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+ok.CV.ID+"/drafts/es", ""), http.StatusOK)
+	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+ok.CV.ID+"/draft", ""), http.StatusOK)
 	if d.Content != "cv:\n  name: Jane\n" {
 		t.Fatalf("normalized content: %q", d.Content)
 	}
@@ -178,13 +180,13 @@ func TestImportYAML(t *testing.T) {
 	if bad.Valid || len(bad.Diagnostics) != 1 || bad.Diagnostics[0].Message != "nope" || bad.Diagnostics[0].Line != 1 {
 		t.Fatalf("invalid import: %+v", bad)
 	}
-	if d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+bad.CV.ID+"/drafts/en", ""), http.StatusOK); d.Content != "bad" {
+	if d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+bad.CV.ID+"/draft", ""), http.StatusOK); d.Content != "bad" {
 		t.Fatalf("invalid draft: %q", d.Content)
 	}
 
 	for body, want := range map[string]string{
 		importBody("", "en", "cv: {}"):                                "TITLE_INVALID",
-		importBody("x", "english", "cv: {}"):                          "LOCALE_INVALID",
+		importBody("x", "english", "cv: {}"):                          "LOCALE_UNSUPPORTED",
 		importBody("x", "en", strings.Repeat("y", 256*1024+1)):        "CONTENT_TOO_LARGE",
 		importBody("x", "en", "\ufeff"+strings.Repeat("y", 256*1024)): "", // the BOM does not count
 	} {

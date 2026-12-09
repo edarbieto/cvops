@@ -1,4 +1,5 @@
-// Package cvs serves CVs and their per-locale drafts (ADR-006).
+// Package cvs serves CVs, their drafts and versions (ADR-006), and the translations of
+// saved versions (ADR-007).
 package cvs
 
 import (
@@ -6,7 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,8 +28,19 @@ const maxTitleRunes = 200
 // maxBody leaves room for JSON escaping of a full-size YAML document.
 const maxBody = 2*engine.MaxContentBytes + 4096
 
-// localePattern accepts the BCP 47 subset the MVP needs: "en", "es", "pt-BR", "es-419".
-var localePattern = regexp.MustCompile(`^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$`)
+// Locales are the languages a CV can be written or translated in (also a CHECK on
+// cvs.primary_locale and the list the web app offers).
+var Locales = []string{"en", "es", "de", "fr", "pt", "it"}
+
+// supportedLocale writes 422 LOCALE_UNSUPPORTED and returns false for other languages.
+func supportedLocale(w http.ResponseWriter, locale string) bool {
+	if slices.Contains(Locales, locale) {
+		return true
+	}
+	httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "LOCALE_UNSUPPORTED",
+		"the language must be one of the supported ones", map[string]any{"supported": Locales})
+	return false
+}
 
 // Handlers implement the /api/v1/cvs endpoints. Every route requires a signed-in user.
 type Handlers struct {
@@ -39,9 +51,9 @@ type Handlers struct {
 	translation Translation
 }
 
-// Translation configures machine translation of secondary locales (ADR-008).
+// Translation configures machine translation of saved versions (ADR-008).
 type Translation struct {
-	Enabled      bool  // false for TRANSLATION_PROVIDER=none: locales are edited by hand
+	Enabled      bool  // false for TRANSLATION_PROVIDER=none: translations are written by hand
 	MonthlyChars int32 // per-user quota; 0 disables it
 }
 
@@ -53,24 +65,23 @@ func New(pool *pgxpool.Pool, e *engine.Client, t Translation, logger *slog.Logge
 // Register mounts the routes on mux, wrapped with auth.RequireUser.
 func (h *Handlers) Register(mux *http.ServeMux) {
 	for pattern, fn := range map[string]http.HandlerFunc{
-		"GET /api/v1/cvs":                                                   h.list,
-		"POST /api/v1/cvs":                                                  h.create,
-		"POST /api/v1/cvs/import":                                           h.importYAML,
-		"GET /api/v1/cvs/{cvId}":                                            h.get,
-		"PATCH /api/v1/cvs/{cvId}":                                          h.update,
-		"DELETE /api/v1/cvs/{cvId}":                                         h.delete,
-		"GET /api/v1/cvs/{cvId}/drafts/{locale}":                            h.getDraft,
-		"PUT /api/v1/cvs/{cvId}/drafts/{locale}":                            h.saveDraft,
-		"DELETE /api/v1/cvs/{cvId}/drafts/{locale}":                         h.discardDraft,
-		"GET /api/v1/cvs/{cvId}/versions":                                   h.listVersions,
-		"POST /api/v1/cvs/{cvId}/versions":                                  h.createVersion,
-		"GET /api/v1/cvs/{cvId}/versions/{n}":                               h.getVersion,
-		"GET /api/v1/cvs/{cvId}/versions/{n}/content/{locale}":              h.getVersionContent,
-		"POST /api/v1/cvs/{cvId}/versions/{n}/restore":                      h.restoreVersion,
-		"POST /api/v1/cvs/{cvId}/locales":                                   h.addLocale,
-		"DELETE /api/v1/cvs/{cvId}/locales/{locale}":                        h.removeLocale,
-		"POST /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/retry":  h.retryTranslation,
-		"POST /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}/review": h.reviewTranslation,
+		"GET /api/v1/cvs":                                              h.list,
+		"POST /api/v1/cvs":                                             h.create,
+		"POST /api/v1/cvs/import":                                      h.importYAML,
+		"GET /api/v1/cvs/{cvId}":                                       h.get,
+		"PATCH /api/v1/cvs/{cvId}":                                     h.update,
+		"DELETE /api/v1/cvs/{cvId}":                                    h.delete,
+		"GET /api/v1/cvs/{cvId}/draft":                                 h.getDraft,
+		"PUT /api/v1/cvs/{cvId}/draft":                                 h.saveDraft,
+		"DELETE /api/v1/cvs/{cvId}/draft":                              h.discardDraft,
+		"GET /api/v1/cvs/{cvId}/versions":                              h.listVersions,
+		"POST /api/v1/cvs/{cvId}/versions":                             h.createVersion,
+		"GET /api/v1/cvs/{cvId}/versions/{n}":                          h.getVersion,
+		"GET /api/v1/cvs/{cvId}/versions/{n}/content/{locale}":         h.getVersionContent,
+		"POST /api/v1/cvs/{cvId}/versions/{n}/restore":                 h.restoreVersion,
+		"POST /api/v1/cvs/{cvId}/versions/{n}/translations":            h.createTranslation,
+		"PUT /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}":    h.saveTranslation,
+		"DELETE /api/v1/cvs/{cvId}/versions/{n}/translations/{locale}": h.deleteTranslation,
 	} {
 		mux.HandleFunc(pattern, auth.RequireUser(fn))
 	}
@@ -195,8 +206,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !localePattern.MatchString(req.PrimaryLocale) {
-		httpx.WriteError(w, http.StatusUnprocessableEntity, "LOCALE_INVALID", "primary_locale must be a language tag like en, es or pt-BR")
+	if !supportedLocale(w, req.PrimaryLocale) {
 		return
 	}
 	user, _ := auth.UserFrom(r.Context())
@@ -224,7 +234,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, toCV(cv, nil, 0))
 }
 
-// createCV stores a CV with its primary locale and a first draft holding content.
+// createCV stores a CV and its draft, in the CV's base language, holding content.
 func (h *Handlers) createCV(ctx context.Context, userID uuid.UUID, title, locale, content string) (dbgen.Cv, error) {
 	var cv dbgen.Cv
 	err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
@@ -235,10 +245,7 @@ func (h *Handlers) createCV(ctx context.Context, userID uuid.UUID, title, locale
 		}); err != nil {
 			return err
 		}
-		if err := q.CreateCVLocale(ctx, dbgen.CreateCVLocaleParams{CvID: cv.ID, Locale: cv.PrimaryLocale}); err != nil {
-			return err
-		}
-		_, err = q.CreateDraft(ctx, dbgen.CreateDraftParams{CvID: cv.ID, Locale: cv.PrimaryLocale, Content: content})
+		_, err = q.CreateDraft(ctx, dbgen.CreateDraftParams{CvID: cv.ID, Content: content})
 		return err
 	})
 	return cv, err
@@ -260,8 +267,7 @@ func (h *Handlers) importYAML(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !localePattern.MatchString(req.PrimaryLocale) {
-		httpx.WriteError(w, http.StatusUnprocessableEntity, "LOCALE_INVALID", "primary_locale must be a language tag like en, es or pt-BR")
+	if !supportedLocale(w, req.PrimaryLocale) {
 		return
 	}
 	content := normalizeYAML(req.Content)
@@ -370,9 +376,9 @@ func (h *Handlers) delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) loadDraft(ctx context.Context, w http.ResponseWriter, r *http.Request, id uuid.UUID) (dbgen.GetDraftRow, bool) {
-	d, err := h.q.GetDraft(ctx, dbgen.GetDraftParams{CvID: id, Locale: r.PathValue("locale"), UserID: userID(r)})
+	d, err := h.q.GetDraft(ctx, dbgen.GetDraftParams{CvID: id, UserID: userID(r)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		httpx.WriteError(w, http.StatusNotFound, "DRAFT_NOT_FOUND", "no draft for this CV and locale")
+		cvNotFound(w)
 		return d, false
 	} else if err != nil {
 		h.internalError(w, r, "get draft", err)
@@ -415,7 +421,7 @@ func (h *Handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		q := h.q.WithTx(tx)
 		if _, err := q.SaveDraft(r.Context(), dbgen.SaveDraftParams{
-			Content: *req.Content, UserID: userID(r), CvID: id, Locale: r.PathValue("locale"), IfRevision: *req.IfRevision,
+			Content: *req.Content, UserID: userID(r), CvID: id, IfRevision: *req.IfRevision,
 		}); err != nil {
 			return err
 		}
@@ -423,7 +429,7 @@ func (h *Handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		var err error
-		saved, err = q.GetDraft(r.Context(), dbgen.GetDraftParams{CvID: id, Locale: r.PathValue("locale"), UserID: userID(r)})
+		saved, err = q.GetDraft(r.Context(), dbgen.GetDraftParams{CvID: id, UserID: userID(r)})
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

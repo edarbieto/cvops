@@ -23,13 +23,12 @@ erDiagram
   users ||--o{ cvs : owns
   users ||--o{ job_descriptions : tracks
   users ||--o{ tasks : requests
-  cvs ||--o{ cv_locales : "available in"
-  cvs ||--o{ cv_drafts : "stash per locale"
+  cvs ||--o{ cv_locales : "draft language"
+  cv_locales ||--o| cv_drafts : stash
   cvs ||--o{ cv_versions : history
-  cvs ||--o{ translation_memory : remembers
   cvs ||--o{ share_links : exposes
   cvs ||--o{ job_descriptions : "applied with"
-  cv_versions ||--o{ cv_version_contents : "one per locale"
+  cv_versions ||--o{ cv_version_contents : "base + translations"
   cv_versions |o--o{ job_descriptions : "sent as"
   cv_versions |o--o{ share_links : "pinned to"
   tasks |o--o| artifacts : produces
@@ -76,27 +75,33 @@ erDiagram
 | id | uuid | PK | |
 | user_id | uuid | FK users ON DELETE CASCADE, indexed | |
 | title | text | NOT NULL | |
-| primary_locale | text | NOT NULL | Source of truth locale |
+| primary_locale | text | NOT NULL, CHECK in (`en`,`es`,`de`,`fr`,`pt`,`it`) | Base language: the draft's and every version's base content |
 | archived_at | timestamptz | | |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
-### cv_locales
-
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| cv_id | uuid | PK part, FK cvs ON DELETE CASCADE | |
-| locale | text | PK part | Includes the primary locale |
-| created_at | timestamptz | NOT NULL | |
-
 ### cv_drafts
 
+One per CV, in its base language (ADR-006): queries read the row whose `locale` is
+`cvs.primary_locale`.
+
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
-| cv_id, locale | uuid, text | PK, FK cv_locales ON DELETE CASCADE | |
+| cv_id | uuid | PK part | |
+| locale | text | PK part; FK (cv_id, locale) cv_locales ON DELETE CASCADE | The CV's base language |
 | content | text | NOT NULL | YAML as typed |
 | base_version_id | uuid | FK cv_versions ON DELETE SET NULL, NULL | NULL before first version |
 | revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency token, +1 per save |
 | updated_at | timestamptz | NOT NULL | |
+
+### cv_locales
+
+The language the CV's draft references; written once, with the draft.
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| cv_id | uuid | PK part, FK cvs ON DELETE CASCADE | |
+| locale | text | PK part | |
+| created_at | timestamptz | NOT NULL | |
 
 ### cv_versions
 
@@ -108,39 +113,26 @@ Immutable.
 | cv_id | uuid | FK cvs ON DELETE CASCADE | |
 | number | int | NOT NULL, UNIQUE (cv_id, number) | Monotonic per CV, from 1 |
 | message | text | NOT NULL | Commit message |
-| committed_locale | text | NOT NULL | Locale whose draft produced this version |
+| committed_locale | text | NOT NULL | The base language when the version was saved |
 | engine_version | text | NOT NULL | Pinned rendercv version that validated it |
 | created_at | timestamptz | NOT NULL | |
 
 ### cv_version_contents
 
+A version's base content and its translations (ADR-007).
+
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | version_id | uuid | PK part, FK cv_versions ON DELETE CASCADE | |
-| locale | text | PK part | |
-| content | text | NULL while pending | YAML |
-| content_sha256 | bytea | | Cache key for artifacts |
-| origin | text | NOT NULL, CHECK in (`manual`,`machine`,`carried`) | |
-| translation_status | text | NOT NULL, CHECK in (`none`,`pending`,`done`,`failed`) | `none` for primary/manual |
-| leaf_origins | jsonb | | `{yaml_path: "manual"\|"machine"\|"copied"}` |
-| needs_review | jsonb | NOT NULL DEFAULT `[]` | YAML paths to review |
+| locale | text | PK part | The base language or a translation's |
+| content | text | NULL while a machine translation is pending or failed | YAML |
+| content_sha256 | bytea | | Cache key for artifacts; follows each edit |
+| origin | text | NOT NULL, CHECK in (`manual`,`machine`,`carried`) | How a translation was started: `machine` or `manual` (a copy). The base content (the row in the CV's base language, immutable) is stored as `manual` and reported as `base`. `carried` is not written |
+| translation_status | text | NOT NULL, CHECK in (`none`,`pending`,`done`,`failed`) | `none` for base and manual |
 | provider | text | | Translation provider used |
-| created_at, updated_at | timestamptz | NOT NULL | Content immutable once `done` |
-
-### translation_memory
-
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| id | uuid | PK | |
-| cv_id | uuid | FK cvs ON DELETE CASCADE | |
-| locale | text | NOT NULL | Target locale |
-| source_hash | bytea | NOT NULL | SHA-256 of normalized primary text |
-| source_text | text | NOT NULL | |
-| target_text | text | NOT NULL | |
-| origin | text | NOT NULL, CHECK in (`machine`,`manual`) | |
-| provider | text | | NULL when manual |
+| leaf_origins, needs_review | jsonb | | Unused |
+| revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency for edits of a translation |
 | created_at, updated_at | timestamptz | NOT NULL | |
-| | | UNIQUE (cv_id, locale, source_hash) | |
 
 ### job_descriptions
 
@@ -193,7 +185,7 @@ description points at it.
 | run_after | timestamptz | NOT NULL DEFAULT now() | Backoff |
 | locked_at | timestamptz | | |
 | locked_by | text | | Worker id |
-| result | jsonb | | e.g. `{artifact_id}`, `{chars_translated}` |
+| result | jsonb | | e.g. `{artifact_id}`; translate: `{chars, texts, untranslated}` |
 | error | text | | |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
@@ -226,11 +218,17 @@ index on `tasks ((result ->> 'artifact_id'))`). engine-worker writes the file be
 row, sets `expires_at = now() + ARTIFACT_TTL` on every export of that content, and its
 maintenance deletes expired rows, then their files. Each file belongs to one row.
 
+## Unused objects
+
+Kept by the migrations policy, read and written by nothing: the `translation_memory`
+table and the columns `cv_version_contents.leaf_origins` and `needs_review`.
+
 ## Migrations policy (MVP)
 
 - Additive only (new columns = NULL or DEFAULT).
-- Never drop columns/indexes in MVP.
+- Never drop tables, columns or indexes in MVP: what the app stops using stays in place,
+  unread (see "Unused objects").
 - Every schema change lands with its migration file in the same commit, together with the
   update to this document and the sqlc queries.
-- The engine's SQL must only touch `tasks`, `artifacts`, `cv_version_contents`,
-  `translation_memory`, and read `cv_versions`/`cv_drafts`/`cvs`.
+- The engine's SQL must only touch `tasks`, `artifacts`, `cv_version_contents`, and read
+  `cv_versions`/`cv_drafts`/`cvs`.

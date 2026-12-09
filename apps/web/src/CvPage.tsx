@@ -5,13 +5,11 @@ import {
   discardDraft,
   getCv,
   getDraft,
-  renderTypst,
   restoreVersion,
   saveDraft,
   updateCv,
   type Cv,
   type Draft,
-  type RenderDiagnostic,
 } from './api'
 import ExportMenu from './ExportMenu'
 import HistoryPanel from './HistoryPanel'
@@ -20,11 +18,10 @@ import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
-import { Previewer } from './preview/previewer'
+import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 
 const AUTOSAVE_MS = 1000
-const PREVIEW_DEBOUNCE_MS = 400
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'conflict' | 'error'
 
@@ -36,10 +33,6 @@ const STATUS: Record<SaveState, string> = {
   error: 'Save failed, retrying on next edit',
 }
 
-/** Per-stage preview timings in ms (ADR-004). `sinceEdit` includes the debounce. */
-type Timings = { api: number; fonts: number; compile: number; svg: number; paint: number; total: number; sinceEdit: number }
-
-const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0
 const ms = (n: number) => `${Math.round(n)} ms`
 
 export default function CvPage({ id }: { id: string }) {
@@ -50,11 +43,8 @@ export default function CvPage({ id }: { id: string }) {
   const [editTick, setEditTick] = useState(0)
   const [state, setState] = useState<SaveState>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [diagnostics, setDiagnostics] = useState<RenderDiagnostic[]>([])
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [previewStale, setPreviewStale] = useState(false)
-  const [previewErrors, setPreviewErrors] = useState<string[]>([])
-  const [timings, setTimings] = useState<{ last: Timings; medianTotal: number; n: number } | null>(null)
+  const preview = usePreview()
+  const { diagnostics, timings, show: showPreview, edit: editPreview } = preview
   const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
   const [tab, setTab] = useState<'preview' | 'history' | 'share'>('preview')
   const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
@@ -71,88 +61,6 @@ export default function CvPage({ id }: { id: string }) {
   const latest = useRef('')
   const savedContent = useRef('')
   const saveTimer = useRef<number | undefined>(undefined)
-  const previewTimer = useRef<number | undefined>(undefined)
-  const previewer = useRef<Previewer | null>(null)
-  const seq = useRef(0)
-  const lastEdit = useRef(0)
-  const history = useRef<number[]>([])
-  const pendingPaint = useRef<{ seq: number; t0: number; editAt: number; partial: Omit<Timings, 'paint' | 'total' | 'sinceEdit'> } | null>(null)
-
-  useEffect(() => {
-    previewer.current = new Previewer()
-    return () => previewer.current?.dispose()
-  }, [])
-
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
-  const runPreview = useCallback(async function run() {
-    const mine = ++seq.current
-    const text = latest.current
-    const editAt = lastEdit.current
-    const t0 = performance.now()
-    let res
-    try {
-      res = await renderTypst(text, mine)
-    } catch (err) {
-      if (mine !== seq.current) return
-      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
-        previewTimer.current = window.setTimeout(run, 1000)
-      } else {
-        setPreviewErrors([(err as Error).message])
-        setPreviewStale(true)
-      }
-      return
-    }
-    if (mine !== seq.current) return
-    setDiagnostics(res.diagnostics)
-    if (res.typst === null) {
-      setPreviewErrors([])
-      setPreviewStale(true)
-      return
-    }
-    const api = performance.now() - t0
-    const out = await previewer.current!.render(res.typst)
-    if (mine !== seq.current) return
-    if (!out.ok) {
-      if (out.errors[0] !== 'superseded') {
-        setPreviewErrors(out.errors)
-        setPreviewStale(true)
-      }
-      return
-    }
-    // Rendered as an <img>: scripts or links inside the SVG can never run.
-    pendingPaint.current = { seq: mine, t0, editAt, partial: { api, ...out.timings } }
-    setPreviewUrl(URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' })))
-    setPreviewErrors([])
-    setPreviewStale(false)
-  }, [])
-
-  function onPreviewLoad() {
-    const p = pendingPaint.current
-    if (!p || p.seq !== seq.current) return
-    pendingPaint.current = null
-    requestAnimationFrame(() => {
-      const now = performance.now()
-      const { api, fonts, compile, svg } = p.partial
-      const total = now - p.t0
-      const t: Timings = {
-        ...p.partial,
-        paint: total - api - fonts - compile - svg,
-        total,
-        sinceEdit: p.editAt ? now - p.editAt : total,
-      }
-      history.current = [...history.current.slice(-49), total]
-      setTimings({ last: t, medianTotal: median(history.current), n: history.current.length })
-      console.debug('preview timings', t)
-    })
-  }
-
-  const schedulePreview = useCallback(() => {
-    window.clearTimeout(previewTimer.current)
-    previewTimer.current = window.setTimeout(runPreview, PREVIEW_DEBOUNCE_MS)
-  }, [runPreview])
 
   /** Replaces the editor content with a draft from the server. */
   const applyDraft = useCallback(
@@ -165,14 +73,14 @@ export default function CvPage({ id }: { id: string }) {
       setDocKey((k) => k + 1)
       setBase({ version: d.base_version, dirty: d.dirty })
       setState('saved')
-      void runPreview()
+      showPreview(d.content)
     },
-    [runPreview],
+    [showPreview],
   )
 
   const load = useCallback(async () => {
     const c = await getCv(id)
-    const d = await getDraft(c.id, c.primary_locale)
+    const d = await getDraft(c.id)
     setCv(c)
     applyDraft(d)
   }, [id, applyDraft])
@@ -188,7 +96,7 @@ export default function CvPage({ id }: { id: string }) {
       if (!cv) return false
       setState('saving')
       try {
-        const d = await saveDraft(cv.id, cv.primary_locale, text, ifRevision)
+        const d = await saveDraft(cv.id, text, ifRevision)
         revision.current = d.revision
         savedContent.current = text
         setBase({ version: d.base_version, dirty: d.dirty })
@@ -237,7 +145,7 @@ export default function CvPage({ id }: { id: string }) {
     setNotice(null)
     try {
       if (!(await flush())) return
-      const v = await createVersion(cv.id, cv.primary_locale, versionMessage, revision.current)
+      const v = await createVersion(cv.id, versionMessage, revision.current)
       setBase({ version: v.number, dirty: false })
       setCv({ ...cv, latest_version: v.number })
       setVersionMessage(null)
@@ -272,14 +180,14 @@ export default function CvPage({ id }: { id: string }) {
   function onRestore(n: number) {
     if (!cv || !confirm(`Replace the draft with v${n}? Your current draft is kept in history only if it was saved as a version.`)) return
     void replaceDraft(
-      () => restoreVersion(cv.id, n, cv.primary_locale, revision.current),
+      () => restoreVersion(cv.id, n, revision.current),
       `Restored v${n} into the draft. Save a version to keep it.`,
     )
   }
 
   function onDiscard() {
     if (!cv || base.version === null || !confirm(`Discard all changes since v${base.version}?`)) return
-    void replaceDraft(() => discardDraft(cv.id, cv.primary_locale, revision.current), `Draft reset to v${base.version}.`)
+    void replaceDraft(() => discardDraft(cv.id, revision.current), `Draft reset to v${base.version}.`)
   }
 
   const draftText = useCallback(() => latest.current, [])
@@ -289,12 +197,11 @@ export default function CvPage({ id }: { id: string }) {
       latest.current = text
       setContent(text)
       setBase((b) => (b.dirty ? b : { ...b, dirty: true }))
-      lastEdit.current = performance.now()
-      schedulePreview()
+      editPreview(text)
       setState((s) => (s === 'conflict' || s === 'saving' ? s : 'pending'))
       setEditTick((t) => t + 1)
     },
-    [schedulePreview],
+    [editPreview],
   )
 
   async function rename() {
@@ -473,15 +380,15 @@ export default function CvPage({ id }: { id: string }) {
               onRestore={onRestore}
             />
           )}
-          <div className={`paper-scroll${previewStale ? ' stale' : ''}`} hidden={tab !== 'preview'}>
-            {previewUrl ? (
-              <img src={previewUrl} alt="CV preview" onLoad={onPreviewLoad} />
+          <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} hidden={tab !== 'preview'}>
+            {preview.url ? (
+              <img src={preview.url} alt="CV preview" onLoad={preview.onLoad} />
             ) : (
               <p className="muted">Preparing preview…</p>
             )}
           </div>
-          {tab === 'preview' && previewErrors.length > 0 && (
-            <pre className="alert compile-errors">{previewErrors.join('\n')}</pre>
+          {tab === 'preview' && preview.errors.length > 0 && (
+            <pre className="alert compile-errors">{preview.errors.join('\n')}</pre>
           )}
           <footer className="pane-foot muted" title="api: YAML→Typst on the server · fonts · compile: Typst in the browser · svg · paint">
             {timings

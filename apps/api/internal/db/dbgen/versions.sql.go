@@ -13,34 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const carryVersionContents = `-- name: CarryVersionContents :exec
-INSERT INTO cv_version_contents
-    (version_id, locale, content, content_sha256, origin, translation_status, leaf_origins, needs_review, provider)
-SELECT $1, vc.locale, vc.content, vc.content_sha256, 'carried', vc.translation_status,
-       vc.leaf_origins, vc.needs_review, vc.provider
-FROM cv_version_contents vc
-JOIN cv_locales l ON l.cv_id = $2 AND l.locale = vc.locale
-WHERE vc.version_id = $3 AND vc.locale <> $4 AND vc.content IS NOT NULL
-`
-
-type CarryVersionContentsParams struct {
-	ToVersionID   uuid.UUID
-	CvID          uuid.UUID
-	FromVersionID uuid.UUID
-	ExceptLocale  string
-}
-
-// Copies the finished content of every other current locale into a new version.
-func (q *Queries) CarryVersionContents(ctx context.Context, arg CarryVersionContentsParams) error {
-	_, err := q.db.Exec(ctx, carryVersionContents,
-		arg.ToVersionID,
-		arg.CvID,
-		arg.FromVersionID,
-		arg.ExceptLocale,
-	)
-	return err
-}
-
 const createVersion = `-- name: CreateVersion :one
 INSERT INTO cv_versions (id, cv_id, number, message, committed_locale, engine_version)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -104,39 +76,15 @@ func (q *Queries) CreateVersionContent(ctx context.Context, arg CreateVersionCon
 	return err
 }
 
-const getLatestVersionContent = `-- name: GetLatestVersionContent :one
-SELECT v.id, vc.content
-FROM cv_versions v
-JOIN cv_version_contents vc ON vc.version_id = v.id AND vc.locale = $1
-WHERE v.cv_id = $2
-ORDER BY v.number DESC
-LIMIT 1
-`
-
-type GetLatestVersionContentParams struct {
-	Locale string
-	CvID   uuid.UUID
-}
-
-type GetLatestVersionContentRow struct {
-	ID      uuid.UUID
-	Content pgtype.Text
-}
-
-// The newest version and its content in one locale (every version holds the primary).
-func (q *Queries) GetLatestVersionContent(ctx context.Context, arg GetLatestVersionContentParams) (GetLatestVersionContentRow, error) {
-	row := q.db.QueryRow(ctx, getLatestVersionContent, arg.Locale, arg.CvID)
-	var i GetLatestVersionContentRow
-	err := row.Scan(&i.ID, &i.Content)
-	return i, err
-}
-
 const getVersion = `-- name: GetVersion :one
 SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
-       (SELECT jsonb_agg(jsonb_build_object('locale', vc.locale, 'translation_status', vc.translation_status,
-                                            'needs_review', vc.needs_review)
-                         ORDER BY vc.locale)
-        FROM cv_version_contents vc WHERE vc.version_id = v.id)::jsonb AS locales
+       (SELECT jsonb_agg(jsonb_build_object(
+                   'locale', vc.locale, 'origin', CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END,
+                   'translation_status', vc.translation_status,
+                   'revision', vc.revision, 'updated_at', vc.updated_at)
+                 ORDER BY vc.locale <> c.primary_locale, vc.locale)
+        FROM cv_version_contents vc JOIN cvs c ON c.id = v.cv_id
+        WHERE vc.version_id = v.id)::jsonb AS locales
 FROM cv_versions v
 WHERE v.cv_id = $1 AND v.number = $2
 `
@@ -174,8 +122,10 @@ func (q *Queries) GetVersion(ctx context.Context, arg GetVersionParams) (GetVers
 }
 
 const getVersionContent = `-- name: GetVersionContent :one
-SELECT vc.content, vc.translation_status
+SELECT vc.version_id, vc.content, (CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END)::text AS origin,
+       vc.translation_status, vc.revision, vc.provider, vc.updated_at
 FROM cv_versions v
+JOIN cvs c ON c.id = v.cv_id
 JOIN cv_version_contents vc ON vc.version_id = v.id
 WHERE v.cv_id = $1 AND v.number = $2 AND vc.locale = $3
 `
@@ -187,14 +137,27 @@ type GetVersionContentParams struct {
 }
 
 type GetVersionContentRow struct {
+	VersionID         uuid.UUID
 	Content           pgtype.Text
+	Origin            string
 	TranslationStatus string
+	Revision          int64
+	Provider          pgtype.Text
+	UpdatedAt         time.Time
 }
 
 func (q *Queries) GetVersionContent(ctx context.Context, arg GetVersionContentParams) (GetVersionContentRow, error) {
 	row := q.db.QueryRow(ctx, getVersionContent, arg.CvID, arg.Number, arg.Locale)
 	var i GetVersionContentRow
-	err := row.Scan(&i.Content, &i.TranslationStatus)
+	err := row.Scan(
+		&i.VersionID,
+		&i.Content,
+		&i.Origin,
+		&i.TranslationStatus,
+		&i.Revision,
+		&i.Provider,
+		&i.UpdatedAt,
+	)
 	return i, err
 }
 
@@ -214,53 +177,18 @@ func (q *Queries) GetVersionContentByID(ctx context.Context, arg GetVersionConte
 	return content, err
 }
 
-const listTranslationMemory = `-- name: ListTranslationMemory :many
-SELECT id, cv_id, locale, source_hash, source_text, target_text, origin, provider, created_at, updated_at FROM translation_memory WHERE cv_id = $1 AND locale = $2 ORDER BY source_text
-`
-
-type ListTranslationMemoryParams struct {
-	CvID   uuid.UUID
-	Locale string
-}
-
-func (q *Queries) ListTranslationMemory(ctx context.Context, arg ListTranslationMemoryParams) ([]TranslationMemory, error) {
-	rows, err := q.db.Query(ctx, listTranslationMemory, arg.CvID, arg.Locale)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []TranslationMemory{}
-	for rows.Next() {
-		var i TranslationMemory
-		if err := rows.Scan(
-			&i.ID,
-			&i.CvID,
-			&i.Locale,
-			&i.SourceHash,
-			&i.SourceText,
-			&i.TargetText,
-			&i.Origin,
-			&i.Provider,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listVersions = `-- name: ListVersions :many
 SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
-       (SELECT jsonb_agg(jsonb_build_object('locale', vc.locale, 'translation_status', vc.translation_status,
-                                            'same_as_draft', coalesce(vc.content = d.content, false))
-                         ORDER BY vc.locale)
+       (SELECT jsonb_agg(jsonb_build_object(
+                   'locale', vc.locale, 'origin', CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END,
+                   'translation_status', vc.translation_status,
+                   'revision', vc.revision, 'updated_at', vc.updated_at,
+                   'same_as_draft', CASE WHEN vc.locale = c.primary_locale
+                                         THEN coalesce(vc.content = d.content, false) END)
+                 ORDER BY vc.locale <> c.primary_locale, vc.locale)
         FROM cv_version_contents vc
-        LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = vc.locale
+        JOIN cvs c ON c.id = v.cv_id
+        LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = c.primary_locale
         WHERE vc.version_id = v.id)::jsonb AS locales,
        (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications
 FROM cv_versions v
@@ -280,8 +208,10 @@ type ListVersionsRow struct {
 	Applications    int32
 }
 
-// same_as_draft: the saved draft of that locale holds exactly this content, so restoring
-// the version would change nothing.
+// locales: the base content first, then the translations. same_as_draft (base only): the
+// saved draft holds exactly this content, so restoring the version would change nothing.
+// origin: the base content is stored as 'manual' (migration 00009) and reported as 'base';
+// 'carried' (never written now) counts as machine or manual by provider.
 func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersionsRow, error) {
 	rows, err := q.db.Query(ctx, listVersions, cvID)
 	if err != nil {
@@ -312,36 +242,35 @@ func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersi
 	return items, nil
 }
 
-const lockCVForVersion = `-- name: LockCVForVersion :exec
-SELECT id FROM cvs WHERE id = $1 FOR UPDATE
-`
-
-// Serializes version saves across the locales of one CV (version numbers, carried content).
-func (q *Queries) LockCVForVersion(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, lockCVForVersion, id)
-	return err
-}
-
 const lockDraft = `-- name: LockDraft :one
 
-SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at
+SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at, c.primary_locale
 FROM cv_drafts d
 JOIN cvs c ON c.id = d.cv_id
-WHERE d.cv_id = $1 AND d.locale = $2 AND c.user_id = $3
+WHERE d.cv_id = $1 AND d.locale = c.primary_locale AND c.user_id = $2
 FOR UPDATE OF d
 `
 
 type LockDraftParams struct {
 	CvID   uuid.UUID
-	Locale string
 	UserID uuid.UUID
 }
 
+type LockDraftRow struct {
+	CvID          uuid.UUID
+	Locale        string
+	Content       string
+	BaseVersionID pgtype.UUID
+	Revision      int64
+	UpdatedAt     time.Time
+	PrimaryLocale string
+}
+
 // Version queries. Callers check CV ownership first (GetCV / LockDraft filter by user).
-// Serializes version saves, restores and discards on one draft.
-func (q *Queries) LockDraft(ctx context.Context, arg LockDraftParams) (CvDraft, error) {
-	row := q.db.QueryRow(ctx, lockDraft, arg.CvID, arg.Locale, arg.UserID)
-	var i CvDraft
+// Serializes version saves, restores and discards on the CV's draft.
+func (q *Queries) LockDraft(ctx context.Context, arg LockDraftParams) (LockDraftRow, error) {
+	row := q.db.QueryRow(ctx, lockDraft, arg.CvID, arg.UserID)
+	var i LockDraftRow
 	err := row.Scan(
 		&i.CvID,
 		&i.Locale,
@@ -349,6 +278,7 @@ func (q *Queries) LockDraft(ctx context.Context, arg LockDraftParams) (CvDraft, 
 		&i.BaseVersionID,
 		&i.Revision,
 		&i.UpdatedAt,
+		&i.PrimaryLocale,
 	)
 	return i, err
 }
@@ -364,52 +294,20 @@ func (q *Queries) NextVersionNumber(ctx context.Context, cvID uuid.UUID) (int32,
 	return column_1, err
 }
 
-const rememberManualTranslations = `-- name: RememberManualTranslations :exec
-INSERT INTO translation_memory (id, cv_id, locale, source_hash, source_text, target_text, origin)
-SELECT gen_random_uuid(), $1, $2,
-       unnest($3::bytea[]), unnest($4::text[]), unnest($5::text[]), 'manual'
-ON CONFLICT (cv_id, locale, source_hash) DO UPDATE
-SET source_text = EXCLUDED.source_text, target_text = EXCLUDED.target_text,
-    origin = 'manual', provider = NULL, updated_at = now()
-WHERE translation_memory.target_text IS DISTINCT FROM EXCLUDED.target_text
-`
-
-type RememberManualTranslationsParams struct {
-	CvID         uuid.UUID
-	Locale       string
-	SourceHashes [][]byte
-	SourceTexts  []string
-	TargetTexts  []string
-}
-
-// Records a secondary-locale save in the translation memory (ADR-007): text that differs
-// from what the memory holds becomes a manual translation. Hashes must be unique.
-func (q *Queries) RememberManualTranslations(ctx context.Context, arg RememberManualTranslationsParams) error {
-	_, err := q.db.Exec(ctx, rememberManualTranslations,
-		arg.CvID,
-		arg.Locale,
-		arg.SourceHashes,
-		arg.SourceTexts,
-		arg.TargetTexts,
-	)
-	return err
-}
-
 const replaceDraftContent = `-- name: ReplaceDraftContent :one
 UPDATE cv_drafts
 SET content = $1, revision = revision + 1, updated_at = now()
-WHERE cv_id = $2 AND locale = $3
+WHERE cv_id = $2 AND locale = (SELECT primary_locale FROM cvs WHERE id = $2)
 RETURNING revision
 `
 
 type ReplaceDraftContentParams struct {
 	Content string
 	CvID    uuid.UUID
-	Locale  string
 }
 
 func (q *Queries) ReplaceDraftContent(ctx context.Context, arg ReplaceDraftContentParams) (int64, error) {
-	row := q.db.QueryRow(ctx, replaceDraftContent, arg.Content, arg.CvID, arg.Locale)
+	row := q.db.QueryRow(ctx, replaceDraftContent, arg.Content, arg.CvID)
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
@@ -417,16 +315,15 @@ func (q *Queries) ReplaceDraftContent(ctx context.Context, arg ReplaceDraftConte
 
 const setDraftBase = `-- name: SetDraftBase :exec
 UPDATE cv_drafts SET base_version_id = $1
-WHERE cv_id = $2 AND locale = $3
+WHERE cv_id = $2 AND locale = (SELECT primary_locale FROM cvs WHERE id = $2)
 `
 
 type SetDraftBaseParams struct {
 	BaseVersionID pgtype.UUID
 	CvID          uuid.UUID
-	Locale        string
 }
 
 func (q *Queries) SetDraftBase(ctx context.Context, arg SetDraftBaseParams) error {
-	_, err := q.db.Exec(ctx, setDraftBase, arg.BaseVersionID, arg.CvID, arg.Locale)
+	_, err := q.db.Exec(ctx, setDraftBase, arg.BaseVersionID, arg.CvID)
 	return err
 }

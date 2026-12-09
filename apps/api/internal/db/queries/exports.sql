@@ -10,8 +10,9 @@ WHERE c.id = @cv_id AND c.user_id = @user_id AND v.number = @number AND vc.local
 -- name: GetOwnedDraftContent :one
 SELECT c.title, d.content
 FROM cvs c
-JOIN cv_drafts d ON d.cv_id = c.id
-WHERE c.id = @cv_id AND c.user_id = @user_id AND d.locale = @locale;
+-- The draft only exists in the CV's base language.
+JOIN cv_drafts d ON d.cv_id = c.id AND d.locale = c.primary_locale
+WHERE c.id = @cv_id AND c.user_id = @user_id AND c.primary_locale = @locale;
 
 -- name: ReuseArtifact :one
 -- A cached artifact that stays valid long enough to download; extends its expiry like the

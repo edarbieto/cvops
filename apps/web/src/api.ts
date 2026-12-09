@@ -1,4 +1,7 @@
 export type Instance = {
+  /** Languages a CV can be written or translated in. */
+  locales: string[]
+  translation: { enabled: boolean }
   providers: string[]
   signup_mode: 'open' | 'allowlist' | 'closed'
   version: string
@@ -89,11 +92,11 @@ export const updateCv = (id: string, patch: { title?: string; archived?: boolean
   request<Cv>('PATCH', `/cvs/${id}`, patch)
 export const deleteCv = (id: string) => request<void>('DELETE', `/cvs/${id}`)
 
-export const getDraft = (id: string, locale: string) =>
-  request<Draft>('GET', `/cvs/${id}/drafts/${encodeURIComponent(locale)}`)
+/** The CV's only draft, in its base language. */
+export const getDraft = (id: string) => request<Draft>('GET', `/cvs/${id}/draft`)
 /** Throws ApiError DRAFT_CONFLICT (details.revision) when ifRevision is stale. */
-export const saveDraft = (id: string, locale: string, content: string, ifRevision: number) =>
-  request<Draft>('PUT', `/cvs/${id}/drafts/${encodeURIComponent(locale)}`, { content, if_revision: ifRevision })
+export const saveDraft = (id: string, content: string, ifRevision: number) =>
+  request<Draft>('PUT', `/cvs/${id}/draft`, { content, if_revision: ifRevision })
 
 export type RenderDiagnostic = {
   severity: 'error' | 'warning'
@@ -128,23 +131,60 @@ export type Version = {
   committed_locale: string
   engine_version: string
   created_at: string
-  locales: { locale: string; translation_status: string; same_as_draft?: boolean }[]
+  /** The base content first, then the translations of this version. */
+  locales: (Omit<Translation, 'content' | 'provider'> & {
+    /** Base only: the saved draft holds exactly this content. */
+    same_as_draft?: boolean | null
+  })[]
   /** Job descriptions sent with this version (list only). */
   applications?: number
 }
 
-const draftPath = (id: string, locale: string) => `/cvs/${id}/drafts/${encodeURIComponent(locale)}`
-
+export const getVersion = (id: string, n: number) => request<Version>('GET', `/cvs/${id}/versions/${n}`)
 export const listVersions = (id: string) => request<{ items: Version[] }>('GET', `/cvs/${id}/versions`).then((r) => r.items)
 /** Throws CV_INVALID (details.diagnostics), VERSION_NOTHING_TO_SAVE or DRAFT_CONFLICT. */
-export const createVersion = (id: string, locale: string, message: string, ifRevision: number) =>
-  request<{ number: number }>('POST', `/cvs/${id}/versions`, { locale, message, if_revision: ifRevision })
+export const createVersion = (id: string, message: string, ifRevision: number) =>
+  request<{ number: number }>('POST', `/cvs/${id}/versions`, { message, if_revision: ifRevision })
+/** Throws VERSION_NOT_FOUND, or CONTENT_PENDING while a machine translation has no content. */
+export const getTranslation = (id: string, n: number, locale: string) =>
+  request<Translation>('GET', `/cvs/${id}/versions/${n}/content/${encodeURIComponent(locale)}`)
 export const getVersionContent = (id: string, n: number, locale: string) =>
-  request<{ content: string }>('GET', `/cvs/${id}/versions/${n}/content/${encodeURIComponent(locale)}`).then((r) => r.content)
-export const restoreVersion = (id: string, n: number, locale: string, ifRevision: number) =>
-  request<Draft>('POST', `/cvs/${id}/versions/${n}/restore`, { locale, if_revision: ifRevision })
-export const discardDraft = (id: string, locale: string, ifRevision: number) =>
-  request<Draft>('DELETE', `${draftPath(id, locale)}?if_revision=${ifRevision}`)
+  getTranslation(id, n, locale).then((r) => r.content ?? '')
+
+/** One language of a saved version: its base content or a translation (ADR-007). */
+export type Translation = {
+  locale: string
+  origin: 'base' | 'machine' | 'manual'
+  translation_status: 'none' | 'pending' | 'done' | 'failed'
+  revision: number
+  provider: string | null
+  updated_at: string
+  /** Absent while a machine translation is pending or failed. */
+  content?: string
+}
+
+const translationsPath = (id: string, n: number) => `/cvs/${id}/versions/${n}/translations`
+
+/** machine: queued (202, with its task); copy: a manual translation starting as the base.
+ * Throws TRANSLATION_EXISTS (send replace), TRANSLATION_PENDING, TRANSLATION_DISABLED,
+ * TRANSLATION_QUOTA_EXCEEDED. */
+export const createTranslation = (id: string, n: number, locale: string, method: 'machine' | 'copy', replace = false) =>
+  request<{ translation: Translation; task?: { id: string; locale: string } }>('POST', translationsPath(id, n), {
+    locale,
+    method,
+    replace,
+  })
+/** Throws CV_INVALID (details.diagnostics), TRANSLATION_CONFLICT (details.revision),
+ * TRANSLATION_PENDING or TRANSLATION_IN_USE. */
+export const saveTranslation = (id: string, n: number, locale: string, content: string, ifRevision: number) =>
+  request<Translation>('PUT', `${translationsPath(id, n)}/${encodeURIComponent(locale)}`, { content, if_revision: ifRevision })
+/** Throws TRANSLATION_IN_USE (details.applications, details.share_links). */
+export const deleteTranslation = (id: string, n: number, locale: string) =>
+  request<void>('DELETE', `${translationsPath(id, n)}/${encodeURIComponent(locale)}`)
+export const restoreVersion = (id: string, n: number, ifRevision: number) =>
+  request<Draft>('POST', `/cvs/${id}/versions/${n}/restore`, { if_revision: ifRevision })
+export const discardDraft = (id: string, ifRevision: number) =>
+  request<Draft>('DELETE', `/cvs/${id}/draft?if_revision=${ifRevision}`)
 
 export const EXPORT_FORMATS = ['pdf', 'png', 'typst', 'markdown', 'html'] as const
 export type ExportFormat = (typeof EXPORT_FORMATS)[number]

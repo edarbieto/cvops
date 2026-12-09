@@ -128,7 +128,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 	if string(req.Version) == `"draft"` {
 		d, err := h.q.GetOwnedDraftContent(ctx, dbgen.GetOwnedDraftContentParams{CvID: req.CvID, UserID: user, Locale: req.Locale})
 		if errors.Is(err, pgx.ErrNoRows) {
-			httpx.WriteError(w, http.StatusNotFound, "DRAFT_NOT_FOUND", "no draft for this CV and locale")
+			httpx.WriteError(w, http.StatusNotFound, "DRAFT_NOT_FOUND", "the CV has no draft in that language")
 			return
 		} else if err != nil {
 			h.internalError(w, r, "get draft", err)
@@ -151,7 +151,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !v.Content.Valid {
-			httpx.WriteError(w, http.StatusConflict, "CONTENT_PENDING", "this locale is still being translated")
+			httpx.WriteError(w, http.StatusConflict, "CONTENT_PENDING", "this translation is not ready")
 			return
 		}
 		title, content, label = v.Title, v.Content.String, fmt.Sprintf("v%d", n)

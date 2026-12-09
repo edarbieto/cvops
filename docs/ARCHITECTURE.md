@@ -4,7 +4,7 @@
 
 CVOps is a self-hosted CV editor built on the open-source
 [rendercv](https://github.com/rendercv/rendercv) engine (MIT). It adds database-backed
-version history with diffs, parallel multilingual CVs with assisted translation,
+version history with diffs, translations of saved versions (machine or by hand),
 job-application tracking and public share links.
 
 ## C4 Level 1 — System Context
@@ -40,7 +40,7 @@ flowchart LR
   api -->|read artifacts| fs
   ew -->|claim tasks SKIP LOCKED<br/>LISTEN/NOTIFY| db
   ew -->|write artifacts| fs
-  ew -->|HTTPS| tr[Translation provider]
+  ew -->|HTTP| tr[Inference server]
   api -->|OIDC / OAuth2| idp[Google / GitHub]
 ```
 
@@ -67,7 +67,7 @@ sequenceDiagram
   participant D as PostgreSQL
   W->>W: edit (debounce 400 ms)
   par draft save
-    W->>A: PUT /cvs/{id}/drafts/{locale}
+    W->>A: PUT /cvs/{id}/draft
     A->>D: upsert cv_drafts
   and preview
     W->>A: POST /render/typst {content}
@@ -79,7 +79,7 @@ sequenceDiagram
   end
 ```
 
-### Save version and parallel translation
+### Save version, then translate it on request
 
 ```mermaid
 sequenceDiagram
@@ -87,18 +87,21 @@ sequenceDiagram
   participant A as api
   participant D as PostgreSQL
   participant K as engine-worker
-  participant T as Translation provider
-  W->>A: POST /cvs/{id}/versions {locale: primary, message}
-  A->>D: tx: insert cv_version N + content(primary)<br/>+ content(other locales, status=pending)<br/>+ translate tasks; NOTIFY
+  participant T as Inference server
+  W->>A: POST /cvs/{id}/versions {message}
+  A->>D: tx: insert cv_version N + base content
   A-->>W: 201 version N
+  W->>A: POST /cvs/{id}/versions/N/translations {locale, method: machine}
+  A->>D: tx: content(locale, status=pending) + translate task; NOTIFY
+  A-->>W: 202 {translation, task}
   K->>D: claim translate task (SKIP LOCKED)
-  K->>D: lookup translation memory by source hash
-  K->>T: translate only cache misses (batched)
-  K->>D: write content(locale) + memory; flag needs_review; NOTIFY
+  K->>T: translatable text of the base content (batched)
+  K->>D: write content(locale), status=done; NOTIFY
   A-->>W: SSE task.completed
+  W->>A: PUT /cvs/{id}/versions/N/translations/{locale} {content, if_revision}
 ```
 
-See [ADR-007](adr/007-parallel-locales-translation-memory.md) for the translation model.
+See [ADR-007](adr/007-translations-of-saved-versions.md) for the translation model.
 
 ### Export
 
@@ -168,7 +171,7 @@ cvops/
 | [004](adr/004-live-preview-hybrid-rendering.md) | Hybrid live preview: server Typst generation, browser WASM compilation |
 | [005](adr/005-authentication.md) | Direct OIDC/OAuth2 with Google and GitHub, Postgres sessions |
 | [006](adr/006-versioning-drafts-and-snapshots.md) | Full-snapshot versions, drafts and client-side diff |
-| [007](adr/007-parallel-locales-translation-memory.md) | Parallel locales with a translation memory |
+| [007](adr/007-translations-of-saved-versions.md) | Translations of saved versions |
 | [008](adr/008-translation-providers.md) | Pluggable translation providers, external OpenAI-compatible LLM first |
 | [009](adr/009-license.md) | AGPL-3.0 license |
 | [010](adr/010-self-hosted-deployment.md) | docker compose self-hosting, SPA embedded in API, local artifact storage |

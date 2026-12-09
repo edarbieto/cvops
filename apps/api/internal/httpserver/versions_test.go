@@ -28,14 +28,14 @@ func TestVersionsLifecycle(t *testing.T) {
 	hs.login("good")
 	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"v1"}`), http.StatusCreated)
 	base := "/api/v1/cvs/" + cv.ID
-	draftURL := base + "/drafts/en"
+	draftURL := base + "/draft"
 
 	if rec := hs.api("DELETE", draftURL+"?if_revision=1", ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "NO_BASE_VERSION") {
 		t.Fatalf("discard without base: %d %s", rec.Code, rec.Body)
 	}
 
 	// v1
-	created := decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":" first ","if_revision":1}`), http.StatusCreated)
+	created := decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":" first ","if_revision":1}`), http.StatusCreated)
 	if created.Number != 1 {
 		t.Fatalf("number = %d", created.Number)
 	}
@@ -43,7 +43,7 @@ func TestVersionsLifecycle(t *testing.T) {
 	if d.Dirty || d.BaseVersion == nil || *d.BaseVersion != 1 || d.Revision != 1 || d.Content != "v1" {
 		t.Fatalf("draft after v1: %+v", d)
 	}
-	if rec := hs.api("POST", base+"/versions", `{"locale":"en","message":"again","if_revision":1}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "VERSION_NOTHING_TO_SAVE") {
+	if rec := hs.api("POST", base+"/versions", `{"message":"again","if_revision":1}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "VERSION_NOTHING_TO_SAVE") {
 		t.Fatalf("clean draft save: %d %s", rec.Code, rec.Body)
 	}
 
@@ -53,20 +53,19 @@ func TestVersionsLifecycle(t *testing.T) {
 		t.Fatalf("edited draft: %+v", d)
 	}
 	for body, code := range map[string]string{
-		`{"locale":"en","message":"x","if_revision":1}`: "DRAFT_CONFLICT",
-		`{"locale":"en","message":" ","if_revision":2}`: "MESSAGE_INVALID",
-		`{"locale":"es","message":"x","if_revision":2}`: "DRAFT_NOT_FOUND",
+		`{"message":"x","if_revision":1}`: "DRAFT_CONFLICT",
+		`{"message":" ","if_revision":2}`: "MESSAGE_INVALID",
 	} {
 		if rec := hs.api("POST", base+"/versions", body); !strings.Contains(rec.Body.String(), code) {
 			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
 		}
 	}
 	hs.api("PUT", draftURL, `{"content":"bad","if_revision":2}`)
-	if rec := hs.api("POST", base+"/versions", `{"locale":"en","message":"x","if_revision":3}`); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "CV_INVALID") {
+	if rec := hs.api("POST", base+"/versions", `{"message":"x","if_revision":3}`); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "CV_INVALID") {
 		t.Fatalf("invalid draft save: %d %s", rec.Code, rec.Body)
 	}
 	hs.api("PUT", draftURL, `{"content":"v2","if_revision":3}`)
-	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"second","if_revision":4}`), http.StatusCreated)
+	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":"second","if_revision":4}`), http.StatusCreated)
 
 	list := decode[struct{ Items []versionBody }](t, hs.api("GET", base+"/versions", ""), http.StatusOK)
 	if len(list.Items) != 2 || list.Items[0].Number != 2 || list.Items[1].Message != "first" ||
@@ -83,7 +82,7 @@ func TestVersionsLifecycle(t *testing.T) {
 	}
 
 	// Restore v1: content comes back, base stays v2, so it is an unsaved change.
-	d = decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"locale":"en","if_revision":4}`), http.StatusOK)
+	d = decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"if_revision":4}`), http.StatusOK)
 	if d.Content != "v1" || !d.Dirty || *d.BaseVersion != 2 || d.Revision != 5 {
 		t.Fatalf("restored: %+v", d)
 	}
@@ -107,7 +106,7 @@ func TestVersionsAreIsolatedBetweenUsers(t *testing.T) {
 	hs.login("good")
 	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"v1"}`), http.StatusCreated)
 	base := "/api/v1/cvs/" + cv.ID
-	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"m","if_revision":1}`), http.StatusCreated)
+	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":"m","if_revision":1}`), http.StatusCreated)
 
 	hs.cookie = map[string]*http.Cookie{}
 	hs.idp.id = auth.Identity{Subject: "43", Email: "mallory@example.org", EmailVerified: true, Name: "Mallory"}
@@ -116,9 +115,9 @@ func TestVersionsAreIsolatedBetweenUsers(t *testing.T) {
 		{"GET", base + "/versions", ""},
 		{"GET", base + "/versions/1", ""},
 		{"GET", base + "/versions/1/content/en", ""},
-		{"POST", base + "/versions", `{"locale":"en","message":"m","if_revision":1}`},
-		{"POST", base + "/versions/1/restore", `{"locale":"en","if_revision":1}`},
-		{"DELETE", base + "/drafts/en?if_revision=1", ""},
+		{"POST", base + "/versions", `{"message":"m","if_revision":1}`},
+		{"POST", base + "/versions/1/restore", `{"if_revision":1}`},
+		{"DELETE", base + "/draft?if_revision=1", ""},
 	} {
 		if rec := hs.api(req[0], req[1], req[2]); rec.Code != http.StatusNotFound {
 			t.Errorf("%s %s = %d %s", req[0], req[1], rec.Code, rec.Body)
@@ -131,9 +130,9 @@ func TestVersionListMarksVersionsIdenticalToDraft(t *testing.T) {
 	hs.login("good")
 	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"CV","primary_locale":"en","content":"one"}`), http.StatusCreated)
 	base := "/api/v1/cvs/" + cv.ID
-	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"1","if_revision":1}`), http.StatusCreated)
-	decode[draftFull](t, hs.api("PUT", base+"/drafts/en", `{"content":"two","if_revision":1}`), http.StatusOK)
-	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"locale":"en","message":"2","if_revision":2}`), http.StatusCreated)
+	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":"1","if_revision":1}`), http.StatusCreated)
+	decode[draftFull](t, hs.api("PUT", base+"/draft", `{"content":"two","if_revision":1}`), http.StatusOK)
+	decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":"2","if_revision":2}`), http.StatusCreated)
 
 	type item struct {
 		Number  int `json:"number"`
@@ -153,7 +152,7 @@ func TestVersionListMarksVersionsIdenticalToDraft(t *testing.T) {
 		t.Fatalf("after saving v2: %v", got)
 	}
 	// Restoring v1 makes the draft identical to v1, although its base stays v2.
-	decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"locale":"en","if_revision":2}`), http.StatusOK)
+	decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"if_revision":2}`), http.StatusOK)
 	if got := same(); !got[1] || got[2] {
 		t.Fatalf("after restoring v1: %v", got)
 	}

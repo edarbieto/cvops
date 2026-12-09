@@ -26,7 +26,7 @@ UI decisions.
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
-| **M4** | Locales & launch: parallel EN/ES with translation, self-host package | Next |
+| **M4** | Locales & launch: translations of saved versions, self-host package | Next |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
@@ -91,9 +91,9 @@ link while logged out.
 
 ## M4 — Locales & launch
 
-- [x] Translation memory, translatable-leaf map, structural-invariant validation (ADR-007)
-- [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota; add/remove locales
-- [ ] UI: locale switcher, translation status, needs-review highlights
+- [x] Translations of saved versions (ADR-007): one draft in the CV's base language (en, es, de, fr, pt, it); per version, translations made on request by machine or as a copy, edited freely and saved explicitly; translatable-leaf map
+- [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota
+- [ ] UI: per version, a language picker with "translate" (machine or by hand), translation status (pending/failed, retry), and an editor that saves translations explicitly
 - [ ] `GET /me/export` and `DELETE /me` 🔒
 - [ ] Verify Google sign-in live over HTTPS 🔒
 - [ ] Self-host package: images on GHCR, SPA served with `X-Robots-Tag: noindex` on `/s/*`, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒

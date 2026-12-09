@@ -741,3 +741,50 @@ button.primary {
   background: white;
   box-shadow: 0 1px 4px #0003;
 }
+
+/* Translations of saved versions (ADR-007) */
+.version-translations {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.version-translations select {
+  font-size: 0.8rem;
+}
+.language-chip {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  text-decoration: none;
+  color: inherit;
+}
+.language-chip.current {
+  background: #2563eb22;
+  border-color: #2563eb88;
+}
+.language-chip.failed {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+.language-bar {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.translation-start {
+  max-width: 40rem;
+  padding: 1rem 0;
+}
+.translation-start .actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.save-state.pending {
+  color: inherit;
+  font-weight: 600;
+}
+.cv-page:has(.language-bar) .workspace {
+  height: calc(100vh - 10.5rem);
+}

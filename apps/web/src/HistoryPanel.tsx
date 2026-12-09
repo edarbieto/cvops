@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getVersionContent, listVersions, type Version } from './api'
 import DiffView from './editor/DiffView'
 import ExportMenu from './ExportMenu'
+import { languageName, LANGUAGES } from './locales'
 import { navigate } from './router'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -20,6 +21,58 @@ type Props = {
 
 type Side = number | 'draft'
 
+const go = (path: string) => (e: { preventDefault: () => void }) => {
+  e.preventDefault()
+  navigate(path)
+}
+
+/** A version's translations, each opening its editor, and a picker to start a new one. */
+function Translations({ cvId, version, base }: { cvId: string; version: Version; base: string }) {
+  const path = (locale: string) => `/cvs/${cvId}/versions/${version.number}/${locale}`
+  const have = new Set(version.locales.map((l) => l.locale))
+  const missing = Object.keys(LANGUAGES).filter((l) => !have.has(l))
+  return (
+    <span className="version-translations">
+      {version.locales
+        .filter((l) => l.locale !== base)
+        .map((l) => (
+          <a
+            key={l.locale}
+            href={path(l.locale)}
+            className={`language-chip${l.translation_status === 'failed' ? ' failed' : ''}`}
+            title={`${languageName(l.locale)}: ${
+              l.translation_status === 'pending'
+                ? 'translating…'
+                : l.translation_status === 'failed'
+                  ? 'machine translation failed'
+                  : l.origin === 'machine'
+                    ? 'machine translation'
+                    : 'translated by hand'
+            }`}
+            onClick={go(path(l.locale))}
+          >
+            {l.locale}
+            {l.translation_status === 'pending' ? ' …' : l.translation_status === 'failed' ? ' !' : ''}
+          </a>
+        ))}
+      {missing.length > 0 && (
+        <select
+          aria-label={`Translate v${version.number}`}
+          value=""
+          onChange={(e) => e.target.value && navigate(path(e.target.value))}
+        >
+          <option value="">Translate…</option>
+          {missing.map((l) => (
+            <option key={l} value={l}>
+              {languageName(l)}
+            </option>
+          ))}
+        </select>
+      )}
+    </span>
+  )
+}
+
 export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore }: Props) {
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -37,6 +90,14 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
     )
     // Reloaded after each autosave too, so same_as_draft follows the draft.
   }, [cvId, refreshKey, draftSaved])
+
+  // Machine translations take about a minute: follow them while any is pending.
+  const pending = versions?.some((v) => v.locales.some((l) => l.translation_status === 'pending')) ?? false
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setInterval(() => listVersions(cvId).then(setVersions, () => {}), 5000)
+    return () => window.clearInterval(timer)
+  }, [cvId, pending])
 
   useEffect(() => {
     if (left === null) return
@@ -69,12 +130,13 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                 {dateFormat.format(new Date(v.created_at))} · rendercv {v.engine_version}
               </span>
             </button>
+            <Translations cvId={cvId} version={v} base={locale} />
             {!!v.applications && (
               <a
                 className="version-apps"
                 href={`/applications?cv_id=${cvId}`}
                 onClick={(e) => {
-                  e.preventDefault()
+                    e.preventDefault()
                   navigate(`/applications?cv_id=${cvId}`)
                 }}
               >

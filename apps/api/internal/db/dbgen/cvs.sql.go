@@ -48,34 +48,25 @@ func (q *Queries) CreateCV(ctx context.Context, arg CreateCVParams) (Cv, error) 
 	return i, err
 }
 
-const createCVLocale = `-- name: CreateCVLocale :exec
-INSERT INTO cv_locales (cv_id, locale) VALUES ($1, $2)
-`
-
-type CreateCVLocaleParams struct {
-	CvID   uuid.UUID
-	Locale string
-}
-
-func (q *Queries) CreateCVLocale(ctx context.Context, arg CreateCVLocaleParams) error {
-	_, err := q.db.Exec(ctx, createCVLocale, arg.CvID, arg.Locale)
-	return err
-}
-
 const createDraft = `-- name: CreateDraft :one
+WITH lang AS (
+    INSERT INTO cv_locales (cv_id, locale)
+    SELECT l.id, l.primary_locale FROM cvs l WHERE l.id = $2
+    ON CONFLICT DO NOTHING
+)
 INSERT INTO cv_drafts (cv_id, locale, content)
-VALUES ($1, $2, $3)
+SELECT c.id, c.primary_locale, $1 FROM cvs c WHERE c.id = $2
 RETURNING cv_id, locale, content, base_version_id, revision, updated_at
 `
 
 type CreateDraftParams struct {
-	CvID    uuid.UUID
-	Locale  string
 	Content string
+	CvID    uuid.UUID
 }
 
+// The draft is in the CV's base language; cv_locales holds the language it references.
 func (q *Queries) CreateDraft(ctx context.Context, arg CreateDraftParams) (CvDraft, error) {
-	row := q.db.QueryRow(ctx, createDraft, arg.CvID, arg.Locale, arg.Content)
+	row := q.db.QueryRow(ctx, createDraft, arg.Content, arg.CvID)
 	var i CvDraft
 	err := row.Scan(
 		&i.CvID,
@@ -107,8 +98,12 @@ func (q *Queries) DeleteCV(ctx context.Context, arg DeleteCVParams) (int64, erro
 
 const getCV = `-- name: GetCV :one
 SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at,
-       (SELECT array_agg(l.locale ORDER BY l.locale <> c.primary_locale, l.locale)
-        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales,
+       -- The base language first, then every language some version has content in.
+       array_prepend(c.primary_locale, coalesce(
+           (SELECT array_agg(DISTINCT vc.locale ORDER BY vc.locale)
+            FROM cv_versions v JOIN cv_version_contents vc ON vc.version_id = v.id
+            WHERE v.cv_id = c.id AND vc.content IS NOT NULL AND vc.locale <> c.primary_locale),
+           '{}'))::text[] AS locales,
        coalesce((SELECT max(v.number) FROM cv_versions v WHERE v.cv_id = c.id), 0)::int AS latest_version
 FROM cvs c
 WHERE c.id = $1 AND c.user_id = $2
@@ -156,12 +151,11 @@ FROM cv_drafts d
 JOIN cvs c ON c.id = d.cv_id
 LEFT JOIN cv_versions v ON v.id = d.base_version_id
 LEFT JOIN cv_version_contents vc ON vc.version_id = d.base_version_id AND vc.locale = d.locale
-WHERE d.cv_id = $1 AND d.locale = $2 AND c.user_id = $3
+WHERE d.cv_id = $1 AND d.locale = c.primary_locale AND c.user_id = $2
 `
 
 type GetDraftParams struct {
 	CvID   uuid.UUID
-	Locale string
 	UserID uuid.UUID
 }
 
@@ -176,8 +170,9 @@ type GetDraftRow struct {
 	Dirty             bool
 }
 
+// Only the base-language draft is used (db-schema.md, cv_drafts).
 func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (GetDraftRow, error) {
-	row := q.db.QueryRow(ctx, getDraft, arg.CvID, arg.Locale, arg.UserID)
+	row := q.db.QueryRow(ctx, getDraft, arg.CvID, arg.UserID)
 	var i GetDraftRow
 	err := row.Scan(
 		&i.CvID,
@@ -194,8 +189,12 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (GetDraftRow
 
 const listCVs = `-- name: ListCVs :many
 SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at,
-       (SELECT array_agg(l.locale ORDER BY l.locale <> c.primary_locale, l.locale)
-        FROM cv_locales l WHERE l.cv_id = c.id)::text[] AS locales,
+       -- The base language first, then every language some version has content in.
+       array_prepend(c.primary_locale, coalesce(
+           (SELECT array_agg(DISTINCT vc.locale ORDER BY vc.locale)
+            FROM cv_versions v JOIN cv_version_contents vc ON vc.version_id = v.id
+            WHERE v.cv_id = c.id AND vc.content IS NOT NULL AND vc.locale <> c.primary_locale),
+           '{}'))::text[] AS locales,
        coalesce((SELECT max(v.number) FROM cv_versions v WHERE v.cv_id = c.id), 0)::int AS latest_version
 FROM cvs c
 WHERE c.user_id = $1
@@ -248,8 +247,8 @@ const saveDraft = `-- name: SaveDraft :one
 UPDATE cv_drafts d
 SET content = $1, revision = d.revision + 1, updated_at = now()
 FROM cvs c
-WHERE c.id = d.cv_id AND c.user_id = $2
-  AND d.cv_id = $3 AND d.locale = $4 AND d.revision = $5
+WHERE c.id = d.cv_id AND c.user_id = $2 AND d.locale = c.primary_locale
+  AND d.cv_id = $3 AND d.revision = $4
 RETURNING d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at
 `
 
@@ -257,7 +256,6 @@ type SaveDraftParams struct {
 	Content    string
 	UserID     uuid.UUID
 	CvID       uuid.UUID
-	Locale     string
 	IfRevision int64
 }
 
@@ -267,7 +265,6 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (CvDraft, 
 		arg.Content,
 		arg.UserID,
 		arg.CvID,
-		arg.Locale,
 		arg.IfRevision,
 	)
 	var i CvDraft

@@ -54,7 +54,7 @@ type Config struct {
 	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 
-	// TRANSLATION_PROVIDER, "none" (default) or "openai": machine translation of secondary locales
+	// TRANSLATION_PROVIDER, "none" (default) or "openai": machine translation of saved versions
 	// (ADR-008). engine-worker calls the provider; the API only enqueues.
 	TranslationProvider string
 	// TRANSLATION_MONTHLY_CHARS_PER_USER, default 50000; 0 disables the quota.

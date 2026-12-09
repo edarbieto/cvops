@@ -16,8 +16,8 @@ import (
 const getOwnedDraftContent = `-- name: GetOwnedDraftContent :one
 SELECT c.title, d.content
 FROM cvs c
-JOIN cv_drafts d ON d.cv_id = c.id
-WHERE c.id = $1 AND c.user_id = $2 AND d.locale = $3
+JOIN cv_drafts d ON d.cv_id = c.id AND d.locale = c.primary_locale
+WHERE c.id = $1 AND c.user_id = $2 AND c.primary_locale = $3
 `
 
 type GetOwnedDraftContentParams struct {
@@ -31,6 +31,7 @@ type GetOwnedDraftContentRow struct {
 	Content string
 }
 
+// The draft only exists in the CV's base language.
 func (q *Queries) GetOwnedDraftContent(ctx context.Context, arg GetOwnedDraftContentParams) (GetOwnedDraftContentRow, error) {
 	row := q.db.QueryRow(ctx, getOwnedDraftContent, arg.CvID, arg.UserID, arg.Locale)
 	var i GetOwnedDraftContentRow

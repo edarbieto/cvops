@@ -26,7 +26,7 @@ contains inline Markdown (bold, links) that must survive translation. Which prov
 | A | Provider interface in the engine; an OpenAI-compatible LLM endpoint run outside cvops implemented first |
 | B | DeepL first (the original choice) |
 | C | Bundle a small model or LibreTranslate as a compose service |
-| D | No machine translation; secondary locales are edited by hand |
+| D | No machine translation; translations are written by hand |
 
 ## Decision Outcome
 
@@ -39,8 +39,8 @@ class TranslationProvider(Protocol):
     def translate(self, texts: list[str], source: str, target: str) -> list[str]: ...
 ```
 
-- Selected with `TRANSLATION_PROVIDER=none|openai`. `none` disables secondary-locale
-  auto-translation (locales can still be edited manually).
+- Selected with `TRANSLATION_PROVIDER=none|openai`. `none` disables machine translation
+  (translations can still be started as a copy and written by hand, ADR-007).
 - **openai**: any OpenAI-compatible chat-completions server (llama.cpp, Ollama, vLLM,
   LM Studio, or a hosted API). cvops does not ship or run the model: the inference server
   is a general-purpose service the operator already runs, and `engine-worker` only gets
@@ -56,8 +56,8 @@ and link text become `<b>`, `<i>` and `<a i="n">`; link targets, code spans and 
 never leave the engine (`<x i="n"/>`). Multi-line values are translated line by line with
 indentation and nested-list markers kept. A text whose tags come back missing, duplicated
 or invented, or with Markdown the model added itself, is sent once more in a batch of
-only the failed texts; if it fails again it keeps its source text and is flagged in
-`needs_review`.
+only the failed texts; if it fails again it keeps its source text and is counted in the
+task result (`untranslated`).
 
 The provider (`translation/providers.py`, standard library only) sends
 `TRANSLATION_BATCH_SIZE` texts (default 10) per request as a JSON array, with a CV
@@ -90,13 +90,13 @@ added-Markdown failures led to the retry and the added-Markdown check above.
 - Free and fully self-hosted when the operator runs a local model; any hosted API works
   with the same code.
 - An LLM handles terminology and context ("Lead" as a title) better than phrase-based MT.
-- Translation memory (ADR-007) makes every provider cheaper.
+- Translation runs only when the user asks for it (ADR-007), each distinct text once.
 
 ### Negative consequences
 
 - The operator must run (or rent) a capable inference server for good results.
 - LLM output is less predictable than dedicated MT: mitigated by the JSON schema, markup
-  validation, retries and `needs_review`.
+  validation, retries and free editing of the result.
 - With a hosted API, CV text goes to a third party; documented in the operator guide.
 
 ### Revisit trigger
@@ -138,5 +138,5 @@ so other adapters (DeepL, LibreTranslate) remain possible.
 ## Links
 
 - [ADR-003](003-postgres-task-queue.md)
-- [ADR-007](007-parallel-locales-translation-memory.md)
+- [ADR-007](007-translations-of-saved-versions.md)
 - [ADR-011](011-sandboxed-typst-compilation.md) (engine-worker network access)

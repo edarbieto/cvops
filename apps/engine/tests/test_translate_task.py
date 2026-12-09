@@ -6,7 +6,7 @@ import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
-from cvops_engine import locales, queue, render
+from cvops_engine import queue, render
 from cvops_engine.translation.providers import ProviderError
 from cvops_engine.translation.task import QUOTA_EXCEEDED, TranslateHandler
 from cvops_engine.worker import PermanentError
@@ -66,17 +66,14 @@ class Fixture:
             "INSERT INTO cvs (id, user_id, title, primary_locale) VALUES (%s, %s, 'CV', 'en')",
             (self.cv, self.user),
         )
-        for locale in ("en", "es"):
-            conn.execute(
-                "INSERT INTO cv_locales (cv_id, locale) VALUES (%s, %s)", (self.cv, locale)
-            )
-            conn.execute(
-                "INSERT INTO cv_drafts (cv_id, locale, content) VALUES (%s, %s, %s)",
-                (self.cv, locale, PRIMARY),
-            )
+        conn.execute("INSERT INTO cv_locales (cv_id, locale) VALUES (%s, 'en')", (self.cv,))
+        conn.execute(
+            "INSERT INTO cv_drafts (cv_id, locale, content) VALUES (%s, 'en', %s)",
+            (self.cv, PRIMARY),
+        )
 
     def version(self, number: int, primary: str) -> uuid.UUID:
-        """Version ``number`` with ``primary`` and a pending Spanish row."""
+        """Version ``number`` with base content ``primary`` and a pending Spanish row."""
         vid = uuid.uuid4()
         self.conn.execute(
             """INSERT INTO cv_versions
@@ -118,17 +115,16 @@ class Fixture:
 
     def content(self, vid: uuid.UUID) -> dict:
         row = self.conn.execute(
-            """SELECT content, translation_status, leaf_origins, needs_review, provider
+            """SELECT content, translation_status, provider, revision
                FROM cv_version_contents WHERE version_id = %s AND locale = 'es'""",
             (vid,),
         ).fetchone()
-        return dict(zip(["content", "status", "origins", "review", "provider"], row, strict=True))
+        return dict(zip(["content", "status", "provider", "revision"], row, strict=True))
 
-    def draft(self) -> tuple[str, uuid.UUID | None]:
+    def draft(self) -> str:
         return self.conn.execute(
-            "SELECT content, base_version_id FROM cv_drafts WHERE cv_id = %s AND locale = 'es'",
-            (self.cv,),
-        ).fetchone()
+            "SELECT content FROM cv_drafts WHERE cv_id = %s", (self.cv,)
+        ).fetchone()[0]
 
 
 @pytest.fixture
@@ -136,90 +132,90 @@ def fx(conn: psycopg.Connection) -> Fixture:
     return Fixture(conn)
 
 
-def test_first_translation_builds_a_valid_mirrored_locale(fx: Fixture) -> None:
+def test_translation_rewrites_prose_and_keeps_the_rest(fx: Fixture) -> None:
     v1 = fx.version(1, PRIMARY)
     provider = Spanish()
 
     result = fx.run(TranslateHandler(provider, 0), v1)
 
     c = fx.content(v1)
-    assert c["status"] == "done" and c["provider"] == "fake" and c["review"] == []
+    assert c["status"] == "done" and c["provider"] == "fake" and c["revision"] == 2
     es = c["content"]
     assert "experiencia:" in es and "position: Ingeniera sénior" in es
     assert "Reduje la latencia con **caché**" in es
     assert "[el artículo](https://example.com/post)" in es
-    assert "company: Acme" in es and "language: spanish" in es
+    assert "company: Acme" in es and "name: Jane Doe" in es and "language: spanish" in es
     assert render.validate(es).valid
-    assert locales.check_structure(es, PRIMARY).valid
-    assert set(c["origins"].values()) == {"machine"}
-    assert len(provider.calls) == 1 and result["chars"] > 0 and result["misses"] == 5
-    # The untouched draft follows the new content.
-    assert fx.draft() == (es, v1)
+    assert len(provider.calls) == 1 and result["chars"] > 0
+    assert result["texts"] == 5 and result["untranslated"] == 0
+    # The draft (base language) is never touched.
+    assert fx.draft() == PRIMARY
 
 
-def test_memory_hits_skip_the_provider_and_keep_manual_fixes(fx: Fixture) -> None:
-    v1 = fx.version(1, PRIMARY)
-    fx.run(TranslateHandler(Spanish(), 0), v1)
-    fx.conn.execute(
-        """UPDATE translation_memory SET target_text = 'Jefa de ingeniería', origin = 'manual'
-           WHERE cv_id = %s AND source_text = 'Senior engineer'""",
-        (fx.cv,),
-    )
-
-    v2 = fx.version(2, PRIMARY.replace("Cut latency", "Cut cost"))
+def test_repeated_text_is_sent_once(fx: Fixture) -> None:
+    twice = PRIMARY.replace("  - See [the post]", "  - Senior engineer\n          - See [the post]")
+    v1 = fx.version(1, twice)
     provider = Spanish()
-    result = fx.run(TranslateHandler(provider, 0), v2)
 
-    c = fx.content(v2)
-    assert "position: Jefa de ingeniería" in c["content"]
-    assert c["origins"]["cv.sections[0].entries[0].position"] == "manual"
-    assert provider.calls == [["Cut cost with <b>caching</b>"]]
-    assert result["misses"] == 1
+    fx.run(TranslateHandler(provider, 0), v1)
+
+    assert provider.calls[0].count("Senior engineer") == 1
+    assert fx.content(v1)["content"].count("Ingeniera sénior") == 2
 
 
-def test_changed_source_of_a_manual_translation_needs_review(fx: Fixture) -> None:
+def test_translating_again_starts_from_the_base(fx: Fixture) -> None:
     v1 = fx.version(1, PRIMARY)
     fx.run(TranslateHandler(Spanish(), 0), v1)
+    # The user edits the translation, then asks for a new machine translation.
     fx.conn.execute(
-        "UPDATE translation_memory SET origin = 'manual'"
-        " WHERE cv_id = %s AND source_text = 'Senior engineer'",
-        (fx.cv,),
+        """UPDATE cv_version_contents
+           SET content = NULL, translation_status = 'pending', revision = revision + 2
+           WHERE version_id = %s AND locale = 'es'""",
+        (v1,),
     )
+    provider = Spanish()
 
-    v2 = fx.version(2, PRIMARY.replace("Senior engineer", "Staff engineer"))
-    fx.run(TranslateHandler(Spanish(), 0), v2)
-
-    c = fx.content(v2)
-    assert c["review"] == ["cv.sections[0].entries[0].position"]
-    assert "position: Ingeniera staff" in c["content"]
-
-
-def test_broken_markup_keeps_the_source_and_flags_it(fx: Fixture) -> None:
-    v1 = fx.version(1, PRIMARY)
-
-    fx.run(TranslateHandler(Spanish(broken={'See <a i="0">the post</a>'}), 0), v1)
+    fx.run(TranslateHandler(provider, 0), v1)
 
     c = fx.content(v1)
-    path = "cv.sections[0].entries[0].highlights[1]"
-    assert c["review"] == [path] and c["origins"][path] == "copied"
-    assert "See [the post](https://example.com/post)" in c["content"]
-    remembered = fx.conn.execute(
-        "SELECT count(*) FROM translation_memory WHERE cv_id = %s AND source_text LIKE 'See%%'",
-        (fx.cv,),
-    ).fetchone()[0]
-    assert remembered == 0
+    assert c["status"] == "done" and c["revision"] == 5 and "Ingeniera sénior" in c["content"]
+    assert len(provider.calls[0]) == 5  # everything, no memory
 
 
-def test_draft_with_unsaved_changes_is_left_alone(fx: Fixture) -> None:
-    fx.conn.execute(
-        "UPDATE cv_drafts SET content = 'my edit', revision = 2 WHERE cv_id = %s AND locale = 'es'",
-        (fx.cv,),
-    )
-    v1 = fx.version(1, PRIMARY)
+def test_custom_source_phrases_do_not_carry_over(fx: Fixture) -> None:
+    custom = PRIMARY.replace("design:", "locale:\n  language: english\n  present: now\ndesign:")
+    v1 = fx.version(1, custom)
 
     fx.run(TranslateHandler(Spanish(), 0), v1)
 
-    assert fx.draft() == ("my edit", None)
+    es = fx.content(v1)["content"]
+    assert "language: spanish" in es and "present: now" not in es
+
+
+def test_broken_markup_keeps_the_source_and_is_counted(fx: Fixture) -> None:
+    v1 = fx.version(1, PRIMARY)
+
+    result = fx.run(TranslateHandler(Spanish(broken={'See <a i="0">the post</a>'}), 0), v1)
+
+    assert "See [the post](https://example.com/post)" in fx.content(v1)["content"]
+    assert result["untranslated"] == 1
+
+
+def test_finished_or_deleted_translations_are_left_alone(fx: Fixture) -> None:
+    v1 = fx.version(1, PRIMARY)
+    fx.conn.execute(
+        """UPDATE cv_version_contents SET content = 'mine', translation_status = 'none',
+           origin = 'manual' WHERE version_id = %s AND locale = 'es'""",
+        (v1,),
+    )
+    assert fx.run(TranslateHandler(Spanish(), 0), v1)["chars"] == 0
+    assert fx.content(v1)["content"] == "mine"
+
+    fx.conn.execute(
+        "DELETE FROM cv_version_contents WHERE version_id = %s AND locale = 'es'", (v1,)
+    )
+    with pytest.raises(PermanentError, match="no longer exists"):
+        fx.run(TranslateHandler(Spanish(), 0), v1)
 
 
 def test_quota_is_enforced_per_user_and_month(fx: Fixture) -> None:

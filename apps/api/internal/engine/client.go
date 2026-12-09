@@ -35,28 +35,11 @@ type RenderResult struct {
 	Diagnostics json.RawMessage `json:"diagnostics"`
 }
 
-// ValidateResult is the engine's answer for /internal/validate. Structure is set only
-// when a primary locale's content was given and the content is valid.
+// ValidateResult is the engine's answer for /internal/validate.
 type ValidateResult struct {
 	Valid         bool            `json:"valid"`
 	Diagnostics   json.RawMessage `json:"diagnostics"`
 	EngineVersion string          `json:"engine_version"`
-	Structure     *Structure      `json:"structure"`
-}
-
-// Structure is the locale structural invariant check (ADR-007).
-type Structure struct {
-	Valid        bool            `json:"valid"`
-	Diagnostics  json.RawMessage `json:"diagnostics"`
-	Translations []Translation   `json:"translations"`
-}
-
-// Translation is a translatable leaf whose text differs from the primary locale's.
-type Translation struct {
-	Path       string `json:"path"`
-	SourceText string `json:"source_text"`
-	SourceHash string `json:"source_hash"` // hex SHA-256 of the normalized source text
-	Text       string `json:"text"`
 }
 
 // RenderTypst converts CV YAML into Typst source.
@@ -70,17 +53,6 @@ func (c *Client) RenderTypst(ctx context.Context, content string) (RenderResult,
 func (c *Client) Validate(ctx context.Context, content string) (ValidateResult, error) {
 	var out ValidateResult
 	err := c.post(ctx, "/internal/validate", content, &out)
-	return out, err
-}
-
-// ValidateLocale checks a secondary locale's CV YAML and its structure against the
-// primary locale's content.
-func (c *Client) ValidateLocale(ctx context.Context, content, primaryContent string) (ValidateResult, error) {
-	var out ValidateResult
-	err := c.post(ctx, "/internal/validate", map[string]string{"content": content, "primary_content": primaryContent}, &out)
-	if err == nil && out.Valid && out.Structure == nil {
-		err = errors.New("engine returned no structure check")
-	}
 	return out, err
 }
 

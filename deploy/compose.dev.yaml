@@ -1,5 +1,7 @@
 # Development stack with hot reload. Start with `make dev` from the repository root.
 # Host ports: web 5173, api 18080, postgres 55432. The engine is internal only.
+# DEV_DATABASE (default cvops) picks the app database, e.g. a clone for a branch with
+# destructive migrations: CREATE DATABASE <name> TEMPLATE cvops (api and worker stopped).
 # Networks (ADR-011): engine-http and engine-worker sit only on `engine`, which has no
 # route to the internet; postgres and api join both, since publishing ports and OAuth
 # need the default network.
@@ -52,7 +54,7 @@ services:
     command: ["python", "-m", "cvops_engine.cli", "worker"]
     environment:
       PYTHONPATH: /app/src
-      DATABASE_URL: postgres://cvops:cvops@postgres:5432/cvops?sslmode=disable
+      DATABASE_URL: postgres://cvops:cvops@postgres:5432/${DEV_DATABASE:-cvops}?sslmode=disable
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       ARTIFACTS_DIR: /data/artifacts
       ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}
@@ -83,7 +85,7 @@ services:
     environment:
       CVOPS_ADDR: ":8080"
       CVOPS_LOG_LEVEL: debug
-      DATABASE_URL: postgres://cvops:cvops@postgres:5432/cvops?sslmode=disable
+      DATABASE_URL: postgres://cvops:cvops@postgres:5432/${DEV_DATABASE:-cvops}?sslmode=disable
       ENGINE_URL: http://engine-http:8000
       ARTIFACTS_DIR: /data/artifacts
       ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}

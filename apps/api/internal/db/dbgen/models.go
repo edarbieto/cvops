@@ -71,6 +71,7 @@ type CvVersionContent struct {
 	Provider          pgtype.Text
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	Revision          int64
 }
 
 type Identity struct {

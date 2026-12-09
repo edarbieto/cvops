@@ -1,16 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createCv, deleteCv, listCvs, updateCv, type Cv } from './api'
 import ImportCv from './ImportCv'
+import { LANGUAGES } from './locales'
 import { navigate } from './router'
 
-const LOCALES = [
-  ['en', 'English'],
-  ['es', 'Spanish'],
-  ['pt', 'Portuguese'],
-  ['fr', 'French'],
-  ['de', 'German'],
-  ['it', 'Italian'],
-] as const
+const LOCALES = Object.entries(LANGUAGES)
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 

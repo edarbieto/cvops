@@ -32,12 +32,12 @@ func (hs *harness) cvWithVersions(n int) string {
 	hs.t.Helper()
 	cvID := hs.newCV("v1")
 	for i := 1; i <= n; i++ {
-		d := decode[draftBody](hs.t, hs.api("GET", "/api/v1/cvs/"+cvID+"/drafts/en", ""), http.StatusOK)
+		d := decode[draftBody](hs.t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
 		if i > 1 {
-			d = decode[draftBody](hs.t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/drafts/en",
+			d = decode[draftBody](hs.t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/draft",
 				`{"content":"v`+strconv.Itoa(i)+`","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`), http.StatusOK)
 		}
-		hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"locale":"en","message":"m","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`)
+		hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"message":"m","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`)
 	}
 	return cvID
 }

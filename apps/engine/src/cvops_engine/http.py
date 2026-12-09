@@ -5,16 +5,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from cvops_engine import assets, engine_version, locales, render, sample
+from cvops_engine import assets, engine_version, render, sample
 
 
 class ContentRequest(BaseModel):
     content: str
-
-
-class ValidateRequest(ContentRequest):
-    # The primary locale's content when ``content`` is a secondary locale (ADR-007).
-    primary_content: str | None = None
 
 
 class SampleRequest(BaseModel):
@@ -46,28 +41,16 @@ def create_app() -> FastAPI:
         return {"typst": result.typst, "diagnostics": [d.as_dict() for d in result.diagnostics]}
 
     @app.post("/internal/validate")
-    async def validate(req: ValidateRequest):
+    async def validate(req: ContentRequest):
         try:
             result = await run_in_threadpool(render.validate, req.content)
-            structure = None
-            if req.primary_content is not None and result.valid:
-                structure = await run_in_threadpool(
-                    locales.check_structure, req.content, req.primary_content
-                )
         except render.ContentTooLargeError:
             return _too_large()
-        body = {
+        return {
             "valid": result.valid,
             "diagnostics": [d.as_dict() for d in result.diagnostics],
             "engine_version": engine_version(),
         }
-        if structure is not None:
-            body["structure"] = {
-                "valid": structure.valid,
-                "diagnostics": [d.as_dict() for d in structure.diagnostics],
-                "translations": [t.as_dict() for t in structure.translations],
-            }
-        return body
 
     @app.post("/internal/sample")
     def new_sample(req: SampleRequest) -> dict[str, str]:

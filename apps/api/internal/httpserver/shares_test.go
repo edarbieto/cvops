@@ -269,8 +269,8 @@ func TestPublicShareViewer(t *testing.T) {
 	}
 
 	// A new version: the "latest" link follows it and queues its files.
-	d := decode[draftBody](t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/drafts/en", `{"content":"v2","if_revision":1}`), http.StatusOK)
-	hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"locale":"en","message":"m","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`)
+	d := decode[draftBody](t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/draft", `{"content":"v2","if_revision":1}`), http.StatusOK)
+	hs.api("POST", "/api/v1/cvs/"+cvID+"/versions", `{"message":"m","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`)
 	if rec := hs.visit(base, visitor, ""); rec.Code != http.StatusAccepted {
 		t.Fatalf("after v2: %d %s", rec.Code, rec.Body)
 	}
