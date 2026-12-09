@@ -7,7 +7,7 @@ from datetime import timedelta
 import psycopg
 import pytest
 
-from cvops_engine import queue
+from cvops_engine import export, queue
 from cvops_engine.artifacts import ExportHandler, parse_ttl
 from cvops_engine.sample import sample_yaml
 from cvops_engine.worker import PermanentError
@@ -102,6 +102,21 @@ def test_exports_the_draft(conn, cv, tmp_path) -> None:
     result = ExportHandler(tmp_path)(conn, claimed_task(conn, payload(cv, "markdown", draft=True)))
     a = artifact(conn, result["artifact_id"])
     assert "Jane Doe" in (tmp_path / a["path"]).read_text()
+
+
+def test_task_deleted_during_the_export_leaves_no_file(conn, cv, tmp_path, monkeypatch) -> None:
+    task = claimed_task(conn, payload(cv, "markdown"))
+    real = export.export
+
+    def export_then_delete_account(content: str, fmt: str):
+        out = real(content, fmt)
+        conn.execute("DELETE FROM tasks WHERE id = %s", (task.id,))
+        return out
+
+    monkeypatch.setattr(export, "export", export_then_delete_account)
+    with pytest.raises(PermanentError, match="deleted"):
+        ExportHandler(tmp_path)(conn, task)
+    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
 
 
 def test_changed_draft_fails_permanently(conn, cv, tmp_path) -> None:

@@ -36,7 +36,11 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Critical:** R4, R9, R11
 - **Done:** bounded worker concurrency; sandboxed worker compilation (ADR-011); imported YAML validated as untrusted input; share links with privacy headers, per-IP limits and pre-rendered output.
 
-### M4 — Locales & launch (in progress)
+### M4.0 — Web app design & style (next)
+- **Critical:** R1
+- **Action:** reuse the existing screens and flows; no new features enter with the redesign.
+
+### M4.1 — Locales & launch (in progress)
 - **Critical:** R1, R3, R4, R7, R8, R10, R12
 - **Done:** markup-protection tests; translation only on request, quota on by default; account export and deletion.
 - **Action:** restore drill; read-only containers and security pass; operator-guide dry run on a clean VPS; license audit.

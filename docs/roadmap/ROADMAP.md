@@ -1,8 +1,8 @@
 # Roadmap — CVOps MVP
 
-> Four milestones toward a self-hostable MVP used daily by the maintainer.
+> Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v2 — Last updated: 2026-12-01
+> Status: v3 — Last updated: 2026-12-09
 
 ## Working agreement
 
@@ -26,11 +26,11 @@ UI decisions.
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
-| **M4** | Locales & launch: translations of saved versions, self-host package | In progress |
+| **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | Next |
+| **M4.1** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
-UI design pass (layout, typography, dark mode polish of the editor, history and form views) ·
 delete a single version (no renumbering, numbers never reused, `409` while an application or
 share link uses it; amends ADR-006).
 
@@ -89,7 +89,24 @@ link while logged out.
 
 ✅ Closed 2026-12-01: approved by the maintainer.
 
-## M4 — Locales & launch
+## M4.0 — Web app design & style
+
+The app works but looks like a prototype: browser `confirm()`/`prompt()` boxes, inline
+notices that push the layout, crowded headers, styles grown one screen at a time.
+
+- [ ] Design tokens: colors, spacing, radius, typography and elevation as CSS variables, light and dark; one `index.css` split by component
+- [ ] Base components: buttons (primary, secondary, danger, icon), inputs, selects, chips, tabs, cards, all with hover/focus/disabled states
+- [ ] Dialog component (modal, focus trap, `Esc`, accessible title) replacing every `confirm()`/`prompt()`: delete CV, application, share link and translation; restore and discard; rename; leave with unsaved changes
+- [ ] Notifications: toasts for results and errors instead of inline notices; inline alerts only for blocking states (conflicts)
+- [ ] Menus and popovers: export menu, "Translate…" picker, overflow menu for secondary header actions (rename, discard, delete)
+- [ ] Screens: CV list, editor header and panes, history, translation page, applications, share panel, account, login and public viewer; empty, loading and error states
+- [ ] Accessibility pass: keyboard navigation, focus order, contrast in both themes
+- [ ] Responsive down to a laptop width; public share viewer also on phones
+
+**Done when:** no browser dialog is left, every screen follows the same tokens and
+components in light and dark, and the maintainer approves the screens in a demo.
+
+## M4.1 — Locales & launch
 
 - [x] Translations of saved versions (ADR-007): one draft in the CV's base language (en, es, de, fr, pt, it); per version, translations made on request by machine or as a copy, edited freely and saved explicitly; translatable-leaf map
 - [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota

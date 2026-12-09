@@ -115,7 +115,31 @@ class ExportHandler:
         artifact_id = uuid.uuid4()
         rel = f"{want[:2]}/{want}-{artifact_id}.{out.extension}"
         _write_atomic(self.root / rel, out.data)
-        row = conn.execute(
+        try:
+            row = self._insert(conn, key, artifact_id, rel, out, task)
+        except psycopg.errors.ForeignKeyViolation as exc:
+            # The task went while compiling (its account was deleted): keep no orphan file.
+            (self.root / rel).unlink(missing_ok=True)
+            raise PermanentError("the task was deleted during the export") from exc
+        if row is None:
+            # A concurrent export of the same content won the race: use its artifact.
+            (self.root / rel).unlink(missing_ok=True)
+            if (existing := self._reuse(conn, key)) is None:
+                raise RuntimeError("artifact vanished during a concurrent export")
+            return {"artifact_id": str(existing)}
+        return {"artifact_id": str(artifact_id)}
+
+    def _insert(
+        self,
+        conn: psycopg.Connection,
+        key: dict[str, Any],
+        artifact_id: uuid.UUID,
+        rel: str,
+        out: export.ExportFile,
+        task: Task,
+    ) -> tuple[Any, ...] | None:
+        """Record the artifact; None when one for the same content already exists."""
+        return conn.execute(
             """
             INSERT INTO artifacts (id, content_sha256, format, engine_version, path, media_type,
                                    size_bytes, task_id, expires_at)
@@ -133,13 +157,6 @@ class ExportHandler:
                 "task": task.id,
             },
         ).fetchone()
-        if row is None:
-            # A concurrent export of the same content won the race: use its artifact.
-            (self.root / rel).unlink(missing_ok=True)
-            if (existing := self._reuse(conn, key)) is None:
-                raise RuntimeError("artifact vanished during a concurrent export")
-            return {"artifact_id": str(existing)}
-        return {"artifact_id": str(artifact_id)}
 
     def _reuse(self, conn: psycopg.Connection, key: dict[str, Any]) -> uuid.UUID | None:
         """Extend and return an existing artifact for ``key`` whose file is present.
