@@ -12,9 +12,11 @@ import './index.css'
 import App from './App.tsx'
 import { DialogProvider } from './ui/Dialog'
 import { ToastProvider } from './ui/Toast'
+import { followBrowserScheme } from './ui/favicon'
 import { applyTheme, storedTheme } from './ui/theme'
 
 applyTheme(storedTheme())
+followBrowserScheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
