@@ -29,8 +29,9 @@
 .form-view button.add {
   margin-top: var(--space-2);
 }
-.field.long,
-.field.list {
+/* `field-<kind>`: a bare kind would clash with shared classes such as `.list`. */
+.field-long,
+.field-list {
   grid-column: 1 / -1;
 }
 .field textarea {

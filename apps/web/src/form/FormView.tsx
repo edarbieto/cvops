@@ -107,7 +107,7 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
       )
     }
     return (
-      <label key={key} className={`field ${kind}${msgs ? ' invalid' : ''}`}>
+      <label key={key} className={`field field-${kind}${msgs ? ' invalid' : ''}`}>
         <span>{label}</span>
         {control}
         {msgs?.map((m) => (
