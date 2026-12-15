@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { GithubLogo, GoogleLogo, SignIn } from '@phosphor-icons/react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { getInstance, loginUrl, type Instance } from './api'
 
-const providerLabels: Record<string, string> = {
-  google: 'Continue with Google',
-  github: 'Continue with GitHub',
+const providers: Record<string, { label: string; icon: ReactNode }> = {
+  google: { label: 'Continue with Google', icon: <GoogleLogo size={16} /> },
+  github: { label: 'Continue with GitHub', icon: <GithubLogo size={16} /> },
 }
 
 const errorMessages: Record<string, string> = {
@@ -26,15 +27,25 @@ export default function LoginPage() {
 
   return (
     <main className="login">
-      <h1>CVOps</h1>
-      <p className="muted">Your CVs, versioned.</p>
+      <div className="brand login-brand">
+        <span className="logo" aria-hidden="true">
+          cv
+        </span>
+        CVOps
+      </div>
+      <h1>Sign in</h1>
+      <p className="muted">Your CVs, versioned: edit, translate, share and track where you send them.</p>
 
       {error && (
         <p role="alert" className="alert danger">
           {errorMessages[error] ?? errorMessages.login_failed}
         </p>
       )}
-      {loadError && <p role="alert" className="alert danger">Cannot reach the server.</p>}
+      {loadError && (
+        <p role="alert" className="alert danger">
+          Cannot reach the server.
+        </p>
+      )}
 
       {instance && instance.providers.length === 0 && (
         <p className="alert danger">No sign-in provider is configured on this instance.</p>
@@ -42,7 +53,8 @@ export default function LoginPage() {
       <div className="providers">
         {instance?.providers.map((p) => (
           <a key={p} className="button" href={loginUrl(p, returnTo)}>
-            {providerLabels[p] ?? `Continue with ${p}`}
+            {providers[p]?.icon ?? <SignIn size={16} />}
+            {providers[p]?.label ?? `Continue with ${p}`}
           </a>
         ))}
       </div>

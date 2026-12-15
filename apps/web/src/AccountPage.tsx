@@ -1,3 +1,4 @@
+import { DownloadSimple, Trash, User } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
 import { ACCOUNT_EXPORT_URL, ApiError, deleteAccount, type Me } from './api'
 
@@ -23,37 +24,60 @@ export default function AccountPage({ me }: { me: Me }) {
 
   return (
     <div className="account">
-      <h1>Account</h1>
-      <p>
-        {me.display_name && <strong>{me.display_name} · </strong>}
-        {me.email}
-        <br />
-        <span className="muted">Signed in with {me.identities.map((i) => i.provider).join(', ')}</span>
-      </p>
+      <div className="page-head">
+        <h1>Account</h1>
+      </div>
 
-      <section>
-        <h2>Your data</h2>
-        <p>
+      <section className="panel profile">
+        <span className="avatar" aria-hidden="true">
+          {me.avatar_url ? <img src={me.avatar_url} alt="" width={40} height={40} /> : <User size={20} />}
+        </span>
+        <div>
+          <div className="row-title">{me.display_name || me.email}</div>
+          {me.display_name && <div className="row-meta">{me.email}</div>}
+        </div>
+        <span className="spacer" />
+        {me.identities.map((i) => (
+          <span key={i.provider} className="tag" title={`Signed in with ${i.provider}`}>
+            {i.provider}
+          </span>
+        ))}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Your data</h2>
+        </div>
+        <p className="muted">
           Download everything this account holds: every CV with its draft, versions and translations as rendercv
           YAML, plus your applications and share links as JSON.
         </p>
-        <a className="button" href={ACCOUNT_EXPORT_URL} download>
-          Download my data (ZIP)
-        </a>
+        <div>
+          <a className="button" href={ACCOUNT_EXPORT_URL} download>
+            <DownloadSimple size={16} />
+            Download my data
+            <span className="tag">zip</span>
+          </a>
+        </div>
       </section>
 
-      <section className="danger-zone">
-        <h2>Delete account</h2>
-        <p>
+      <section className="panel danger-zone">
+        <div className="panel-head">
+          <h2>Delete account</h2>
+        </div>
+        <p className="muted">
           This deletes your account and everything in it: CVs, versions, translations, applications and share links
           (they stop working). It cannot be undone, so download your data first.
         </p>
         <form onSubmit={onDelete}>
-          <label>
-            Type <strong>{me.email}</strong> to confirm
+          <label className="field grow">
+            <span>
+              Type <code>{me.email}</code> to confirm
+            </span>
             <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" spellCheck={false} />
           </label>
           <button type="submit" className="danger" disabled={busy || !matches}>
+            <Trash size={16} />
             Delete my account
           </button>
         </form>

@@ -1,3 +1,4 @@
+import { CircleNotch, DownloadSimple, LinkBreak } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { ApiError, getPublicShare, publicPageUrl, publicPdfUrl, type PublicShare } from './api'
 
@@ -53,21 +54,38 @@ export default function PublicViewer({ token }: { token: string }) {
   return (
     <div className="public-view">
       <header className="topbar">
-        <strong>CVOps</strong>
+        <span className="brand">
+          <span className="logo" aria-hidden="true">
+            cv
+          </span>
+          CVOps
+        </span>
         {share?.status === 'ready' && (
           <>
-            <span className="muted">
-              Shared CV · v{share.version} · {share.locale}
-            </span>
-            <a className="button" href={publicPdfUrl(token)} download>
+            <span className="muted small">Shared CV</span>
+            <span className="tag">v{share.version}</span>
+            <span className="tag">{share.locale}</span>
+            <span className="spacer" />
+            <a className="button primary" href={publicPdfUrl(token)} download>
+              <DownloadSimple size={16} />
               Download PDF
             </a>
           </>
         )}
       </header>
       <main className="public-pages">
-        {error && <p className="alert danger">{error}</p>}
-        {!error && share?.status !== 'ready' && <p className="muted">Preparing the CV…</p>}
+        {error && (
+          <div className="state">
+            <LinkBreak size={20} className="muted" />
+            <b>{error}</b>
+          </div>
+        )}
+        {!error && share?.status !== 'ready' && (
+          <div className="state">
+            <CircleNotch size={20} className="spin muted" />
+            <b role="status">Preparing the CV…</b>
+          </div>
+        )}
         {share?.status === 'ready' &&
           Array.from({ length: share.pages }, (_, i) => (
             <img key={i} src={publicPageUrl(token, i + 1)} alt={`Page ${i + 1} of ${share.pages}`} />

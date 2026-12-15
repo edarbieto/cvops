@@ -55,14 +55,21 @@
 .login {
   max-width: 22rem;
   margin: 15vh auto 0;
-  padding: 0 1rem;
-  text-align: center;
+  padding: 0 var(--space-4);
 }
-
+.login-brand {
+  margin-bottom: var(--space-6);
+}
+.login h1 {
+  margin: 0 0 var(--space-2);
+}
 .providers {
   display: grid;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.providers .button {
+  height: 40px;
 }
 
 
@@ -703,23 +710,27 @@
   color: var(--danger);
 }
 .public-view .topbar {
-  gap: 1rem;
+  gap: var(--space-2);
 }
-.public-view .topbar .muted {
-  margin-right: auto;
+.public-view .brand {
+  margin-right: var(--space-3);
 }
 .public-pages {
   display: grid;
   justify-items: center;
-  gap: 1.5rem;
-  padding: 1.5rem 1rem 3rem;
+  align-content: start;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4) var(--space-7);
   background: var(--bg-subtle);
-  min-height: calc(100vh - 3rem);
+  min-height: calc(100vh - 50px);
+}
+.public-pages .state {
+  width: min(100%, 32rem);
 }
 .public-pages img {
   width: min(100%, 52rem);
   height: auto;
-  background: white;
+  background: var(--paper-bg);
   box-shadow: 0 1px 4px #0003;
 }
 
@@ -785,22 +796,41 @@
 /* Account page */
 .account {
   max-width: 40rem;
+  display: grid;
+  gap: var(--space-4);
 }
-.account section {
-  margin-top: 1.5rem;
+.account .panel {
+  margin: 0;
+}
+.account .panel > p {
+  margin: 0;
+}
+.profile {
+  display: flex !important;
+  align-items: center;
+  gap: var(--space-3);
+}
+.avatar {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  overflow: hidden;
 }
 .danger-zone {
-  border: 1px solid var(--danger)66;
-  padding: 0 1rem 1rem;
+  border-color: var(--danger) !important;
+}
+.danger-zone h2 {
+  color: var(--danger);
 }
 .danger-zone form {
   display: flex;
   align-items: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
-.danger-zone label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex: 1;
+.danger-zone code {
+  font: var(--text-sm) var(--font-mono);
+  color: var(--fg);
 }
