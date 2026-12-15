@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v5 — Last updated: 2026-12-15
+> Status: v6 — Last updated: 2026-12-15
 
 ## Working agreement
 
@@ -28,7 +28,8 @@ UI decisions.
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
 | **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | ✅ Done |
 | **M4.1** | Web app i18n: the interface in English and Spanish, switchable | Next |
-| **M4.2** | Locales & launch: translations of saved versions, self-host package | In progress |
+| **M4.2** | Mobile & PWA: the signed-in app usable on phones, installable | Planned |
+| **M4.3** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
@@ -49,14 +50,14 @@ share link uses it; amends ADR-006).
 - [x] Engine image ships vendored Typst packages and theme fonts; no registry access at runtime 🔒
 - [x] CI: `make lint test` on push
 - [x] Migrations `users`, `identities`, `sessions`; migrations run on API start
-- [x] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒 (GitHub verified end to end; Google verification moved to M4.2)
+- [x] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒 (GitHub verified end to end; Google verification moved to M4.3)
 - [x] Web: login page, authenticated shell, logout
 
 **Done when:** from a fresh clone, `make dev` starts everything and both providers log in
 to an empty dashboard.
 
 ✅ Closed 2026-11-30: GitHub sign-in verified end to end. Google needs an HTTPS redirect
-URI, so its live check moves to M4.2 together with the HTTPS self-host guide.
+URI, so its live check moves to M4.3 together with the HTTPS self-host guide.
 
 ## M2 — Editor & history ✅
 
@@ -116,7 +117,7 @@ components in light and dark, and the maintainer approves the screens in a demo.
 ✅ Closed 2026-12-15: approved by the maintainer in a demo. Every screen on Ink, no browser
 dialog left; also landed: colour-scheme favicon, canonical YAML layout with format and word
 wrap, auto-growing form textareas. The signed-in app on phones was out of scope (laptop
-width only; the public viewer works on phones).
+width only; the public viewer works on phones); it is planned in M4.2.
 
 ## M4.1 — Web app i18n
 
@@ -133,7 +134,23 @@ translation (ADR-007) is a separate matter and does not change.
 **Done when:** every screen reads in English and Spanish with no English left in the
 Spanish interface, the language switches without a reload, and the maintainer approves.
 
-## M4.2 — Locales & launch
+## M4.2 — Mobile & PWA
+
+Below 900 px the app only stacks the editor panes; controls are sized for a mouse and
+nothing makes it installable. It comes after M4.1 so the mobile screens reuse the
+extracted strings, and before launch so the self-host package ships it.
+
+- [ ] Phone layout (≥ 360 px): compact top bar, editor header actions in the overflow menu, one editor pane at a time (YAML, Form, Preview), applications as cards, panels and dialogs full width
+- [ ] Touch: targets of 44 px on coarse pointers, no hover-only actions, safe-area insets (`viewport-fit=cover`)
+- [ ] Web app manifest: name, icons 192/512 and maskable, `display: standalone`, theme colour per scheme
+- [ ] Service worker: app shell and versioned Typst assets cached (compiler WASM ~10.8 MB gzipped); API, session and `/s/*` never cached; update prompt when a new version is live 🔒
+- [ ] Offline: a clear "you are offline" state, no silent loss of drafts
+- [ ] Checked on a real Android phone (Chrome) and iPhone (Safari), installed and in the browser
+
+**Done when:** the maintainer installs CVOps on a phone, edits a CV, saves a version and
+shares it from there, and approves the screens in a demo.
+
+## M4.3 — Locales & launch
 
 - [x] Translations of saved versions (ADR-007): one draft in the CV's base language (en, es, de, fr, pt, it); per version, translations made on request by machine or as a copy, edited freely and saved explicitly; translatable-leaf map
 - [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota
