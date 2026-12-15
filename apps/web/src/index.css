@@ -302,8 +302,8 @@ select {
   display: block;
   width: 100%;
   height: auto;
-  background: white;
-  box-shadow: 0 1px 4px #0003;
+  /* The SVG draws each page as its own white sheet with a gap between them. */
+  filter: drop-shadow(0 1px 2px #0004);
 }
 .compile-errors {
   margin: 0;

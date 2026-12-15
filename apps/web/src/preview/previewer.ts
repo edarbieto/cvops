@@ -31,10 +31,41 @@ function serialized<T>(fn: () => Promise<T>): Promise<T> {
  * selection layers it drives are invisible there.
  */
 export function standaloneSvg(svg: string): string {
-  return svg
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
-    // Invisible HTML text-selection layers: useless in an <img>, slower to rasterize.
-    .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/g, '')
+  return spacePages(
+    svg
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
+      // Invisible HTML text-selection layers: useless in an <img>, slower to rasterize.
+      .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/g, ''),
+  )
+}
+
+/** Gap between pages, as a share of the page width (about 15pt on A4). */
+const PAGE_GAP = 0.025
+
+/**
+ * typst.ts stacks the pages edge to edge (`<g class="typst-page" transform="translate(0, y)">`).
+ * Each page is moved down by a gap per page before it and gets its own white sheet, so
+ * the preview shows where a page ends; the document grows by the gaps.
+ */
+export function spacePages(svg: string): string {
+  const page = /<g class="typst-page" transform="translate\(0, ([\d.]+)\)"([^>]*?)data-page-width="([\d.]+)" data-page-height="([\d.]+)">/g
+  let n = 0
+  let gap = 0
+  const out = svg.replace(page, (_m, y: string, attrs: string, w: string, h: string) => {
+    gap = Number(w) * PAGE_GAP
+    const top = Number(y) + n++ * gap
+    return (
+      `<g class="typst-page" transform="translate(0, ${top})"${attrs}data-page-width="${w}" data-page-height="${h}">` +
+      `<rect width="${w}" height="${h}" fill="#fff"/>`
+    )
+  })
+  if (n < 2) return out
+  const extra = (n - 1) * gap
+  return out.replace(/<svg\b[^>]*>/, (root) =>
+    root
+      .replace(/viewBox="([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"/, (_m, x, y, w, h) => `viewBox="${x} ${y} ${w} ${Number(h) + extra}"`)
+      .replace(/ (height|data-height)="([\d.]+)"/g, (_m, k, h) => ` ${k}="${Number(h) + extra}"`),
+  )
 }
 
 /** Main-thread side of the preview: compiles in a worker, renders SVG here. */
