@@ -56,6 +56,7 @@ function DialogView({ request, onClose }: { request: Request; onClose: () => voi
       className="ink-dialog"
       role={request.kind === 'confirm' && request.options.danger ? 'alertdialog' : 'dialog'}
       aria-labelledby="ink-dialog-title"
+      aria-describedby={request.kind === 'confirm' && request.options.body ? 'ink-dialog-text' : undefined}
       onCancel={(e) => {
         e.preventDefault()
         finish(false)
@@ -73,7 +74,7 @@ function DialogView({ request, onClose }: { request: Request; onClose: () => voi
       >
         <div className="ink-dialog-body">
           <h2 id="ink-dialog-title">{options.title}</h2>
-          {request.kind === 'confirm' && request.options.body && <div className="ink-dialog-text">{request.options.body}</div>}
+          {request.kind === 'confirm' && request.options.body && <div className="ink-dialog-text" id="ink-dialog-text">{request.options.body}</div>}
           {request.kind === 'prompt' && (
             <label className="field">
               <span>{request.options.label}</span>

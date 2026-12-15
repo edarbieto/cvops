@@ -45,11 +45,13 @@
   --fg-inverse: #ffffff;
   --border: #e5e5e5;
   --border-strong: #bdbdbd;
-  --danger: #d4291f;
+  /* Text fields: 3:1 against the page so their edges can be seen (WCAG 1.4.11). */
+  --border-control: #8a8a8a;
+  --danger: #cc271d;
   --danger-fg: #ffffff;
   --danger-subtle: #fdeceb;
   --success: #15803d;
-  --warning: #a16207;
+  --warning: #9a5d06;
   --warning-subtle: #fdf6e3;
   --focus: #0a0a0a;
   --overlay-shadow: 0 8px 24px #0000001f;
@@ -68,6 +70,7 @@
     --fg-inverse: #000000;
     --border: #262626;
     --border-strong: #454545;
+    --border-control: #636363;
     --danger: #ff5c52;
     --danger-fg: #000000;
     --danger-subtle: #2a0f0d;
@@ -91,6 +94,7 @@
   --fg-inverse: #000000;
   --border: #262626;
   --border-strong: #454545;
+  --border-control: #636363;
   --danger: #ff5c52;
   --danger-fg: #000000;
   --danger-subtle: #2a0f0d;

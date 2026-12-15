@@ -163,6 +163,16 @@
 .editor-host[hidden] {
   display: none;
 }
+/* A tab's panel fills the rest of its pane. */
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tab-panel[hidden] {
+  display: none;
+}
 .editor-tools {
   display: flex;
   align-items: stretch;

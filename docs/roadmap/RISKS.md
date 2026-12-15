@@ -39,7 +39,7 @@ Status values: Open / Mitigated / Closed / Accepted.
 ### M4.0 — Web app design & style (in progress)
 - **Critical:** R1
 - **Done:** every screen on the Ink design system; in-app dialogs and toasts replace every browser dialog.
-- **Action:** reuse the existing screens and flows; no new features enter with the redesign; close with the accessibility and responsive passes and a demo.
+- **Action:** reuse the existing screens and flows; no new features enter with the redesign; close with the responsive pass and a demo.
 
 ### M4.1 — Web app i18n (planned)
 - **Critical:** R1

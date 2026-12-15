@@ -12,7 +12,7 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { RenderDiagnostic } from '../api'
 import { toEditorDiagnostics } from './diagnostics'
 import { hangingIndent } from './hangingIndent'
@@ -64,6 +64,7 @@ type Props = {
 
 export default function YamlEditor({ initial, onChange, diagnostics, label, onReady, wrap = false }: Props) {
   const host = useRef<HTMLDivElement>(null)
+  const hintId = useId()
   const view = useRef<EditorView | null>(null)
   const wrapping = useRef(new Compartment())
   const onChangeRef = useRef(onChange)
@@ -90,7 +91,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
           lintGutter(),
           EditorState.tabSize.of(2),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-          EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false' }),
+          EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': hintId, tabindex: '0', spellcheck: 'false' }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onChangeRef.current(u.state.doc.toString())
           }),
@@ -125,5 +126,13 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
     if (v) v.dispatch(setDiagnostics(v.state, toEditorDiagnostics(v.state.doc, diagnostics)))
   }, [diagnostics])
 
-  return <div className="editor" ref={host} />
+  return (
+    <>
+      <div className="editor" ref={host} />
+      {/* Tab indents inside the editor (CodeMirror's indentWithTab); its built-in way out: */}
+      <span id={hintId} className="sr-only">
+        Tab indents. Press Escape, then Tab, to move focus out of the editor.
+      </span>
+    </>
+  )
 }

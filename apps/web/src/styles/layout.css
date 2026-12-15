@@ -8,6 +8,24 @@
 .muted {
   color: var(--fg-muted);
 }
+/* Shown only when focused: the first Tab stop jumps past the top bar. */
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: 1001;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-inverse);
+  color: var(--fg-inverse);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+main:focus {
+  outline: none;
+}
+
 .topbar {
   display: flex;
   align-items: center;

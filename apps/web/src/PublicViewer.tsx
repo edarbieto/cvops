@@ -74,6 +74,7 @@ export default function PublicViewer({ token }: { token: string }) {
         )}
       </header>
       <main className="public-pages">
+        <h1 className="sr-only">Shared CV</h1>
         {error && (
           <div className="state">
             <LinkBreak size={20} className="muted" />

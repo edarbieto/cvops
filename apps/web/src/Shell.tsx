@@ -1,5 +1,5 @@
 import { CaretDown, Moon, SignOut, Sun, User } from '@phosphor-icons/react'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { logout, type Me } from './api'
 import CvList from './CvList'
 import { navigate, usePath } from './router'
@@ -12,6 +12,8 @@ const Applications = lazy(() => import('./Applications'))
 const TranslationPage = lazy(() => import('./TranslationPage'))
 const AccountPage = lazy(() => import('./AccountPage'))
 
+const TITLES: Record<string, string> = { '/': 'CVs', '/applications': 'Applications', '/account': 'Account' }
+
 const NAV = [
   ['/', 'CVs'],
   ['/applications', 'Applications'],
@@ -23,6 +25,19 @@ export default function Shell({ me }: { me: Me }) {
   const path = usePath()
   const cvMatch = path.match(/^\/cvs\/([0-9a-f-]{36})$/)
   const translationMatch = path.match(/^\/cvs\/([0-9a-f-]{36})\/versions\/(\d+)\/([a-z]{2})$/)
+  const main = useRef<HTMLElement>(null)
+  const shownPath = useRef(path)
+
+  useEffect(() => {
+    // Pages with a name of their own (a CV, a translation) refine this title once loaded.
+    const page = TITLES[path] ?? (path.includes('/versions/') ? 'Translation' : path.startsWith('/cvs/') ? 'CV' : 'CVs')
+    document.title = `${page} · CVOps`
+    // After an in-app navigation, start screen readers and the Tab order at the new page.
+    if (path !== shownPath.current) {
+      shownPath.current = path
+      main.current?.focus({ preventScroll: true })
+    }
+  }, [path])
 
   async function onLogout() {
     setBusy(true)
@@ -36,6 +51,9 @@ export default function Shell({ me }: { me: Me }) {
   const name = me.display_name || me.email
   return (
     <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <header className="topbar">
         <a
           className="brand"
@@ -97,7 +115,7 @@ export default function Shell({ me }: { me: Me }) {
           />
         </div>
       </header>
-      <main className="app">
+      <main className="app" id="main" tabIndex={-1} ref={main}>
         {translationMatch ? (
           <Suspense fallback={null}>
             <TranslationPage

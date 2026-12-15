@@ -3,10 +3,8 @@ import {
   ArrowLeft,
   Check,
   CircleNotch,
-  Code,
   Copy,
   DotsThree,
-  ListBullets,
   PencilSimple,
   Sparkle,
   Translate,
@@ -14,7 +12,7 @@ import {
   Warning,
   WarningCircle,
 } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   ApiError,
   createTranslation,
@@ -41,6 +39,9 @@ import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
+import Tabs from './ui/Tabs'
+import { tabPanel } from './ui/tabPanel'
+import { EDITOR_TABS } from './editor/tabs'
 import { useToast } from './ui/toasts'
 
 // How often a pending machine translation is checked (it takes about a minute).
@@ -88,6 +89,11 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const [docKey, setDocKey] = useState(0)
   const [content, setContent] = useState('')
   const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
+  const tabsId = useId()
+  const cvTitle = cv?.title
+  useEffect(() => {
+    if (cvTitle) document.title = `${cvTitle} (${languageName(locale)}) · CVOps`
+  }, [cvTitle, locale])
   const [showProblems, setShowProblems] = useState(false)
   const [conflict, setConflict] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -392,15 +398,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
       <LanguageBar cvId={cvId} version={version} current={locale} primary={cv.primary_locale} />
       <div className="workspace">
         <section className="pane">
-          <nav className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={leftTab === 'yaml'} onClick={() => setLeftTab('yaml')}>
-              <Code size={16} />
-              YAML
-            </button>
-            <button type="button" role="tab" aria-selected={leftTab === 'form'} onClick={() => setLeftTab('form')}>
-              <ListBullets size={16} />
-              Form
-            </button>
+          <Tabs idBase={tabsId} label="Editor" tabs={EDITOR_TABS} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && (
               <EditorTools
                 wrap={wrap}
@@ -411,8 +409,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
                 }}
               />
             )}
-          </nav>
-          <div className="editor-host" hidden={leftTab !== 'yaml'}>
+          </Tabs>
+          <div className="editor-host" hidden={leftTab !== 'yaml'} {...tabPanel(tabsId, 'yaml')}>
             <YamlEditor
               key={docKey}
               initial={initial ?? ''}
@@ -424,7 +422,9 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             />
           </div>
           {leftTab === 'form' && (
-            <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+            <div className="tab-panel" {...tabPanel(tabsId, 'form')}>
+              <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+            </div>
           )}
           {showProblems && diagnostics.length > 0 && (
             <div className="problems-panel" role="region" aria-label="Problems">
@@ -445,7 +445,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
                 aria-expanded={showProblems}
                 onClick={() => setShowProblems((v) => !v)}
               >
-                {showProblems ? '▾' : '▸'} {problems.label}
+                <span aria-hidden>{showProblems ? '▾' : '▸'}</span> {problems.label}
               </button>
             ) : (
               <span className="muted">
@@ -455,7 +455,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           </footer>
         </section>
         <section className="pane preview">
-          <div className={`paper-scroll${preview.stale ? ' stale' : ''}`}>
+          <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label="Preview">
             {preview.url ? (
               <img src={preview.url} alt={`${name} CV preview`} onLoad={preview.onLoad} />
             ) : (

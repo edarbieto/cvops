@@ -3,14 +3,12 @@ import {
   ArrowLeft,
   Check,
   ClockCounterClockwise,
-  Code,
   DotsThree,
   Eye,
   LinkSimple,
-  ListBullets,
   PencilSimple,
 } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   ApiError,
   createVersion,
@@ -37,6 +35,9 @@ import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
+import Tabs from './ui/Tabs'
+import { tabPanel } from './ui/tabPanel'
+import { EDITOR_TABS } from './editor/tabs'
 import { useToast } from './ui/toasts'
 
 const AUTOSAVE_MS = 1000
@@ -68,6 +69,11 @@ export default function CvPage({ id }: { id: string }) {
   const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
   const [tab, setTab] = useState<'preview' | 'history' | 'share'>('preview')
   const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
+  const tabsId = useId()
+  const cvTitle = cv?.title
+  useEffect(() => {
+    if (cvTitle) document.title = `${cvTitle} · CVOps`
+  }, [cvTitle])
   const [showProblems, setShowProblems] = useState(false)
   // Mirrors the editor so the form view re-renders on every change.
   const [content, setContent] = useState('')
@@ -328,19 +334,11 @@ export default function CvPage({ id }: { id: string }) {
       )}
       <div className="workspace">
         <section className="pane">
-          <nav className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={leftTab === 'yaml'} onClick={() => setLeftTab('yaml')}>
-              <Code size={16} />
-              YAML
-            </button>
-            <button type="button" role="tab" aria-selected={leftTab === 'form'} onClick={() => setLeftTab('form')}>
-              <ListBullets size={16} />
-              Form
-            </button>
+          <Tabs idBase={tabsId} label="Editor" tabs={EDITOR_TABS} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && <EditorTools wrap={wrap} onWrap={toggleWrap} onFormat={format} />}
-          </nav>
+          </Tabs>
           {/* The editor stays mounted: it owns the document and its undo history. */}
-          <div className="editor-host" hidden={leftTab !== 'yaml'}>
+          <div className="editor-host" hidden={leftTab !== 'yaml'} {...tabPanel(tabsId, 'yaml')}>
             <YamlEditor
               key={docKey}
               initial={initial}
@@ -352,7 +350,9 @@ export default function CvPage({ id }: { id: string }) {
             />
           </div>
           {leftTab === 'form' && (
-            <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+            <div className="tab-panel" {...tabPanel(tabsId, 'form')}>
+              <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+            </div>
           )}
           {showProblems && diagnostics.length > 0 && (
             <div className="problems-panel" role="region" aria-label="Problems">
@@ -374,7 +374,7 @@ export default function CvPage({ id }: { id: string }) {
                 aria-expanded={showProblems}
                 onClick={() => setShowProblems((v) => !v)}
               >
-                {showProblems ? '▾' : '▸'} {problems.label}
+                <span aria-hidden>{showProblems ? '▾' : '▸'}</span> {problems.label}
                 {problems.errors > 0 && ' — preview paused'}
               </button>
             ) : (
@@ -385,50 +385,72 @@ export default function CvPage({ id }: { id: string }) {
           </footer>
         </section>
         <section className="pane preview">
-          <nav className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')}>
-              <Eye size={16} />
-              Preview
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'history'}
-              onClick={() => {
-                setTab('history')
-                setHistoryKey((k) => k + 1)
-              }}
-            >
-              <ClockCounterClockwise size={16} />
-              History
-              {cv.latest_version ? <span className="count">{cv.latest_version}</span> : null}
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'share'} onClick={() => setTab('share')}>
-              <LinkSimple size={16} />
-              Share
-            </button>
-          </nav>
-          {tab === 'share' && <SharePanel cvId={cv.id} locales={cv.locales} />}
+          <Tabs
+            idBase={tabsId}
+            label="Output"
+            tabs={[
+              {
+                id: 'preview',
+                label: (
+                  <>
+                    <Eye size={16} />
+                    Preview
+                  </>
+                ),
+              },
+              {
+                id: 'history',
+                label: (
+                  <>
+                    <ClockCounterClockwise size={16} />
+                    History
+                    {cv.latest_version ? <span className="count">{cv.latest_version}</span> : null}
+                  </>
+                ),
+              },
+              {
+                id: 'share',
+                label: (
+                  <>
+                    <LinkSimple size={16} />
+                    Share
+                  </>
+                ),
+              },
+            ]}
+            value={tab}
+            onChange={(t) => {
+              setTab(t)
+              if (t === 'history') setHistoryKey((k) => k + 1)
+            }}
+          />
+          {tab === 'share' && (
+            <div className="tab-panel" {...tabPanel(tabsId, 'share')}>
+              <SharePanel cvId={cv.id} locales={cv.locales} />
+            </div>
+          )}
           {tab === 'history' && (
-            <HistoryPanel
-              cvId={cv.id}
-              locale={cv.primary_locale}
-              draft={draftText}
-              refreshKey={historyKey}
-              draftSaved={state === 'saved'}
-              onRestore={onRestore}
-            />
+            <div className="tab-panel" {...tabPanel(tabsId, 'history')}>
+              <HistoryPanel
+                cvId={cv.id}
+                locale={cv.primary_locale}
+                draft={draftText}
+                refreshKey={historyKey}
+                draftSaved={state === 'saved'}
+                onRestore={onRestore}
+              />
+            </div>
           )}
-          <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} hidden={tab !== 'preview'}>
-            {preview.url ? (
-              <img src={preview.url} alt="CV preview" onLoad={preview.onLoad} />
-            ) : (
-              <p className="muted">Preparing preview…</p>
-            )}
+          <div className="tab-panel" hidden={tab !== 'preview'} {...tabPanel(tabsId, 'preview')}>
+            <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label="Preview">
+              {preview.url ? (
+                <img src={preview.url} alt="CV preview" onLoad={preview.onLoad} />
+              ) : (
+                <p className="muted">Preparing preview…</p>
+              )}
+            </div>
+            {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
           </div>
-          {tab === 'preview' && preview.errors.length > 0 && (
-            <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>
-          )}
           <footer className="pane-foot muted" title="api: YAML→Typst on the server · fonts · compile: Typst in the browser · svg · paint">
             {timings
               ? `preview ${ms(timings.last.total)} (api ${ms(timings.last.api)} · fonts ${ms(timings.last.fonts)} · compile ${ms(timings.last.compile)} · svg ${ms(timings.last.svg)} · paint ${ms(timings.last.paint)}) · median ${ms(timings.medianTotal)} over ${timings.n}`

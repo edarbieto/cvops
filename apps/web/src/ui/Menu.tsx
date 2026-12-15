@@ -1,8 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 /**
- * A button that opens a list of actions (Ink design system): Esc, a click outside or
- * choosing an item closes it; arrow keys move between items.
+ * A button that opens a list of actions (Ink design system): Esc, Tab, a click outside or
+ * choosing an item closes it; arrow keys, Home and End move between items. Choosing an
+ * item puts focus back on the button first, so a dialog the item opens returns it there.
  */
 export type MenuItem =
   | {
@@ -53,9 +54,14 @@ export default function Menu({ trigger, label, items, className, disabled, align
     setPlace({ top, left })
   }, [open, align])
 
+  // The list stays hidden until placed, and hidden items cannot take focus: wait for it.
+  const placed = open && place.visibility !== 'hidden'
+  useEffect(() => {
+    if (placed) list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
+  }, [placed])
+
   useEffect(() => {
     if (!open) return
-    list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -73,17 +79,32 @@ export default function Menu({ trigger, label, items, className, disabled, align
     }
   }, [open])
 
+  const focusTrigger = () => root.current?.querySelector<HTMLButtonElement>('button')?.focus()
+
   function onKeyDown(e: React.KeyboardEvent) {
+    if (!open) return
     if (e.key === 'Escape') {
       setOpen(false)
-      root.current?.querySelector<HTMLButtonElement>('button')?.focus()
+      focusTrigger()
       return
     }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    e.preventDefault()
+    // Tab leaves the menu: close it and let focus move on from the button.
+    if (e.key === 'Tab') {
+      focusTrigger()
+      setOpen(false)
+      return
+    }
     const all = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
     const at = all.indexOf(document.activeElement as HTMLButtonElement)
-    all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus()
+    const to =
+      e.key === 'ArrowDown' ? (at + 1) % all.length
+      : e.key === 'ArrowUp' ? (at + all.length - 1) % all.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? all.length - 1
+      : -1
+    if (to < 0) return
+    e.preventDefault()
+    all[to]?.focus()
   }
 
   return (
@@ -109,7 +130,7 @@ export default function Menu({ trigger, label, items, className, disabled, align
             'separator' in item ? (
               <div key={n} className="ink-menu-sep" role="separator" />
             ) : 'heading' in item ? (
-              <div key={n} className={`ink-menu-heading${item.plain ? ' plain' : ''}`}>
+              <div key={n} role="presentation" className={`ink-menu-heading${item.plain ? ' plain' : ''}`}>
                 {item.heading}
               </div>
             ) : (
@@ -120,6 +141,7 @@ export default function Menu({ trigger, label, items, className, disabled, align
                 className={item.danger ? 'danger-item' : undefined}
                 disabled={item.disabled}
                 onClick={() => {
+                  focusTrigger()
                   setOpen(false)
                   item.onSelect()
                 }}

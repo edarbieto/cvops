@@ -4,7 +4,8 @@ import { ToastContext, type Item, type ToastOptions } from './toasts'
 
 /**
  * Toasts report results (Ink design system): bottom-right, gone after 5 s; errors stay
- * until closed. `inverse` announces background work that finished.
+ * until closed; hovering or focusing one keeps it. `inverse` announces background work
+ * that finished.
  */
 const LIFETIME_MS = 5000
 const MAX_VISIBLE = 4
@@ -50,6 +51,8 @@ function ToastView({ item, onDismiss }: { item: Item; onDismiss: () => void }) {
       role={kind === 'error' ? 'alert' : 'status'}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <Icon size={16} className="ink-toast-icon" aria-hidden />
       <div className="ink-toast-text">

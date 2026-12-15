@@ -26,14 +26,18 @@ const readOnly = [
   }),
 ]
 
+const side = (name: string) => EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': `${name} (YAML, read-only)` })
+
 /** Side-by-side, read-only YAML diff; unchanged stretches are collapsed like `git diff`. */
 export default function DiffView({ before, after }: { before: string; after: string }) {
   const host = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const view = new MergeView({
       parent: host.current!,
-      a: { doc: before, extensions: readOnly },
-      b: { doc: after, extensions: readOnly },
+      // Read-only sides are not editable, so give each a Tab stop and a name: keyboard
+      // users can then scroll them.
+      a: { doc: before, extensions: [readOnly, side('Before')] },
+      b: { doc: after, extensions: [readOnly, side('After')] },
       collapseUnchanged: { margin: 3, minSize: 6 },
       gutter: true,
       highlightChanges: true,

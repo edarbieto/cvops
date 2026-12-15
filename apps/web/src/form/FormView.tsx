@@ -80,23 +80,26 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
   const field = (path: Path, label: string, kind: FieldKind = 'text') => {
     const key = pathKey(path)
     const msgs = errors.get(key)
+    const invalid = msgs ? true : undefined
     let control
     if (kind === 'list') {
       const raw = read(doc, path)
       const lines = Array.isArray(raw) ? raw.map((v) => String(v ?? '')) : []
       control = (
         <AutoTextarea
+          aria-invalid={invalid}
           value={lines.join('\n')}
           onChange={(e) => onChange(setStringList(text, path, e.target.value.split('\n')))}
         />
       )
     } else if (kind === 'long') {
       control = (
-        <AutoTextarea value={readText(doc, path)} onChange={(e) => onChange(setScalar(text, path, e.target.value))} />
+        <AutoTextarea aria-invalid={invalid} value={readText(doc, path)} onChange={(e) => onChange(setScalar(text, path, e.target.value))} />
       )
     } else {
       control = (
         <input
+          aria-invalid={invalid}
           value={readText(doc, path)}
           placeholder={kind === 'date' ? 'YYYY-MM, YYYY or present' : undefined}
           onChange={(e) => onChange(setScalar(text, path, e.target.value, { year: kind === 'date' }))}
