@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef } from 'react'
 import type { RenderDiagnostic } from '../api'
 import { toEditorDiagnostics } from './diagnostics'
+import { hangingIndent } from './hangingIndent'
 import { inkHighlighting } from './highlight'
 
 const theme = EditorView.theme({
@@ -94,7 +95,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
             if (u.docChanged) onChangeRef.current(u.state.doc.toString())
           }),
           theme,
-          wrapping.current.of(wrap ? EditorView.lineWrapping : []),
+          wrapping.current.of(wrap ? [EditorView.lineWrapping, hangingIndent] : []),
         ],
       }),
     })
@@ -116,7 +117,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    view.current?.dispatch({ effects: wrapping.current.reconfigure(wrap ? EditorView.lineWrapping : []) })
+    view.current?.dispatch({ effects: wrapping.current.reconfigure(wrap ? [EditorView.lineWrapping, hangingIndent] : []) })
   }, [wrap])
 
   useEffect(() => {
