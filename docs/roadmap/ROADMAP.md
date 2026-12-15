@@ -126,10 +126,10 @@ M4.0 so the strings are extracted once, from the redesigned screens. CV content
 translation (ADR-007) is a separate matter and does not change.
 
 - [x] ADR-012: i18n approach (a small in-house layer: TypeScript catalogues typed by the English one, plurals and formats through `Intl`, API error codes mapped in the web app)
-- [ ] Every user-facing string in a catalogue, including errors, empty states, dialogs, toasts and the public share viewer; dates, numbers and relative times through `Intl`
-- [ ] Interface language: browser preference on first visit, a picker on the account page, the choice kept per user (additive column); the login page and public viewer follow the browser
-- [ ] Catalogues for `en` and `es`; the other CV languages (de, fr, pt, it) later
-- [ ] CI check: no catalogue key missing in any language, no unused keys
+- [x] Every user-facing string in a catalogue, including errors, empty states, dialogs, toasts and the public share viewer; dates, numbers and relative times through `Intl`
+- [x] Interface language: browser preference on first visit, a picker on the account page, the choice kept per user (additive column); the login page and public viewer follow the browser
+- [x] Catalogues for `en` and `es`; the other CV languages (de, fr, pt, it) later
+- [x] CI check: no catalogue key missing in any language (the type checker), no unused keys (`scripts/i18n-unused.ts` in `pnpm lint`)
 
 **Done when:** every screen reads in English and Spanish with no English left in the
 Spanish interface, the language switches without a reload, and the maintainer approves.
