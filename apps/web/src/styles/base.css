@@ -112,7 +112,8 @@ button.ghost:hover:not(:disabled),
 .button.ghost:hover {
   background: var(--bg-subtle);
 }
-button.icon {
+button.icon,
+.button.icon {
   width: var(--control-h);
   padding: 0;
 }

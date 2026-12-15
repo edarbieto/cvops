@@ -1,3 +1,4 @@
+import { ArrowSquareOut, Copy, Eye, LinkSimple, Trash } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import {
   ApiError,
@@ -9,9 +10,10 @@ import {
   type ShareLink,
   type Version,
 } from './api'
+import { languageName } from './locales'
 import { useDialog } from './ui/dialogs'
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+import { dateTime, timeAgo } from './ui/time'
+import { useToast } from './ui/toasts'
 
 function message(err: unknown) {
   if (err instanceof ApiError && err.code === 'VERSION_NOT_FOUND') return 'Save a version in that language first.'
@@ -23,11 +25,11 @@ type Props = { cvId: string; locales: string[] }
 
 export default function SharePanel({ cvId, locales }: Props) {
   const dialog = useDialog()
+  const toast = useToast()
   const [links, setLinks] = useState<ShareLink[] | null>(null)
   const [versions, setVersions] = useState<Version[]>([])
   const [locale, setLocale] = useState(locales[0] ?? 'en')
   const [version, setVersion] = useState('latest')
-  const [copied, setCopied] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
 
@@ -57,9 +59,12 @@ export default function SharePanel({ cvId, locales }: Props) {
   }
 
   async function copy(link: ShareLink) {
-    await navigator.clipboard.writeText(link.url)
-    setCopied(link.id)
-    setTimeout(() => setCopied((c) => (c === link.id ? null : c)), 1500)
+    try {
+      await navigator.clipboard.writeText(link.url)
+      toast({ title: 'Link copied' })
+    } catch {
+      toast({ kind: 'error', title: 'Couldn’t copy', description: 'Select the link and copy it by hand.' })
+    }
   }
 
   const versionOptions = (current: number | null) => (
@@ -95,12 +100,13 @@ export default function SharePanel({ cvId, locales }: Props) {
           <select aria-label="Language to share" value={locale} onChange={(e) => setLocale(e.target.value)}>
             {locales.map((l) => (
               <option key={l} value={l}>
-                {l}
+                {languageName(l)}
               </option>
             ))}
           </select>
         )}
-        <button type="submit" disabled={versions.length === 0}>
+        <button type="submit" className="primary" disabled={versions.length === 0}>
+          <LinkSimple size={16} />
           Create link
         </button>
       </form>
@@ -111,9 +117,13 @@ export default function SharePanel({ cvId, locales }: Props) {
           <li key={l.id} className={l.enabled ? undefined : 'disabled'}>
             <div className="share-url">
               <input readOnly value={l.url} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" onClick={() => copy(l)} disabled={!l.enabled}>
-                {copied === l.id ? 'Copied' : 'Copy'}
+              <button type="button" onClick={() => void copy(l)} disabled={!l.enabled}>
+                <Copy size={16} />
+                Copy
               </button>
+              <a className="button icon" href={l.url} target="_blank" rel="noreferrer" title="Open" aria-label="Open the shared page" aria-disabled={!l.enabled}>
+                <ArrowSquareOut size={16} />
+              </a>
             </div>
             <div className="share-meta">
               <select
@@ -123,9 +133,9 @@ export default function SharePanel({ cvId, locales }: Props) {
               >
                 {versionOptions(l.version)}
               </select>
-              <span className="muted">
-                {l.locale} · {l.view_count} view{l.view_count === 1 ? '' : 's'} · since{' '}
-                {dateFormat.format(new Date(l.created_at))}
+              <span className="tag">{l.locale}</span>
+              <span className="muted small" title={dateTime(l.created_at)}>
+                <Eye size={12} /> {l.view_count} view{l.view_count === 1 ? '' : 's'} · created {timeAgo(l.created_at)}
               </span>
               <label className="share-toggle">
                 <input
@@ -137,7 +147,9 @@ export default function SharePanel({ cvId, locales }: Props) {
               </label>
               <button
                 type="button"
-                className="danger"
+                className="ghost sm icon remove"
+                aria-label="Delete link"
+                title="Delete link"
                 onClick={async () => {
                   const ok = await dialog.confirm({
                     title: 'Delete this link?',
@@ -148,7 +160,7 @@ export default function SharePanel({ cvId, locales }: Props) {
                   if (ok) act(() => deleteShareLink(l.id))
                 }}
               >
-                Delete
+                <Trash size={14} />
               </button>
             </div>
           </li>

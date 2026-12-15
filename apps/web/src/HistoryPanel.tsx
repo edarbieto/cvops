@@ -1,11 +1,21 @@
+import {
+  ArrowCounterClockwise,
+  ArrowRight,
+  Briefcase,
+  CircleNotch,
+  ClockCounterClockwise,
+  GitDiff,
+  Translate,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { getVersionContent, listVersions, type Version } from './api'
 import DiffView from './editor/DiffView'
 import ExportMenu from './ExportMenu'
 import { languageName, LANGUAGES } from './locales'
 import { navigate } from './router'
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+import Menu from './ui/Menu'
+import { dateTime, timeAgo } from './ui/time'
 
 type Props = {
   cvId: string
@@ -26,7 +36,7 @@ const go = (path: string) => (e: { preventDefault: () => void }) => {
   navigate(path)
 }
 
-/** A version's translations, each opening its editor, and a picker to start a new one. */
+/** A version's translations, each opening its editor, and a menu to start a new one. */
 function Translations({ cvId, version, base }: { cvId: string; version: Version; base: string }) {
   const path = (locale: string) => `/cvs/${cvId}/versions/${version.number}/${locale}`
   const have = new Set(version.locales.map((l) => l.locale))
@@ -39,7 +49,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
           <a
             key={l.locale}
             href={path(l.locale)}
-            className={`language-chip${l.translation_status === 'failed' ? ' failed' : ''}`}
+            className={`tag language-tag ${l.translation_status}`}
             title={`${languageName(l.locale)}: ${
               l.translation_status === 'pending'
                 ? 'translating…'
@@ -51,23 +61,26 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
             }`}
             onClick={go(path(l.locale))}
           >
+            {l.translation_status === 'pending' && <CircleNotch size={10} className="spin" />}
+            {l.translation_status === 'failed' && <WarningCircle size={10} />}
             {l.locale}
-            {l.translation_status === 'pending' ? ' …' : l.translation_status === 'failed' ? ' !' : ''}
           </a>
         ))}
       {missing.length > 0 && (
-        <select
-          aria-label={`Translate v${version.number}`}
-          value=""
-          onChange={(e) => e.target.value && navigate(path(e.target.value))}
-        >
-          <option value="">Translate…</option>
-          {missing.map((l) => (
-            <option key={l} value={l}>
-              {languageName(l)}
-            </option>
-          ))}
-        </select>
+        <Menu
+          className="ghost sm"
+          label={`Translate v${version.number}`}
+          trigger={
+            <>
+              <Translate size={14} />
+              Translate
+            </>
+          }
+          items={[
+            { heading: `Translate v${version.number} to` },
+            ...missing.map((l) => ({ label: languageName(l), hint: l, onSelect: () => navigate(path(l)) })),
+          ]}
+        />
       )}
     </span>
   )
@@ -110,7 +123,14 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
 
   if (error) return <p className="alert danger">{error}</p>
   if (!versions) return null
-  if (versions.length === 0) return <p className="muted history-empty">No versions yet. Use “Save version” to create v1.</p>
+  if (versions.length === 0)
+    return (
+      <div className="state history-empty">
+        <ClockCounterClockwise size={20} className="muted" />
+        <b>No versions yet</b>
+        <p className="muted">Use “Save version” to keep a snapshot you can compare, translate, send and restore.</p>
+      </div>
+    )
 
   const label = (s: Side) => (s === 'draft' ? 'Draft' : `v${s}`)
   // Restoring a version identical to the draft would change nothing.
@@ -124,10 +144,13 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
       <ol className="versions">
         {versions.map((v) => (
           <li key={v.number} className={left === v.number ? 'selected' : undefined}>
-            <button type="button" className="version-pick" onClick={() => setLeft(v.number)}>
-              <strong>v{v.number}</strong> {v.message}
-              <span className="muted">
-                {dateFormat.format(new Date(v.created_at))} · rendercv {v.engine_version}
+            <button type="button" className="version-pick" onClick={() => setLeft(v.number)} aria-pressed={left === v.number}>
+              <span className="tag">v{v.number}</span>
+              <span className="version-text">
+                <span className="version-message">{v.message}</span>
+                <span className="row-meta" title={dateTime(v.created_at)}>
+                  {timeAgo(v.created_at)} · rendercv {v.engine_version}
+                </span>
               </span>
             </button>
             <Translations cvId={cvId} version={v} base={locale} />
@@ -140,11 +163,13 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                   navigate(`/applications?cv_id=${cvId}`)
                 }}
               >
-                {v.applications} application{v.applications === 1 ? '' : 's'}
+                <Briefcase size={14} />
+                {v.applications}
               </a>
             )}
             {!sameAsDraft(v) && (
-              <button type="button" onClick={() => onRestore(v.number)} title="Copy this version into the draft">
+              <button type="button" className="ghost sm" onClick={() => onRestore(v.number)} title="Copy this version into the draft">
+                <ArrowCounterClockwise size={14} />
                 Restore
               </button>
             )}
@@ -152,6 +177,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
         ))}
       </ol>
       <div className="diff-bar">
+        <GitDiff size={16} className="muted" />
         Compare
         <select aria-label="Older side" value={String(left)} onChange={(e) => setLeft(pick(e.target.value))}>
           {options.map((o) => (
@@ -160,7 +186,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
             </option>
           ))}
         </select>
-        →
+        <ArrowRight size={14} className="muted" />
         <select aria-label="Newer side" value={String(right)} onChange={(e) => setRight(pick(e.target.value))}>
           {options.map((o) => (
             <option key={String(o)} value={String(o)}>
