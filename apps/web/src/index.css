@@ -67,34 +67,6 @@
 
 
 
-.new-cv {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-}
-.new-cv input {
-  flex: 1;
-}
-
-.cv-list {
-  list-style: none;
-  padding: 0;
-}
-.cv-list li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px solid var(--border);
-}
-.cv-list li.archived a {
-  opacity: 0.6;
-}
-.cv-list .actions {
-  margin-left: auto;
-  display: flex;
-  gap: 0.4rem;
-}
 
 .crumbs {
   margin-bottom: 0.5rem;
@@ -231,29 +203,7 @@
 .problems-empty {
   margin: 0.5rem 0;
 }
-.import-cv {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0 0 1.5rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-}
-.import-cv textarea {
-  min-height: 10rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8rem;
-}
-.import-cv .row {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.import-cv .row input[type='text'] {
-  flex: 1;
-  min-width: 12rem;
-}
-.import-cv .report {
+.panel .report {
   border: 1px solid var(--border);
   max-height: 16rem;
   overflow: auto;
@@ -393,44 +343,37 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0.75rem;
+  padding: var(--space-3);
 }
 .form-view fieldset {
   border: 1px solid var(--border);
-  margin: 0 0 0.75rem;
-  padding: 0.5rem 0.75rem 0.75rem;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
 }
 .form-view legend {
-  font-weight: 600;
-  padding: 0 0.25rem;
+  font-weight: var(--weight-semibold);
+  padding: 0 var(--space-1);
 }
 .form-view legend .muted {
   font-weight: normal;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
 }
 .form-view .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
 }
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  font-size: 0.85rem;
-}
-.field > span {
+.form-view .field > span {
   color: var(--fg-muted);
-  font-size: 0.75rem;
+}
+.form-view button.add {
+  margin-top: var(--space-2);
 }
 .field.long,
 .field.list {
   grid-column: 1 / -1;
 }
 .field textarea {
-  font: inherit;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
   resize: vertical;
 }
 .field.invalid input,
@@ -451,7 +394,7 @@
 }
 .entry {
   border-top: 1px dashed var(--border);
-  padding: 0.5rem 0;
+  padding: var(--space-2) 0;
 }
 .entry:first-of-type {
   border-top: none;
@@ -465,10 +408,16 @@
 .item-actions {
   margin-left: auto;
   display: flex;
-  gap: 0.25rem;
+  gap: 2px;
 }
 .item-actions button {
-  padding: 0.1rem 0.45rem;
+  color: var(--fg-muted);
+}
+.item-actions button:hover:not(:disabled) {
+  color: var(--fg);
+}
+.item-actions button.remove:hover {
+  color: var(--danger);
 }
 .form-msg {
   margin: 0.75rem;

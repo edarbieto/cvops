@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, Plus, Trash } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import type { RenderDiagnostic } from '../api'
 import {
@@ -115,14 +116,21 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
 
   const listControls = (listPath: Path, i: number, length: number) => (
     <span className="item-actions">
-      <button type="button" title="Move up" disabled={i === 0} onClick={() => onChange(moveItem(text, listPath, i, -1))}>
-        ↑
+      <button type="button" className="ghost sm icon" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => onChange(moveItem(text, listPath, i, -1))}>
+        <ArrowUp size={14} />
       </button>
-      <button type="button" title="Move down" disabled={i === length - 1} onClick={() => onChange(moveItem(text, listPath, i, 1))}>
-        ↓
+      <button
+        type="button"
+        className="ghost sm icon"
+        title="Move down"
+        aria-label="Move down"
+        disabled={i === length - 1}
+        onClick={() => onChange(moveItem(text, listPath, i, 1))}
+      >
+        <ArrowDown size={14} />
       </button>
-      <button type="button" title="Remove" className="danger" onClick={() => onChange(removeItem(text, listPath, i))}>
-        ✕
+      <button type="button" className="ghost sm icon remove" title="Remove" aria-label="Remove" onClick={() => onChange(removeItem(text, listPath, i))}>
+        <Trash size={14} />
       </button>
     </span>
   )
@@ -168,7 +176,8 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
               {listControls(networksPath, i, networks.length)}
             </div>
           ))}
-        <button type="button" onClick={() => onChange(addItem(text, networksPath, { network: 'GitHub', username: 'username' }))}>
+        <button type="button" className="sm add" onClick={() => onChange(addItem(text, networksPath, { network: 'GitHub', username: 'username' }))}>
+          <Plus size={14} />
           Add network
         </button>
       </fieldset>
@@ -208,8 +217,10 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
             })}
             <button
               type="button"
+              className="sm add"
               onClick={() => onChange(addItem(text, sectionPath, textSection ? 'New paragraph' : (sectionType?.template ?? { bullet: 'Bullet point' })))}
             >
+              <Plus size={14} />
               Add {textSection ? 'paragraph' : (sectionType?.kind.toLowerCase() ?? 'entry')}
             </button>
           </fieldset>

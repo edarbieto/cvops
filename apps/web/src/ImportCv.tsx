@@ -1,3 +1,4 @@
+import { Checks, FileArrowUp, UploadSimple } from '@phosphor-icons/react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, importCv, validateYaml, type RenderDiagnostic } from './api'
 import { countProblems } from './editor/diagnostics'
@@ -69,44 +70,39 @@ export default function ImportCv({ locales, onClose }: Props) {
 
   const problems = report && countProblems(report)
   return (
-    <form className="import-cv" onSubmit={onImport} aria-label="Import a rendercv YAML">
-      <div className="row">
-        <strong>Import a rendercv YAML</strong>
-        <input type="file" accept=".yaml,.yml,text/yaml,application/yaml" aria-label="YAML file" onChange={onFile} />
+    <form className="panel" onSubmit={onImport} aria-label="Import a rendercv YAML">
+      <div className="panel-head">
+        <h2>Import a rendercv YAML</h2>
+        <span className="muted small">Up to 256 KB. Errors can be fixed in the editor afterwards.</span>
       </div>
+      <label className="file-pick">
+        <FileArrowUp size={16} />
+        <span>Choose a .yaml file</span>
+        <input type="file" accept=".yaml,.yml,text/yaml,application/yaml" onChange={onFile} />
+      </label>
       <textarea
+        className="code-input"
         aria-label="YAML content"
         placeholder="…or paste the YAML here"
         value={content}
         onChange={(e) => setYaml(e.target.value)}
         spellCheck={false}
       />
-      <div className="row">
-        <input
-          type="text"
-          aria-label="Title"
-          placeholder="CV title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={200}
-          required
-        />
-        <select aria-label="Primary language" value={locale} onChange={(e) => setLocale(e.target.value)}>
-          {locales.map(([tag, name]) => (
-            <option key={tag} value={tag}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <button type="button" onClick={check} disabled={busy || !content.trim()}>
-          Check
-        </button>
-        <button type="submit" disabled={busy || !content.trim() || !title.trim()}>
-          {problems?.errors ? `Import with ${problems.errors} error${problems.errors === 1 ? '' : 's'}` : 'Import'}
-        </button>
-        <button type="button" onClick={onClose}>
-          Cancel
-        </button>
+      <div className="panel-row">
+        <label className="field grow">
+          <span>Title</span>
+          <input type="text" placeholder="CV title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
+        </label>
+        <label className="field">
+          <span>Base language</span>
+          <select value={locale} onChange={(e) => setLocale(e.target.value)}>
+            {locales.map(([tag, name]) => (
+              <option key={tag} value={tag}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {report && (
         <div className="report" role="region" aria-label="Validation report">
@@ -114,9 +110,22 @@ export default function ImportCv({ locales, onClose }: Props) {
         </div>
       )}
       {problems?.errors ? (
-        <p className="muted">The CV is imported as a draft; fix the errors in the editor before saving a version.</p>
+        <p className="muted small">The CV is imported as a draft; fix the errors in the editor before saving a version.</p>
       ) : null}
       {error && <p className="alert danger">{error}</p>}
+      <div className="panel-foot">
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="button" onClick={check} disabled={busy || !content.trim()}>
+          <Checks size={16} />
+          Check
+        </button>
+        <button type="submit" className="primary" disabled={busy || !content.trim() || !title.trim()}>
+          <UploadSimple size={16} />
+          {problems?.errors ? `Import with ${problems.errors} error${problems.errors === 1 ? '' : 's'}` : 'Import'}
+        </button>
+      </div>
     </form>
   )
 }

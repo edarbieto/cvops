@@ -1,4 +1,15 @@
-import { ArrowCounterClockwise, ArrowLeft, Check, DotsThree, PencilSimple } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise,
+  ArrowLeft,
+  Check,
+  ClockCounterClockwise,
+  Code,
+  DotsThree,
+  Eye,
+  LinkSimple,
+  ListBullets,
+  PencilSimple,
+} from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
@@ -296,9 +307,11 @@ export default function CvPage({ id }: { id: string }) {
         <section className="pane">
           <nav className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={leftTab === 'yaml'} onClick={() => setLeftTab('yaml')}>
+              <Code size={16} />
               YAML
             </button>
             <button type="button" role="tab" aria-selected={leftTab === 'form'} onClick={() => setLeftTab('form')}>
+              <ListBullets size={16} />
               Form
             </button>
           </nav>
@@ -347,6 +360,7 @@ export default function CvPage({ id }: { id: string }) {
         <section className="pane preview">
           <nav className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')}>
+              <Eye size={16} />
               Preview
             </button>
             <button
@@ -358,9 +372,12 @@ export default function CvPage({ id }: { id: string }) {
                 setHistoryKey((k) => k + 1)
               }}
             >
-              History{cv.latest_version ? ` (${cv.latest_version})` : ''}
+              <ClockCounterClockwise size={16} />
+              History
+              {cv.latest_version ? <span className="count">{cv.latest_version}</span> : null}
             </button>
             <button type="button" role="tab" aria-selected={tab === 'share'} onClick={() => setTab('share')}>
+              <LinkSimple size={16} />
               Share
             </button>
           </nav>
