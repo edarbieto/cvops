@@ -62,13 +62,13 @@ export default function PublicViewer({ token }: { token: string }) {
         </span>
         {share?.status === 'ready' && (
           <>
-            <span className="muted small">Shared CV</span>
+            <span className="muted small public-label">Shared CV</span>
             <span className="tag">v{share.version}</span>
             <span className="tag">{share.locale}</span>
             <span className="spacer" />
-            <a className="button primary" href={publicPdfUrl(token)} download>
+            <a className="button primary" href={publicPdfUrl(token)} download aria-label="Download PDF">
               <DownloadSimple size={16} />
-              Download PDF
+              <span className="public-download-verb">Download</span> PDF
             </a>
           </>
         )}

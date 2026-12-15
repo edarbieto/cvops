@@ -23,3 +23,20 @@
   background: var(--paper-bg);
   box-shadow: 0 1px 4px #0003;
 }
+/* Phones: the bar keeps brand, version, locale and the download on one line. */
+@media (max-width: 480px) {
+  .public-view .topbar {
+    padding: 0 var(--space-3);
+  }
+  .public-view .brand {
+    margin-right: var(--space-1);
+  }
+  .public-label,
+  .public-download-verb {
+    display: none;
+  }
+  .public-pages {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-2) var(--space-6);
+  }
+}

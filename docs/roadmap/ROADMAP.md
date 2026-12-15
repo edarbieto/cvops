@@ -108,14 +108,14 @@ options.
 - [x] Menus and popovers: export menu, "Translate…" picker, overflow menu for secondary header actions (rename, discard, delete)
 - [x] Screens: CV list, editor header and panes, history, translation page, applications, share panel, account, login and public viewer; empty, loading and error states
 - [x] Accessibility pass: keyboard navigation, focus order, contrast in both themes (axe-core WCAG 2.2 AA clean on every screen, light and dark; the public viewer only in its not-found state)
-- [ ] Responsive down to a laptop width; public share viewer also on phones
+- [x] Responsive down to a laptop width; public share viewer also on phones (no sideways scroll at 1024/1280/1366 nor at 640, i.e. 200% zoom; viewer and login at 375)
 
 **Done when:** no browser dialog is left, every screen follows the same tokens and
 components in light and dark, and the maintainer approves the screens in a demo.
 
 Progress 2026-12-15: every screen is on Ink and no browser dialog is left. Also landed
 along the way: colour-scheme favicon, canonical YAML layout with a format button and word
-wrap in the YAML pane, auto-growing form textareas. Left: the responsive pass and the demo.
+wrap in the YAML pane, auto-growing form textareas. Left: the demo.
 
 ## M4.1 — Web app i18n
 
