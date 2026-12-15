@@ -1,3 +1,19 @@
+import {
+  ArrowCounterClockwise,
+  ArrowLeft,
+  Check,
+  CircleNotch,
+  Code,
+  Copy,
+  DotsThree,
+  ListBullets,
+  PencilSimple,
+  Sparkle,
+  Translate,
+  Trash,
+  Warning,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
@@ -21,6 +37,7 @@ import { languageName, LANGUAGES } from './locales'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
+import Menu from './ui/Menu'
 import { useToast } from './ui/toasts'
 
 // How often a pending machine translation is checked (it takes about a minute).
@@ -220,7 +237,10 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   const back = (
     <a
+      className="button ghost icon"
       href={`/cvs/${cvId}`}
+      aria-label={`Back to ${cv.title}`}
+      title={cv.title}
       onClick={async (e) => {
         e.preventDefault()
         const leave =
@@ -229,11 +249,10 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         if (leave) navigate(`/cvs/${cvId}`)
       }}
     >
-      ← {cv.title}
+      <ArrowLeft size={16} />
     </a>
   )
   const name = languageName(locale)
-  const title = `v${number} · ${name}`
 
   if (locale === cv.primary_locale || !(locale in LANGUAGES)) {
     return (
@@ -253,27 +272,37 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
       <div className="cv-page">
         <div className="cv-head">
           {back}
-          <h1>{title}</h1>
+          <h1>{cv.title}</h1>
+          <span className="tag">v{number}</span>
+          <span className="tag solid">{locale}</span>
         </div>
-        <div className="translation-start">
+        <LanguageBar cvId={cvId} version={version} current={locale} primary={cv.primary_locale} />
+        <div className="state translation-start">
           {status === 'pending' ? (
-            <p role="status">Translating v{number} to {name}… This usually takes about a minute; you can leave this page.</p>
+            <>
+              <CircleNotch size={20} className="spin muted" />
+              <b role="status">Translating v{number} to {name}…</b>
+              <p className="muted">This usually takes about a minute; you can leave this page.</p>
+            </>
           ) : (
             <>
-              <p>
+              {status === 'failed' ? <WarningCircle size={20} className="danger-text" /> : <Translate size={20} className="muted" />}
+              <b>{status === 'failed' ? `The AI translation to ${name} failed` : `v${number} has no ${name} translation yet`}</b>
+              <p className="muted">
                 {status === 'failed'
-                  ? `The AI translation to ${name} failed: the AI service may be busy or out of quota. Try again later, or translate by hand.`
-                  : `v${number} has no ${name} translation yet.`}{' '}
-                Translations are made from saved versions; afterwards you edit them freely and save.
+                  ? 'The AI service may be busy or out of quota. Try again later, or translate by hand.'
+                  : 'Translations are made from saved versions; afterwards you edit them freely and save.'}
               </p>
-              <div className="actions">
+              <div className="page-actions">
                 {machine && (
                   <button type="button" className="primary" disabled={busy} onClick={() => onCreate('machine', status === 'failed')}>
+                    <Sparkle size={16} />
                     {status === 'failed' ? 'Try AI translation again' : 'Translate with AI'}
                   </button>
                 )}
                 <button type="button" disabled={busy} onClick={() => onCreate('copy', status === 'failed')}>
-                  Translate by hand (start from a copy)
+                  <PencilSimple size={16} />
+                  Translate by hand
                 </button>
               </div>
             </>
@@ -288,13 +317,23 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     <div className="cv-page">
       <div className="cv-head">
         {back}
-        <h1>{title}</h1>
-        <span className="muted">
-          {translation.origin === 'machine' ? `AI translation${translation.provider ? ` (${translation.provider})` : ''}` : 'translated by hand'}
+        <h1>{cv.title}</h1>
+        <span className="tag">v{number}</span>
+        <span className="tag solid">{locale}</span>
+        <span className="tag lower" title={translation.provider ? `Provider: ${translation.provider}` : undefined}>
+          {translation.origin === 'machine' ? (
+            <>
+              <Sparkle size={10} />
+              ai
+            </>
+          ) : (
+            'by hand'
+          )}
         </span>
-        <span className={`save-state${dirty ? ' pending' : ''}`} role="status">
+        <span className={`status ${dirty ? 'unsaved' : 'saved'}`} role="status">
           {dirty ? 'Unsaved changes' : 'Saved'}
         </span>
+        <span className="spacer" />
         <ExportMenu
           cvId={cvId}
           locale={locale}
@@ -305,22 +344,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             return !dirty
           }}
         />
-        {machine && (
-          <button type="button" disabled={busy} onClick={() => onCreate('machine', true)}>
-            Translate again with AI
-          </button>
-        )}
-        <button type="button" disabled={busy} onClick={() => onCreate('copy', true)}>
-          Start over
-        </button>
-        <button type="button" disabled={busy} onClick={onDelete}>
-          Delete
-        </button>
-        {dirty && (
-          <button type="button" disabled={busy} onClick={onDiscard}>
-            Discard changes
-          </button>
-        )}
         <button
           type="button"
           className="primary"
@@ -328,17 +351,34 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           title={problems.errors > 0 ? 'Fix the YAML errors first' : undefined}
           onClick={() => onSave()}
         >
+          <Check size={16} />
           Save translation
         </button>
+        <Menu
+          className="icon"
+          label="More actions"
+          disabled={busy}
+          trigger={<DotsThree size={16} weight="bold" />}
+          items={[
+            ...(machine
+              ? [{ label: 'Translate again with AI…', icon: <Sparkle size={16} />, onSelect: () => void onCreate('machine', true) }]
+              : []),
+            { label: 'Start over from a copy…', icon: <Copy size={16} />, onSelect: () => void onCreate('copy', true) },
+            { label: 'Discard changes…', icon: <ArrowCounterClockwise size={16} />, disabled: !dirty, onSelect: () => void onDiscard() },
+            { separator: true },
+            { label: 'Delete translation…', icon: <Trash size={16} />, danger: true, onSelect: () => void onDelete() },
+          ]}
+        />
       </div>
       {conflict !== null && (
         <div className="alert warning">
-          This translation was saved from another tab or device.{' '}
-          <button type="button" onClick={() => void act(loadTranslation)}>
-            Load theirs (discard mine)
-          </button>{' '}
-          <button type="button" onClick={() => onSave(conflict)}>
-            Keep mine (overwrite)
+          <Warning size={16} />
+          <span className="spacer">This translation was saved from another tab or device.</span>
+          <button type="button" className="sm" onClick={() => void act(loadTranslation)}>
+            Load theirs
+          </button>
+          <button type="button" className="sm" onClick={() => onSave(conflict)}>
+            Keep mine
           </button>
         </div>
       )}
@@ -347,9 +387,11 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         <section className="pane">
           <nav className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={leftTab === 'yaml'} onClick={() => setLeftTab('yaml')}>
+              <Code size={16} />
               YAML
             </button>
             <button type="button" role="tab" aria-selected={leftTab === 'form'} onClick={() => setLeftTab('form')}>
+              <ListBullets size={16} />
               Form
             </button>
           </nav>
@@ -430,15 +472,16 @@ export function LanguageBar({
           <a
             key={l.locale}
             href={href}
-            className={`language-chip${l.locale === current ? ' current' : ''}${l.translation_status === 'failed' ? ' failed' : ''}`}
+            className={`language-link${l.translation_status === 'failed' ? ' failed' : ''}`}
             aria-current={l.locale === current ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault()
               navigate(href)
             }}
           >
+            <span className="mono">{l.locale}</span>
             {languageName(l.locale)}
-            {l.locale === primary ? ' (base)' : status}
+            {l.locale === primary ? <span className="muted">base</span> : status && <span className="muted">{status.replace(' · ', '')}</span>}
           </a>
         )
       })}

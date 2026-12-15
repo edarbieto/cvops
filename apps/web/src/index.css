@@ -725,42 +725,43 @@
   border-color: var(--danger);
   color: var(--danger);
 }
-.language-chip {
-  display: inline-block;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--border);
-  font-size: 0.8rem;
-  text-decoration: none;
-  color: inherit;
-}
-.language-chip.current {
-  background: var(--bg-inverse);
-  border-color: var(--bg-inverse);
-  color: var(--fg-inverse);
-}
-.language-chip.failed {
-  border-color: var(--danger);
-  color: var(--danger);
-}
 .language-bar {
   display: flex;
-  gap: 0.4rem;
-  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.language-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--fg-muted);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+.language-link:hover {
+  color: var(--fg);
+}
+.language-link[aria-current='page'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+.language-link.failed {
+  color: var(--danger);
 }
 .translation-start {
   max-width: 40rem;
-  padding: 1rem 0;
+  margin: var(--space-6) auto 0;
 }
-.translation-start .actions {
-  display: flex;
-  gap: 0.5rem;
-}
-.save-state.pending {
-  color: inherit;
-  font-weight: 600;
+.danger-text {
+  color: var(--danger);
 }
 .cv-page:has(.language-bar) .workspace {
-  height: calc(100vh - 10.5rem);
+  height: calc(100vh - 11rem);
 }
 
 /* Account page */
