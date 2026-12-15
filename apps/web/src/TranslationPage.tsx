@@ -20,6 +20,7 @@ import FormView from './form/FormView'
 import { languageName, LANGUAGES } from './locales'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
+import { useDialog } from './ui/dialogs'
 
 // How often a pending machine translation is checked (it takes about a minute).
 const PENDING_POLL_MS = 3000
@@ -54,6 +55,7 @@ function errorText(err: unknown): string {
  * then edited freely. There is no draft: changes stay in this page until "Save".
  */
 export default function TranslationPage({ cvId, number, locale }: Props) {
+  const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
   const [version, setVersion] = useState<Version | null>(null)
   const [machine, setMachine] = useState(false)
@@ -176,10 +178,14 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     })
   }
 
-  function onCreate(method: 'machine' | 'copy', replace: boolean) {
+  async function onCreate(method: 'machine' | 'copy', replace: boolean) {
     if (replace) {
-      const what = method === 'machine' ? 'Translate the base content again with AI' : 'Start over from a copy of the base content'
-      if (!confirm(`${what}? This replaces the current translation${dirty ? ' and your unsaved changes' : ''}.`)) return
+      const ok = await dialog.confirm({
+        title: method === 'machine' ? 'Translate again with AI?' : 'Start over from a copy?',
+        body: `This replaces the current ${languageName(locale)} translation${dirty ? ' and your unsaved changes' : ''}.`,
+        confirmLabel: method === 'machine' ? 'Translate again' : 'Start over',
+      })
+      if (!ok) return
     }
     void act(async () => {
       const res = await createTranslation(cvId, number, locale, method, replace)
@@ -189,16 +195,23 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     })
   }
 
-  function onDelete() {
-    if (!confirm(`Delete the ${languageName(locale)} translation of v${number}?`)) return
+  async function onDelete() {
+    const ok = await dialog.confirm({
+      title: `Delete the ${languageName(locale)} translation of v${number}?`,
+      body: 'Version v' + number + ' itself stays. This cannot be undone.',
+      confirmLabel: 'Delete translation',
+      danger: true,
+    })
+    if (!ok) return
     void act(async () => {
       await deleteTranslation(cvId, number, locale)
       navigate(`/cvs/${cvId}`)
     })
   }
 
-  function onDiscard() {
-    if (!confirm('Discard your unsaved changes?')) return
+  async function onDiscard() {
+    const ok = await dialog.confirm({ title: 'Discard changes?', body: 'The translation goes back to its last save.', confirmLabel: 'Discard' })
+    if (!ok) return
     editorApi.current?.replace(saved)
   }
 
@@ -208,9 +221,12 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const back = (
     <a
       href={`/cvs/${cvId}`}
-      onClick={(e) => {
+      onClick={async (e) => {
         e.preventDefault()
-        if (!dirty || confirm('Leave without saving the translation?')) navigate(`/cvs/${cvId}`)
+        const leave =
+          !dirty ||
+          (await dialog.confirm({ title: 'Leave without saving?', body: 'Your changes to this translation are lost.', confirmLabel: 'Leave' }))
+        if (leave) navigate(`/cvs/${cvId}`)
       }}
     >
       ← {cv.title}

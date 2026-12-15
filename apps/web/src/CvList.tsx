@@ -3,12 +3,14 @@ import { createCv, deleteCv, listCvs, updateCv, type Cv } from './api'
 import ImportCv from './ImportCv'
 import { LANGUAGES } from './locales'
 import { navigate } from './router'
+import { useDialog } from './ui/dialogs'
 
 const LOCALES = Object.entries(LANGUAGES)
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export default function CvList() {
+  const dialog = useDialog()
   const [cvs, setCvs] = useState<Cv[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [title, setTitle] = useState('')
@@ -96,7 +98,16 @@ export default function CvList() {
               <button
                 type="button"
                 className="danger"
-                onClick={() => confirm(`Delete "${cv.title}" and all its data?`) && act(() => deleteCv(cv.id))}
+                onClick={async () => {
+                  const ok = await dialog.confirm({
+                    title: `Delete “${cv.title}”?`,
+                    body: 'Its draft, versions, translations and share links go too. Applications keep their PDFs. This cannot be undone.',
+                    confirmLabel: 'Delete CV',
+                    danger: true,
+                    typeToConfirm: cv.title,
+                  })
+                  if (ok) act(() => deleteCv(cv.id))
+                }}
               >
                 Delete
               </button>

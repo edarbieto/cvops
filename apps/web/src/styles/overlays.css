@@ -1,0 +1,115 @@
+/* Ink overlays: dialog and toasts (docs/design/system.html). */
+.ink-dialog {
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: var(--overlay-shadow);
+}
+.ink-dialog::backdrop {
+  background: var(--scrim);
+}
+.ink-dialog-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-2);
+}
+.ink-dialog-text {
+  color: var(--fg-muted);
+}
+.ink-dialog-text p {
+  margin: 0;
+}
+.ink-dialog .field {
+  display: grid;
+  gap: 6px;
+}
+.ink-dialog .field > span {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.ink-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.ink-toasts {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 1000;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: end;
+  pointer-events: none;
+}
+.ink-toast {
+  pointer-events: auto;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: min(360px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3);
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--overlay-shadow);
+  animation: ink-toast-in var(--slow) var(--ease);
+}
+.ink-toast.inverse {
+  background: var(--bg-inverse);
+  border-color: var(--bg-inverse);
+  color: var(--fg-inverse);
+}
+.ink-toast-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.ink-toast.error .ink-toast-icon {
+  color: var(--danger);
+}
+.ink-toast-text {
+  flex: 1;
+  min-width: 0;
+}
+.ink-toast-title {
+  font-weight: var(--weight-medium);
+}
+.ink-toast-desc {
+  font-size: var(--text-md);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.ink-toast.inverse .ink-toast-desc {
+  color: inherit;
+  opacity: 0.75;
+}
+.ink-toast-action {
+  all: unset;
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  color: inherit;
+}
+.ink-toast-action:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.ink-toast-close {
+  margin: -4px -4px 0 0;
+  color: inherit;
+  opacity: 0.6;
+}
+.ink-toast.inverse .ink-toast-close:hover {
+  background: transparent;
+  opacity: 1;
+}
+@keyframes ink-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

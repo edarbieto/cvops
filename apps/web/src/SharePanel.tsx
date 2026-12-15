@@ -9,6 +9,7 @@ import {
   type ShareLink,
   type Version,
 } from './api'
+import { useDialog } from './ui/dialogs'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
@@ -21,6 +22,7 @@ function message(err: unknown) {
 type Props = { cvId: string; locales: string[] }
 
 export default function SharePanel({ cvId, locales }: Props) {
+  const dialog = useDialog()
   const [links, setLinks] = useState<ShareLink[] | null>(null)
   const [versions, setVersions] = useState<Version[]>([])
   const [locale, setLocale] = useState(locales[0] ?? 'en')
@@ -136,7 +138,15 @@ export default function SharePanel({ cvId, locales }: Props) {
               <button
                 type="button"
                 className="danger"
-                onClick={() => confirm('Delete this link? It stops working for everyone.') && act(() => deleteShareLink(l.id))}
+                onClick={async () => {
+                  const ok = await dialog.confirm({
+                    title: 'Delete this link?',
+                    body: 'It stops working for everyone who has it. This cannot be undone.',
+                    confirmLabel: 'Delete link',
+                    danger: true,
+                  })
+                  if (ok) act(() => deleteShareLink(l.id))
+                }}
               >
                 Delete
               </button>

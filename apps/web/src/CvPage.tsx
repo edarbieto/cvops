@@ -20,6 +20,7 @@ import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
+import { useDialog } from './ui/dialogs'
 
 const AUTOSAVE_MS = 1000
 
@@ -36,6 +37,7 @@ const STATUS: Record<SaveState, string> = {
 const ms = (n: number) => `${Math.round(n)} ms`
 
 export default function CvPage({ id }: { id: string }) {
+  const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
   const [initial, setInitial] = useState<string | null>(null)
   const [docKey, setDocKey] = useState(0)
@@ -177,16 +179,28 @@ export default function CvPage({ id }: { id: string }) {
     }
   }
 
-  function onRestore(n: number) {
-    if (!cv || !confirm(`Replace the draft with v${n}? Your current draft is kept in history only if it was saved as a version.`)) return
+  async function onRestore(n: number) {
+    if (!cv) return
+    const ok = await dialog.confirm({
+      title: `Restore v${n} into the draft?`,
+      body: 'The draft is replaced. Unsaved edits are kept only if you saved them as a version.',
+      confirmLabel: `Restore v${n}`,
+    })
+    if (!ok) return
     void replaceDraft(
       () => restoreVersion(cv.id, n, revision.current),
       `Restored v${n} into the draft. Save a version to keep it.`,
     )
   }
 
-  function onDiscard() {
-    if (!cv || base.version === null || !confirm(`Discard all changes since v${base.version}?`)) return
+  async function onDiscard() {
+    if (!cv || base.version === null) return
+    const ok = await dialog.confirm({
+      title: 'Discard changes?',
+      body: `The draft goes back to v${base.version}. Your unsaved edits are lost.`,
+      confirmLabel: 'Discard',
+    })
+    if (!ok) return
     void replaceDraft(() => discardDraft(cv.id, revision.current), `Draft reset to v${base.version}.`)
   }
 
@@ -206,7 +220,7 @@ export default function CvPage({ id }: { id: string }) {
 
   async function rename() {
     if (!cv) return
-    const title = prompt('CV title', cv.title)?.trim()
+    const title = await dialog.prompt({ title: 'Rename CV', label: 'Title', initial: cv.title, confirmLabel: 'Rename', maxLength: 200 })
     if (title && title !== cv.title) setCv(await updateCv(cv.id, { title }))
   }
 

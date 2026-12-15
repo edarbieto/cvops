@@ -16,6 +16,7 @@ import {
 } from './api'
 import ExportMenu from './ExportMenu'
 import { navigate } from './router'
+import { useDialog } from './ui/dialogs'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
@@ -189,6 +190,7 @@ function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
 }
 
 export default function Applications() {
+  const dialog = useDialog()
   const params = new URLSearchParams(window.location.search)
   const [jobs, setJobs] = useState<JobDescription[] | null>(null)
   const [cvs, setCvs] = useState<Cv[]>([])
@@ -276,7 +278,13 @@ export default function Applications() {
   }
 
   async function remove(j: JobDescription) {
-    if (!confirm(`Delete the application to ${j.company}?`)) return
+    const ok = await dialog.confirm({
+      title: `Delete the application to ${j.company}?`,
+      body: 'Its notes and the PDF sent with it are deleted. This cannot be undone.',
+      confirmLabel: 'Delete application',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await deleteJob(j.id)
       reload()

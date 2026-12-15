@@ -7,11 +7,18 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/500.css'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/overlays.css'
 import './index.css'
 import App from './App.tsx'
+import { DialogProvider } from './ui/Dialog'
+import { ToastProvider } from './ui/Toast'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ToastProvider>
+      <DialogProvider>
+        <App />
+      </DialogProvider>
+    </ToastProvider>
   </StrictMode>,
 )
