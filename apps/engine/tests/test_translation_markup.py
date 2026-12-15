@@ -163,6 +163,7 @@ class _ChatStub(BaseHTTPRequestHandler):
     ``answer`` overrides the message content."""
 
     status = 200
+    failures = 0  # answer ``status`` this many times, then 200
     reject_schema = False
     answer: str | None = None
     requests: list[dict] = []
@@ -171,7 +172,8 @@ class _ChatStub(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         stub = type(self)
         stub.requests.append({"path": self.path, "auth": self.headers.get("Authorization"), **body})
-        if stub.status != 200 or (stub.reject_schema and "response_format" in body):
+        failing = stub.status != 200 and (stub.failures == 0 or len(stub.requests) <= stub.failures)
+        if failing or (stub.reject_schema and "response_format" in body):
             self.send_response(400 if stub.status == 200 else stub.status)
             self.end_headers()
             return
@@ -193,6 +195,7 @@ class _ChatStub(BaseHTTPRequestHandler):
 @pytest.fixture
 def chat_stub():
     _ChatStub.status, _ChatStub.reject_schema, _ChatStub.answer = 200, False, None
+    _ChatStub.failures = 0
     _ChatStub.requests = []
     server = HTTPServer(("127.0.0.1", 0), _ChatStub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -267,9 +270,29 @@ def test_openai_errors(chat_stub, status: int, retryable: bool) -> None:
     stub.status = status
 
     with pytest.raises(providers.ProviderError) as exc:
-        providers.OpenAICompatible(url, "m").translate(["a"], "en", "es")
+        providers.OpenAICompatible(url, "m", retry_delays=(0, 0)).translate(["a"], "en", "es")
 
     assert exc.value.retryable is retryable
+    # Only rate limits and overloads are sent again (here twice) before giving up.
+    assert len(stub.requests) == (3 if status in (429, 503) else 1)
+
+
+def test_openai_rides_out_a_short_rate_limit(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.status, stub.failures = 429, 2
+    llm = providers.OpenAICompatible(url, "m", retry_delays=(0, 0, 0))
+
+    assert llm.translate(["a"], "en", "es") == ["ES:a"]
+    assert len(stub.requests) == 3
+
+
+@pytest.mark.parametrize(
+    ("target", "example"),
+    [("es", "Desarrollé"), ("pt-BR", "Desenvolvi"), ("de", "Entwickelte"), ("fr", "Développé")],
+)
+def test_prompt_fixes_one_bullet_form_per_language(target: str, example: str) -> None:
+    assert example in providers._prompt("en", target, 3)
+    assert "in the form usual for tlh CVs" in providers._prompt("en", "tlh", 3)
 
 
 def test_openai_unreachable_is_retryable() -> None:

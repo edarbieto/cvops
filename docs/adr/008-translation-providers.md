@@ -61,11 +61,14 @@ task result (`untranslated`).
 The provider (`translation/providers.py`, standard library only) sends
 `TRANSLATION_BATCH_SIZE` texts (default 10) per request as a JSON array, with a CV
 translation prompt (translate titles, degrees, labels; keep proper nouns, technologies
-and tags; consistent impersonal style) and `temperature: 0`. It asks for structured
+and tags; one fixed form for achievement bullets per language, e.g. first-person
+preterite in Spanish, so separate batches agree) and `temperature: 0`. It asks for structured
 output (`response_format` with a JSON schema of exactly N strings); a server that answers
 400 to that is asked again without it, and the answer is parsed leniently (code fences,
 bare arrays). An answer with the wrong number of texts is split in halves down to single
-texts. HTTP 408/429/5xx, timeouts (`TRANSLATION_TIMEOUT_SECONDS`, default 300) and
+texts. HTTP 408/429/503 (rate limits and overloads of hosted APIs) are sent again in
+place after 5, 15 and 30 seconds, or the `Retry-After` the server gives (at most 60).
+Past that, HTTP 408/429/5xx, timeouts (`TRANSLATION_TIMEOUT_SECONDS`, default 300) and
 network errors are retried by the queue; other HTTP errors (auth, unknown model) fail the
 task. The translate task's lock timeout is 30 minutes (ADR-003) for slow CPU inference.
 

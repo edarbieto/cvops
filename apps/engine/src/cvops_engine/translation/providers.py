@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Protocol
@@ -48,10 +49,29 @@ _PROMPT = (
     "conferences), programming languages, technologies, acronyms and numbers.\n"
     '- Keep XML tags exactly as given: <b>, </b>, <i>, </i>, <a i="N">, </a>, <x i="N"/>. '
     "Translate the text inside them; never add, drop or change tags or attributes.\n"
-    "- Achievement bullets: use the impersonal style usual for {target} CVs, consistently.\n"
+    "- Achievement bullets: {bullets} Use this one form in every bullet.\n"
     "- Concise CV tone; no added words, no notes."
 )
+# One bullet form per language, so separate batches of one CV agree: models left to
+# "the usual style" mix verb forms, impersonal and nominal phrasing from batch to batch.
+_BULLETS = {
+    "en": "start with a verb in the past tense, without pronoun (Developed, Reduced).",
+    "es": "start with a verb in the first-person preterite, without pronoun (Desarrollé, Reduje).",
+    "pt": "start with a verb in the first-person preterite, without pronoun (Desenvolvi, Reduzi).",
+    "de": "start with a verb in the past tense, without pronoun (Entwickelte, Reduzierte).",
+    "fr": "start with a past participle, without pronoun or auxiliary (Développé, Réduit).",
+    "it": "start with a past participle, without pronoun or auxiliary (Sviluppato, Ridotto).",
+}
+_BULLETS_DEFAULT = "start each with a verb, in the form usual for {target} CVs."
 _JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
+
+
+def _prompt(source: str, target: str, n: int) -> str:
+    name = language_name(target)
+    bullets = _BULLETS.get(target.split("-")[0].lower(), _BULLETS_DEFAULT)
+    return _PROMPT.format(
+        source=language_name(source), target=name, n=n, bullets=bullets.format(target=name)
+    )
 
 
 def language_name(locale: str) -> str:
@@ -82,6 +102,7 @@ class OpenAICompatible:
         api_key: str = "",
         batch_size: int = 10,
         timeout: float = 300.0,
+        retry_delays: tuple[float, ...] = (5.0, 15.0, 30.0),
     ) -> None:
         if not base_url or not model:
             raise ValueError(
@@ -95,6 +116,7 @@ class OpenAICompatible:
         self._key = api_key
         self.batch_size = batch_size
         self.timeout = timeout
+        self._retry_delays = retry_delays
         self._structured = True
 
     def supports(self, locale: str) -> bool:
@@ -125,9 +147,7 @@ class OpenAICompatible:
             "messages": [
                 {
                     "role": "system",
-                    "content": _PROMPT.format(
-                        source=language_name(source), target=language_name(target), n=n
-                    ),
+                    "content": _prompt(source, target, n),
                 },
                 {"role": "user", "content": json.dumps(texts, ensure_ascii=False)},
             ],
@@ -153,7 +173,7 @@ class OpenAICompatible:
                 },
             }
         try:
-            data = self._post(body)
+            data = self._post_retrying(body)
         except urllib.error.HTTPError as exc:
             if exc.code == 400 and self._structured:
                 self._structured = False  # the server has no structured output
@@ -168,6 +188,19 @@ class OpenAICompatible:
                 f"the translation API is unreachable: {exc}", retryable=True
             ) from None
         return self._parse(data, n)
+
+    def _post_retrying(self, body: dict[str, Any]) -> Any:
+        """Rate limits and overloads (408, 429, 503) of hosted APIs usually pass in seconds:
+        the same request is sent again after a pause (``Retry-After`` when given, up to a
+        minute) instead of failing the whole task attempt."""
+        for delay in (*self._retry_delays, None):
+            try:
+                return self._post(body)
+            except urllib.error.HTTPError as exc:
+                if delay is None or exc.code not in (408, 429, 503):
+                    raise
+                time.sleep(_retry_after(exc) or delay)
+        raise AssertionError("unreachable")
 
     def _post(self, body: dict[str, Any]) -> Any:
         headers = {"Content-Type": "application/json"}
@@ -203,6 +236,14 @@ class OpenAICompatible:
         if len(texts) != n:
             raise _BadAnswer(f"{len(texts)} texts for {n}")
         return texts
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> float | None:
+    try:
+        seconds = float(exc.headers.get("Retry-After", ""))
+    except (TypeError, ValueError):
+        return None
+    return min(max(seconds, 0.0), 60.0)
 
 
 def from_env(env: dict[str, str] | None = None) -> TranslationProvider | None:
