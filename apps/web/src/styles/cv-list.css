@@ -1,0 +1,6 @@
+/* CV list: the import panel's validation report. */
+.panel .report {
+  border: 1px solid var(--border);
+  max-height: 16rem;
+  overflow: auto;
+}

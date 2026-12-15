@@ -1,0 +1,90 @@
+/* Applications page: filters, status table and form. */
+.app:has(.applications) {
+  max-width: 64rem;
+}
+.apps-filters {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+.search {
+  flex: 1;
+  min-width: 12rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+.search input {
+  flex: 1;
+  padding-left: 32px !important;
+}
+.apps-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--border);
+}
+.apps-table th {
+  text-align: left;
+  font: var(--weight-medium) var(--text-xs) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--border-strong);
+}
+.apps-table th,
+.apps-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.apps-table tbody tr:hover {
+  background: var(--bg-subtle);
+}
+.apps-table .row-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.apps-table .ext {
+  display: inline-flex;
+  color: var(--fg-muted);
+}
+.apps-table .ext:hover {
+  color: var(--fg);
+}
+.sent-with {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: 2px;
+}
+.apps-table .row-actions {
+  white-space: nowrap;
+  display: flex;
+  gap: var(--space-1);
+  justify-content: flex-end;
+  align-items: center;
+}
+.job-status {
+  height: var(--control-h-sm) !important;
+  font-size: var(--text-md) !important;
+}
+.job-status.offer {
+  color: var(--success);
+}
+.job-status.rejected,
+.job-status.withdrawn {
+  color: var(--fg-muted);
+}
+.job-form {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+.job-form .wide {
+  grid-column: 1 / -1;
+}

@@ -464,3 +464,28 @@ input[type='radio'] {
   padding: 2px 5px;
   border: 1px solid var(--border-strong);
 }
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.tabs button {
+  height: auto;
+  padding: 10px 0 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--fg-muted);
+}
+.tabs button:hover:not(:disabled) {
+  background: none;
+  color: var(--fg);
+}
+.tabs button[aria-selected='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}

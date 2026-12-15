@@ -1,0 +1,25 @@
+/* Public viewer of a share link. */
+.public-view .topbar {
+  gap: var(--space-2);
+}
+.public-view .brand {
+  margin-right: var(--space-3);
+}
+.public-pages {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  background: var(--bg-subtle);
+  min-height: calc(100vh - 50px);
+}
+.public-pages .state {
+  width: min(100%, 32rem);
+}
+.public-pages img {
+  width: min(100%, 52rem);
+  height: auto;
+  background: var(--paper-bg);
+  box-shadow: 0 1px 4px #0003;
+}

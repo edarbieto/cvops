@@ -1,0 +1,110 @@
+/* History panel: versions, their translations and applications, diff. */
+.history {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.history-empty {
+  margin: var(--space-4);
+}
+.versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 35%;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+}
+.versions li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.versions li:last-child {
+  border-bottom: 0;
+}
+.versions li:hover {
+  background: var(--bg-subtle);
+}
+.versions li.selected {
+  background: var(--bg-subtle);
+  box-shadow: inset 2px 0 0 var(--fg);
+}
+.version-pick {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+.version-pick:hover:not(:disabled) {
+  background: none;
+}
+.version-text {
+  display: grid;
+  min-width: 0;
+}
+.version-message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.versions li.selected .tag {
+  background: var(--bg-inverse);
+  border-color: var(--bg-inverse);
+  color: var(--fg-inverse);
+}
+.diff-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-md);
+  border-bottom: 1px solid var(--border);
+}
+.diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.diff-bar-end {
+  margin-left: auto;
+}
+.version-apps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--text-sm) var(--font-mono);
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+.version-apps:hover {
+  color: var(--fg);
+}
+.version-translations {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.language-tag {
+  text-decoration: none;
+}
+.language-tag:hover {
+  color: var(--fg);
+  border-color: var(--fg);
+}
+.language-tag.pending {
+  border-style: dashed;
+}
+.language-tag.failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}

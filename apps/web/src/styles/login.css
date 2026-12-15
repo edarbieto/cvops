@@ -1,0 +1,20 @@
+/* Login page. */
+.login {
+  max-width: 22rem;
+  margin: 15vh auto 0;
+  padding: 0 var(--space-4);
+}
+.login-brand {
+  margin-bottom: var(--space-6);
+}
+.login h1 {
+  margin: 0 0 var(--space-2);
+}
+.providers {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.providers .button {
+  height: 40px;
+}

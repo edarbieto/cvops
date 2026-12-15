@@ -1,0 +1,39 @@
+/* Translation page of a saved version (ADR-007). */
+.language-bar {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.language-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--fg-muted);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+.language-link:hover {
+  color: var(--fg);
+}
+.language-link[aria-current='page'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+.language-link.failed {
+  color: var(--danger);
+}
+.translation-start {
+  max-width: 40rem;
+  margin: var(--space-6) auto 0;
+}
+.danger-text {
+  color: var(--danger);
+}
+.cv-page:has(.language-bar) .workspace {
+  height: calc(100vh - 11rem);
+}

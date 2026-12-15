@@ -1,0 +1,81 @@
+/* Share panel: share links of a CV. */
+.share-panel {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow: auto;
+}
+.share-panel > .muted {
+  font-size: var(--text-md);
+  margin-top: 0;
+}
+.share-new {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.share-new select {
+  flex: 1;
+  min-width: 10rem;
+}
+.share-links {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+.share-links {
+  border: 1px solid var(--border);
+}
+.share-links:empty {
+  display: none;
+}
+.share-links li {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.share-links li:last-child {
+  border-bottom: 0;
+}
+.share-links li.disabled .share-url input {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.share-url {
+  display: flex;
+  gap: var(--space-2);
+}
+.share-url input {
+  flex: 1;
+  min-width: 0;
+  font: var(--text-md) var(--font-mono);
+}
+.share-url a[aria-disabled='true'] {
+  pointer-events: none;
+}
+.share-meta {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.share-meta select {
+  height: var(--control-h-sm);
+  font-size: var(--text-md);
+}
+.share-meta .small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.share-toggle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  font-size: var(--text-md);
+}
+.share-meta .remove:hover {
+  color: var(--danger);
+}

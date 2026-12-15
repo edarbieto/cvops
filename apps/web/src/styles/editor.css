@@ -1,0 +1,178 @@
+/* CV workspace: header, editor and preview side by side, problems list, YAML pane tools. */
+.cv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cv-head h1 {
+  font-size: var(--text-lg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* CV workspace: editor and preview side by side */
+.app:has(.cv-page) {
+  max-width: none;
+  padding: 0.75rem 1rem;
+}
+.cv-page .cv-head {
+  margin-bottom: 0.5rem;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  height: calc(100vh - 8.5rem);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.editor {
+  flex: 1;
+  min-height: 0;
+}
+.editor .cm-editor {
+  height: 100%;
+}
+.pane-foot {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane-foot .bad {
+  color: var(--danger);
+}
+.pane-foot .warn {
+  color: var(--warning);
+}
+.problems-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.problems-panel {
+  max-height: 30%;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+.problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+}
+.problems li > * {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.problems button {
+  cursor: pointer;
+}
+.problems button:hover {
+  background: var(--bg-subtle);
+}
+.problems .sev {
+  flex: none;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.problems .sev.error {
+  color: var(--danger);
+}
+.problems .sev.warning {
+  color: var(--warning);
+}
+.problems .where {
+  flex: none;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.problems .path {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.problems-empty {
+  margin: 0.5rem 0;
+}
+.paper-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+  background: var(--bg-subtle);
+  transition: opacity 0.15s;
+}
+.paper-scroll.stale {
+  opacity: 0.45;
+}
+.paper-scroll img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* The SVG draws each page as its own white sheet with a gap between them. */
+  filter: drop-shadow(0 1px 2px #0004);
+}
+.compile-errors {
+  margin: 0;
+  max-height: 8rem;
+  overflow: auto;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+}
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .pane {
+    height: 70vh;
+  }
+}
+.cv-page .alert {
+  margin: 0 0 0.5rem;
+}
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.editor-host[hidden] {
+  display: none;
+}
+.editor-tools {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+.tabs .editor-tools button {
+  font-size: var(--text-sm);
+}
+.tabs .editor-tools button[aria-pressed='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}

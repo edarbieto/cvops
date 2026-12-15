@@ -1,0 +1,75 @@
+/* App shell: page frame, top bar, brand, navigation and user menu. */
+.app {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 50px;
+  padding: 0 var(--space-4) 0 var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.logo {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-inverse);
+  color: var(--fg-inverse);
+  font: var(--weight-semibold) 10px var(--font-mono);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.user-name {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user img {
+  border-radius: 50%;
+}
+.spacer {
+  flex: 1;
+}
+.nav {
+  display: flex;
+  gap: 18px;
+  align-self: stretch;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  color: var(--fg-muted);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.nav a:hover {
+  color: var(--fg);
+}
+.nav a[aria-current='page'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}

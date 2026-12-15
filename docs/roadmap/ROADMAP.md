@@ -101,7 +101,7 @@ icons (regular weight). `docs/design/directions.html` and `ink.html` keep the ex
 options.
 
 - [x] Design tokens: colors, spacing, radius, typography and elevation as CSS variables, light and dark (`styles/tokens.css`); self-hosted fonts
-- [ ] Split the remaining screen styles in `index.css` by component (tokens, base controls and overlays already live in `styles/`)
+- [x] Styles split by component in `apps/web/src/styles/` (tokens, base controls, overlays, then one file per screen); `index.css` gone, pre-Ink rules nothing used dropped
 - [x] Base components: buttons (primary, secondary, danger, icon), inputs, selects, chips, tabs, cards, all with hover/focus/disabled states
 - [x] Dialog component (modal, focus trap, `Esc`, accessible title) replacing every `confirm()`/`prompt()`: delete CV, application, share link and translation; restore and discard; rename; leave with unsaved changes
 - [x] Notifications: toasts for results and errors instead of inline notices; inline alerts only for blocking states (conflicts)
@@ -115,8 +115,8 @@ components in light and dark, and the maintainer approves the screens in a demo.
 
 Progress 2026-12-15: every screen is on Ink and no browser dialog is left. Also landed
 along the way: colour-scheme favicon, canonical YAML layout with a format button and word
-wrap in the YAML pane, auto-growing form textareas. Left: the CSS split, the accessibility
-and responsive passes, and the demo.
+wrap in the YAML pane, auto-growing form textareas. Left: the accessibility and responsive
+passes, and the demo.
 
 ## M4.1 — Web app i18n
 

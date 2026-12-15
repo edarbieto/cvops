@@ -1,0 +1,41 @@
+/* Account page: profile, data export and account deletion. */
+.account {
+  max-width: 40rem;
+  display: grid;
+  gap: var(--space-4);
+}
+.account .panel {
+  margin: 0;
+}
+.account .panel > p {
+  margin: 0;
+}
+.profile {
+  display: flex !important;
+  align-items: center;
+  gap: var(--space-3);
+}
+.avatar {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.danger-zone {
+  border-color: var(--danger) !important;
+}
+.danger-zone h2 {
+  color: var(--danger);
+}
+.danger-zone form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.danger-zone code {
+  font: var(--text-sm) var(--font-mono);
+  color: var(--fg);
+}
