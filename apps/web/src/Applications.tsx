@@ -1,3 +1,4 @@
+import { ArrowSquareOut, Briefcase, Check, DotsThree, MagnifyingGlass, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ApiError,
@@ -15,10 +16,11 @@ import {
   type Version,
 } from './api'
 import ExportMenu from './ExportMenu'
+import { languageName } from './locales'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+import Menu from './ui/Menu'
+import { dateTime, timeAgo } from './ui/time'
 
 const ERRORS: Record<string, string> = {
   VERSION_REQUIRED: 'Pick the CV version and language you sent before moving past "saved".',
@@ -32,10 +34,6 @@ const ERRORS: Record<string, string> = {
 function message(err: unknown) {
   if (err instanceof ApiError && ERRORS[err.code]) return ERRORS[err.code]
   return err instanceof Error ? err.message : String(err)
-}
-
-function sentWith(j: JobDescription) {
-  return j.version === null ? 'no version yet' : `v${j.version} · ${j.locale}`
 }
 
 type Draft = {
@@ -65,6 +63,7 @@ function toDraft(j: JobDescription): Draft {
 }
 
 type FormProps = {
+  isNew: boolean
   cvs: Cv[]
   initial: Draft
   error: string | null
@@ -72,7 +71,7 @@ type FormProps = {
   onCancel: () => void
 }
 
-function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
+function JobForm({ isNew, cvs, initial, error, onSubmit, onCancel }: FormProps) {
   const [d, setD] = useState(initial)
   const [versions, setVersions] = useState<Version[]>([])
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((cur) => ({ ...cur, [k]: v }))
@@ -107,26 +106,29 @@ function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
 
   return (
     <form
-      className="job-form"
+      className="panel job-form"
       onSubmit={(e: FormEvent) => {
         e.preventDefault()
         onSubmit(d)
       }}
     >
-      <label>
-        Company
+      <div className="panel-head wide">
+        <h2>{isNew ? 'New application' : 'Edit application'}</h2>
+      </div>
+      <label className="field">
+        <span>Company</span>
         <input value={d.company} onChange={(e) => set('company', e.target.value)} maxLength={200} required />
       </label>
-      <label>
-        Job title
+      <label className="field">
+        <span>Job title</span>
         <input value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={200} required />
       </label>
-      <label className="wide">
-        Link to the posting
+      <label className="field wide">
+        <span>Link to the posting</span>
         <input type="url" value={d.url} onChange={(e) => set('url', e.target.value)} placeholder="https://…" />
       </label>
-      <label>
-        CV
+      <label className="field">
+        <span>CV</span>
         <select value={d.cv_id} onChange={(e) => pickCv(e.target.value)} required>
           <option value="" disabled>
             Choose a CV
@@ -138,8 +140,8 @@ function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
           ))}
         </select>
       </label>
-      <label>
-        Version sent
+      <label className="field">
+        <span>Version sent</span>
         <select value={d.version ?? ''} onChange={(e) => pickVersion(e.target.value)} disabled={!d.cv_id}>
           <option value="">Not sent yet</option>
           {versions.map((v) => (
@@ -149,19 +151,19 @@ function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
           ))}
         </select>
       </label>
-      <label>
-        Language
+      <label className="field">
+        <span>Language</span>
         <select value={d.locale} onChange={(e) => set('locale', e.target.value)} disabled={d.version === null}>
           {d.version === null && <option value="">—</option>}
           {locales.map((l) => (
             <option key={l} value={l}>
-              {l}
+              {languageName(l)}
             </option>
           ))}
         </select>
       </label>
-      <label>
-        Status
+      <label className="field">
+        <span>Status</span>
         <select value={d.status} onChange={(e) => set('status', e.target.value as JobStatus)}>
           {JOB_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -170,19 +172,22 @@ function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
           ))}
         </select>
       </label>
-      <label className="wide">
-        Job description
+      <label className="field wide">
+        <span>Job description</span>
         <textarea value={d.description} onChange={(e) => set('description', e.target.value)} rows={6} />
       </label>
-      <label className="wide">
-        Notes
+      <label className="field wide">
+        <span>Notes</span>
         <textarea value={d.notes} onChange={(e) => set('notes', e.target.value)} rows={3} />
       </label>
       {error && <p className="alert danger wide">{error}</p>}
-      <div className="wide actions">
-        <button type="submit">Save</button>
+      <div className="wide panel-foot">
         <button type="button" onClick={onCancel}>
           Cancel
+        </button>
+        <button type="submit" className="primary">
+          <Check size={16} />
+          {isNew ? 'Add application' : 'Save changes'}
         </button>
       </div>
     </form>
@@ -295,15 +300,24 @@ export default function Applications() {
 
   return (
     <div className="applications">
-      <div className="apps-head">
-        <h1>Applications</h1>
-        <button type="button" onClick={startNew} disabled={cvs.length === 0 || editing !== null}>
+      <div className="page-head">
+        <div>
+          <h1>Applications</h1>
+          {jobs && jobs.length > 0 && (
+            <p className="muted small">
+              {jobs.length} {jobs.length === 1 ? 'application' : 'applications'}
+            </p>
+          )}
+        </div>
+        <button type="button" className="primary" onClick={startNew} disabled={cvs.length === 0 || editing !== null}>
+          <Plus size={16} />
           New application
         </button>
       </div>
       {editing && (
         <JobForm
           key={editing.id ?? 'new'}
+          isNew={editing.id === null}
           cvs={cvs}
           initial={editing.draft}
           error={formError}
@@ -312,13 +326,16 @@ export default function Applications() {
         />
       )}
       <div className="apps-filters">
-        <input
+        <label className="search">
+          <MagnifyingGlass size={16} />
+          <input
           type="search"
           aria-label="Search company or title"
           placeholder="Search company or title"
           value={filter.q}
           onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))}
-        />
+          />
+        </label>
         <select
           aria-label="Filter by status"
           value={filter.status}
@@ -345,8 +362,24 @@ export default function Applications() {
         </select>
       </div>
       {error && <p className="alert danger">{error}</p>}
-      {cvs.length === 0 && jobs !== null && <p className="muted">Create a CV first, then track where you send it.</p>}
-      {jobs?.length === 0 && cvs.length > 0 && <p className="muted">No applications match.</p>}
+      {cvs.length === 0 && jobs !== null && (
+        <div className="state">
+          <Briefcase size={20} className="muted" />
+          <b>No CVs yet</b>
+          <p className="muted">Create a CV first, then track where you send it.</p>
+        </div>
+      )}
+      {jobs?.length === 0 && cvs.length > 0 && (
+        <div className="state">
+          <Briefcase size={20} className="muted" />
+          <b>{filter.q || filter.status || filter.cv_id ? 'No applications match' : 'No applications yet'}</b>
+          <p className="muted">
+            {filter.q || filter.status || filter.cv_id
+              ? 'Try another search or filter.'
+              : 'Keep track of each job you apply to and the exact CV version you sent.'}
+          </p>
+        </div>
+      )}
       {jobs && jobs.length > 0 && (
         <table className="apps-table">
           <thead>
@@ -362,14 +395,15 @@ export default function Applications() {
             {jobs.map((j) => (
               <tr key={j.id}>
                 <td>
-                  {j.url ? (
-                    <a href={j.url} target="_blank" rel="noopener noreferrer">
-                      {j.company}
-                    </a>
-                  ) : (
-                    j.company
-                  )}
-                  <div className="muted">{j.title}</div>
+                  <div className="row-title">
+                    {j.company}
+                    {j.url && (
+                      <a className="ext" href={j.url} target="_blank" rel="noopener noreferrer" aria-label={`Open the ${j.company} posting`}>
+                        <ArrowSquareOut size={14} />
+                      </a>
+                    )}
+                  </div>
+                  <div className="row-meta">{j.title}</div>
                 </td>
                 <td>
                   <a
@@ -381,12 +415,21 @@ export default function Applications() {
                   >
                     {j.cv_title}
                   </a>
-                  <div className="muted">{sentWith(j)}</div>
+                  <div className="sent-with">
+                    {j.version === null ? (
+                      <span className="muted small">not sent yet</span>
+                    ) : (
+                      <>
+                        <span className="tag">v{j.version}</span>
+                        <span className="tag">{j.locale}</span>
+                      </>
+                    )}
+                  </div>
                 </td>
                 <td>
                   <select
                     aria-label={`Status of ${j.company}`}
-                    className={`status ${j.status}`}
+                    className={`job-status ${j.status}`}
                     value={j.status}
                     onChange={(e) => changeStatus(j, e.target.value as JobStatus)}
                   >
@@ -397,25 +440,30 @@ export default function Applications() {
                     ))}
                   </select>
                 </td>
-                <td className="muted">{dateFormat.format(new Date(j.status_changed_at))}</td>
+                <td className="muted small" title={dateTime(j.status_changed_at)}>
+                  {timeAgo(j.status_changed_at)}
+                </td>
                 <td>
 <div className="row-actions">
-                  {j.version !== null && j.locale && (
-                    <ExportMenu cvId={j.cv_id} locale={j.locale} version={j.version} label={`Export v${j.version}`} />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFormError(null)
-                      setEditing({ id: j.id, draft: toDraft(j) })
-                    }}
-                    disabled={editing !== null}
-                  >
-                    Edit
-                  </button>
-                  <button type="button" className="danger" onClick={() => remove(j)}>
-                    Delete
-                  </button>
+                  {j.version !== null && j.locale && <ExportMenu cvId={j.cv_id} locale={j.locale} version={j.version} />}
+                  <Menu
+                    className="ghost icon"
+                    label={`Actions for ${j.company}`}
+                    trigger={<DotsThree size={16} weight="bold" />}
+                    items={[
+                      {
+                        label: 'Edit…',
+                        icon: <PencilSimple size={16} />,
+                        disabled: editing !== null,
+                        onSelect: () => {
+                          setFormError(null)
+                          setEditing({ id: j.id, draft: toDraft(j) })
+                        },
+                      },
+                      { separator: true },
+                      { label: 'Delete application…', icon: <Trash size={16} />, danger: true, onSelect: () => void remove(j) },
+                    ]}
+                  />
                 </div>
 </td>
               </tr>
