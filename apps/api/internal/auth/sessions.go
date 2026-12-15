@@ -29,6 +29,8 @@ type User struct {
 	Email       string
 	DisplayName string
 	AvatarURL   string
+	// UILocale is the interface language chosen on the account page; "" follows the browser.
+	UILocale string
 }
 
 type ctxKey struct{}
@@ -109,7 +111,7 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 				s.logger.WarnContext(r.Context(), "session touch", "error", err)
 			}
 		}
-		u := User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName.String, AvatarURL: row.AvatarUrl.String}
+		u := User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName.String, AvatarURL: row.AvatarUrl.String, UILocale: row.UiLocale.String}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	})
 }

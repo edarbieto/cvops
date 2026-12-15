@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"sort"
 	"strings"
 	"testing"
@@ -185,5 +186,54 @@ func TestDeleteAccount(t *testing.T) {
 	}](t, hs.api("GET", "/api/v1/cvs", ""), http.StatusOK)
 	if len(list.Items) != 0 {
 		t.Fatalf("new account has CVs: %v", list.Items)
+	}
+}
+
+func TestUpdateInterfaceLanguage(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	uiLocale := func(rec *httptest.ResponseRecorder) any {
+		t.Helper()
+		var me map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &me); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("me: %d %s", rec.Code, rec.Body)
+		}
+		v, ok := me["ui_locale"]
+		if !ok {
+			t.Fatalf("me has no ui_locale: %s", rec.Body)
+		}
+		return v
+	}
+
+	if v := uiLocale(hs.do("GET", "/api/v1/me", nil)); v != nil {
+		t.Fatalf("new account ui_locale = %v, want null", v)
+	}
+	if v := uiLocale(hs.api("PATCH", "/api/v1/me", `{"ui_locale":"es"}`)); v != "es" {
+		t.Fatalf("after PATCH es: %v", v)
+	}
+	if v := uiLocale(hs.do("GET", "/api/v1/me", nil)); v != "es" {
+		t.Fatalf("GET after PATCH es: %v", v)
+	}
+
+	for body, want := range map[string]string{
+		`{"ui_locale":"de"}`: "LOCALE_UNSUPPORTED", // a CV language, not an interface one
+		`{"ui_locale":"xx"}`: "LOCALE_UNSUPPORTED",
+		`{"ui_locale":5}`:    "REQUEST_INVALID",
+		`{}`:                 "REQUEST_INVALID",
+	} {
+		rec := hs.api("PATCH", "/api/v1/me", body)
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("PATCH %s: %d %s, want %s", body, rec.Code, rec.Body, want)
+		}
+	}
+	if rec := hs.do("PATCH", "/api/v1/me", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin PATCH: %d", rec.Code)
+	}
+	if v := uiLocale(hs.do("GET", "/api/v1/me", nil)); v != "es" {
+		t.Fatalf("rejected PATCHes changed ui_locale to %v", v)
+	}
+
+	if v := uiLocale(hs.api("PATCH", "/api/v1/me", `{"ui_locale":null}`)); v != nil {
+		t.Fatalf("after PATCH null: %v", v)
 	}
 }

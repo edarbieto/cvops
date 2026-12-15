@@ -47,3 +47,6 @@ DELETE FROM sessions WHERE token_hash = $1;
 
 -- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions WHERE expires_at <= now();
+
+-- name: SetUserUILocale :exec
+UPDATE users SET ui_locale = $2, updated_at = now() WHERE id = $1;

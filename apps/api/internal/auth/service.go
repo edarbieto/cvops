@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 
 	"github.com/google/uuid"
@@ -269,13 +270,53 @@ func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 	for _, i := range ids {
 		out = append(out, identity{Provider: i.Provider, Email: i.Email.String})
 	}
+	var uiLocale any // null follows the browser
+	if u.UILocale != "" {
+		uiLocale = u.UILocale
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"id":           u.ID,
 		"email":        u.Email,
 		"display_name": u.DisplayName,
 		"avatar_url":   u.AvatarURL,
+		"ui_locale":    uiLocale,
 		"identities":   out,
 	})
+}
+
+// UILocales are the interface languages of the web app (ADR-012; also the CHECK on
+// users.ui_locale and the web app's catalogues).
+var UILocales = []string{"en", "es"}
+
+// HandleUpdateMe: PATCH /api/v1/me {ui_locale}. ui_locale is one of UILocales, or null
+// to follow the browser; the field must be present. → 200 with the GET /me body.
+func (s *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) {
+	u, _ := UserFrom(r.Context())
+	var req struct {
+		UILocale json.RawMessage `json:"ui_locale"`
+	}
+	if !httpx.DecodeJSON(w, r, 4<<10, &req) {
+		return
+	}
+	var locale *string
+	if len(req.UILocale) == 0 || json.Unmarshal(req.UILocale, &locale) != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "ui_locale must be a language code or null")
+		return
+	}
+	if locale != nil && !slices.Contains(UILocales, *locale) {
+		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "LOCALE_UNSUPPORTED",
+			"unsupported interface language", map[string]any{"supported": UILocales})
+		return
+	}
+	u.UILocale = ""
+	if locale != nil {
+		u.UILocale = *locale
+	}
+	if err := s.q.SetUserUILocale(r.Context(), dbgen.SetUserUILocaleParams{ID: u.ID, UiLocale: text(u.UILocale)}); err != nil {
+		s.internalError(w, r, "set ui locale", err)
+		return
+	}
+	s.HandleMe(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 }
 
 func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }

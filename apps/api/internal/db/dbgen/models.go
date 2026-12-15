@@ -159,4 +159,5 @@ type User struct {
 	AvatarUrl   pgtype.Text
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	UiLocale    pgtype.Text
 }

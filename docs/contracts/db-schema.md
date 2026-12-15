@@ -44,6 +44,7 @@ erDiagram
 | email | text | NOT NULL, UNIQUE (lower) | Verified email from IdP |
 | display_name | text | | |
 | avatar_url | text | | |
+| ui_locale | text | CHECK in (`en`, `es`) | Interface language chosen on the account page; NULL follows the browser (ADR-012) |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
 ### identities

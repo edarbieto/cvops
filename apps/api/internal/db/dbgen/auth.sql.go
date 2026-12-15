@@ -62,7 +62,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, display_name, avatar_url)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, display_name, avatar_url, created_at, updated_at
+RETURNING id, email, display_name, avatar_url, created_at, updated_at, ui_locale
 `
 
 type CreateUserParams struct {
@@ -87,6 +87,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UiLocale,
 	)
 	return i, err
 }
@@ -113,7 +114,7 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, s.expires_at AS session_expires_at, s.last_seen_at AS session_last_seen_at
+SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.ui_locale, s.expires_at AS session_expires_at, s.last_seen_at AS session_last_seen_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
@@ -126,6 +127,7 @@ type GetSessionUserRow struct {
 	AvatarUrl         pgtype.Text
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	UiLocale          pgtype.Text
 	SessionExpiresAt  time.Time
 	SessionLastSeenAt time.Time
 }
@@ -140,6 +142,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UiLocale,
 		&i.SessionExpiresAt,
 		&i.SessionLastSeenAt,
 	)
@@ -147,7 +150,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at
+SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.ui_locale
 FROM users u
 JOIN identities i ON i.user_id = u.id
 WHERE i.provider = $1 AND i.subject = $2
@@ -168,6 +171,7 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UiLocale,
 	)
 	return i, err
 }
@@ -202,6 +206,20 @@ func (q *Queries) ListIdentitiesByUser(ctx context.Context, userID uuid.UUID) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const setUserUILocale = `-- name: SetUserUILocale :exec
+UPDATE users SET ui_locale = $2, updated_at = now() WHERE id = $1
+`
+
+type SetUserUILocaleParams struct {
+	ID       uuid.UUID
+	UiLocale pgtype.Text
+}
+
+func (q *Queries) SetUserUILocale(ctx context.Context, arg SetUserUILocaleParams) error {
+	_, err := q.db.Exec(ctx, setUserUILocale, arg.ID, arg.UiLocale)
+	return err
 }
 
 const touchSession = `-- name: TouchSession :exec
