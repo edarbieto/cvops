@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v4 — Last updated: 2026-12-15
+> Status: v5 — Last updated: 2026-12-15
 
 ## Working agreement
 
@@ -26,7 +26,7 @@ UI decisions.
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
-| **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | Next |
+| **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | In progress |
 | **M4.1** | Web app i18n: the interface in English and Spanish, switchable | Planned |
 | **M4.2** | Locales & launch: translations of saved versions, self-host package | In progress |
 
@@ -49,14 +49,14 @@ share link uses it; amends ADR-006).
 - [x] Engine image ships vendored Typst packages and theme fonts; no registry access at runtime 🔒
 - [x] CI: `make lint test` on push
 - [x] Migrations `users`, `identities`, `sessions`; migrations run on API start
-- [x] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒 (GitHub verified end to end; Google verification moved to M4)
+- [x] Google (OIDC) + GitHub (OAuth2) login, cookie sessions, `SIGNUP_MODE`, `GET /me`, logout 🔒 (GitHub verified end to end; Google verification moved to M4.2)
 - [x] Web: login page, authenticated shell, logout
 
 **Done when:** from a fresh clone, `make dev` starts everything and both providers log in
 to an empty dashboard.
 
 ✅ Closed 2026-11-30: GitHub sign-in verified end to end. Google needs an HTTPS redirect
-URI, so its live check moves to M4 together with the HTTPS self-host guide.
+URI, so its live check moves to M4.2 together with the HTTPS self-host guide.
 
 ## M2 — Editor & history ✅
 
@@ -100,17 +100,23 @@ monochrome, radius 0, true-black dark theme, IBM Plex Sans + JetBrains Mono, Pho
 icons (regular weight). `docs/design/directions.html` and `ink.html` keep the explored
 options.
 
-- [ ] Design tokens: colors, spacing, radius, typography and elevation as CSS variables, light and dark; one `index.css` split by component
-- [ ] Base components: buttons (primary, secondary, danger, icon), inputs, selects, chips, tabs, cards, all with hover/focus/disabled states
-- [ ] Dialog component (modal, focus trap, `Esc`, accessible title) replacing every `confirm()`/`prompt()`: delete CV, application, share link and translation; restore and discard; rename; leave with unsaved changes
-- [ ] Notifications: toasts for results and errors instead of inline notices; inline alerts only for blocking states (conflicts)
-- [ ] Menus and popovers: export menu, "Translate…" picker, overflow menu for secondary header actions (rename, discard, delete)
-- [ ] Screens: CV list, editor header and panes, history, translation page, applications, share panel, account, login and public viewer; empty, loading and error states
+- [x] Design tokens: colors, spacing, radius, typography and elevation as CSS variables, light and dark (`styles/tokens.css`); self-hosted fonts
+- [ ] Split the remaining screen styles in `index.css` by component (tokens, base controls and overlays already live in `styles/`)
+- [x] Base components: buttons (primary, secondary, danger, icon), inputs, selects, chips, tabs, cards, all with hover/focus/disabled states
+- [x] Dialog component (modal, focus trap, `Esc`, accessible title) replacing every `confirm()`/`prompt()`: delete CV, application, share link and translation; restore and discard; rename; leave with unsaved changes
+- [x] Notifications: toasts for results and errors instead of inline notices; inline alerts only for blocking states (conflicts)
+- [x] Menus and popovers: export menu, "Translate…" picker, overflow menu for secondary header actions (rename, discard, delete)
+- [x] Screens: CV list, editor header and panes, history, translation page, applications, share panel, account, login and public viewer; empty, loading and error states
 - [ ] Accessibility pass: keyboard navigation, focus order, contrast in both themes
 - [ ] Responsive down to a laptop width; public share viewer also on phones
 
 **Done when:** no browser dialog is left, every screen follows the same tokens and
 components in light and dark, and the maintainer approves the screens in a demo.
+
+Progress 2026-12-15: every screen is on Ink and no browser dialog is left. Also landed
+along the way: colour-scheme favicon, canonical YAML layout with a format button and word
+wrap in the YAML pane, auto-growing form textareas. Left: the CSS split, the accessibility
+and responsive passes, and the demo.
 
 ## M4.1 — Web app i18n
 
