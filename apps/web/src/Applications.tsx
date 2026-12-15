@@ -388,7 +388,9 @@ export default function Applications() {
               <th>CV sent</th>
               <th>Status</th>
               <th>Since</th>
-              <th />
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
