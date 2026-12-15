@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/i18n-unused.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },
