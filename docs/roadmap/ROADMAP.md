@@ -125,7 +125,7 @@ The interface is English-only, with strings written inline in each screen. It co
 M4.0 so the strings are extracted once, from the redesigned screens. CV content
 translation (ADR-007) is a separate matter and does not change.
 
-- [ ] ADR: i18n approach (library or a small in-house layer, message format with plurals, one catalogue per language, how API error codes map to messages)
+- [x] ADR-012: i18n approach (a small in-house layer: TypeScript catalogues typed by the English one, plurals and formats through `Intl`, API error codes mapped in the web app)
 - [ ] Every user-facing string in a catalogue, including errors, empty states, dialogs, toasts and the public share viewer; dates, numbers and relative times through `Intl`
 - [ ] Interface language: browser preference on first visit, a picker on the account page, the choice kept per user (additive column); the login page and public viewer follow the browser
 - [ ] Catalogues for `en` and `es`; the other CV languages (de, fr, pt, it) later
