@@ -44,9 +44,9 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
               l.translation_status === 'pending'
                 ? 'translating…'
                 : l.translation_status === 'failed'
-                  ? 'machine translation failed'
+                  ? 'AI translation failed'
                   : l.origin === 'machine'
-                    ? 'machine translation'
+                    ? 'AI translation'
                     : 'translated by hand'
             }`}
             onClick={go(path(l.locale))}

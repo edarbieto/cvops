@@ -46,7 +46,9 @@ _PROMPT = (
     "- Translate everything a {target} reader would expect translated: job titles, degree "
     "and field names, section titles, skill labels and descriptions, award and talk titles.\n"
     "- Keep unchanged only proper nouns (people, companies, universities, products, "
-    "conferences), programming languages, technologies, acronyms and numbers.\n"
+    "conferences), programming languages, technologies, acronyms and numbers, and the "
+    "English tech terms {target} professionals use as they are (backend, pipeline, "
+    "framework, deploy).\n"
     '- Keep XML tags exactly as given: <b>, </b>, <i>, </i>, <a i="N">, </a>, <x i="N"/>. '
     "Translate the text inside them; never add, drop or change tags or attributes.\n"
     "- Achievement bullets: {bullets} Use this one form in every bullet.\n"
@@ -197,9 +199,20 @@ class OpenAICompatible:
             try:
                 return self._post(body)
             except urllib.error.HTTPError as exc:
-                if delay is None or exc.code not in (408, 429, 503):
+                if exc.code not in (408, 429, 503):
                     raise
-                time.sleep(_retry_after(exc) or delay)
+                wait = _retry_after(exc)
+                if wait is not None and wait > _MAX_WAIT:
+                    # A quota that frees up in hours (a free tier's daily requests): retrying
+                    # the task in minutes only burns its attempts.
+                    raise ProviderError(
+                        f"the translation API's quota is used up; it frees up in about "
+                        f"{_duration(wait)}",
+                        retryable=False,
+                    ) from None
+                if delay is None:
+                    raise
+                time.sleep(delay if wait is None else wait)
         raise AssertionError("unreachable")
 
     def _post(self, body: dict[str, Any]) -> Any:
@@ -238,12 +251,27 @@ class OpenAICompatible:
         return texts
 
 
+_MAX_WAIT = 60.0
+_RETRY_DELAY = re.compile(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"')
+
+
 def _retry_after(exc: urllib.error.HTTPError) -> float | None:
+    """Seconds the server asks to wait: the ``Retry-After`` header, or the ``retryDelay``
+    of a Google API error body (Gemini sends no header)."""
     try:
-        seconds = float(exc.headers.get("Retry-After", ""))
-    except (TypeError, ValueError):
+        return max(float(exc.headers.get("Retry-After", "")), 0.0)
+    except (TypeError, ValueError, AttributeError):
+        pass
+    try:
+        match = _RETRY_DELAY.search(exc.read(65536).decode("utf-8", "replace"))
+    except OSError:
         return None
-    return min(max(seconds, 0.0), 60.0)
+    return float(match.group(1)) if match else None
+
+
+def _duration(seconds: float) -> str:
+    hours = seconds / 3600
+    return f"{hours:.0f} h" if hours >= 1 else f"{seconds / 60:.0f} min"
 
 
 def from_env(env: dict[str, str] | None = None) -> TranslationProvider | None:

@@ -164,6 +164,7 @@ class _ChatStub(BaseHTTPRequestHandler):
 
     status = 200
     failures = 0  # answer ``status`` this many times, then 200
+    error_body = b""
     reject_schema = False
     answer: str | None = None
     requests: list[dict] = []
@@ -175,7 +176,9 @@ class _ChatStub(BaseHTTPRequestHandler):
         failing = stub.status != 200 and (stub.failures == 0 or len(stub.requests) <= stub.failures)
         if failing or (stub.reject_schema and "response_format" in body):
             self.send_response(400 if stub.status == 200 else stub.status)
+            self.send_header("Content-Length", str(len(stub.error_body)))
             self.end_headers()
+            self.wfile.write(stub.error_body)
             return
         texts = json.loads(body["messages"][1]["content"])
         content = stub.answer
@@ -195,7 +198,7 @@ class _ChatStub(BaseHTTPRequestHandler):
 @pytest.fixture
 def chat_stub():
     _ChatStub.status, _ChatStub.reject_schema, _ChatStub.answer = 200, False, None
-    _ChatStub.failures = 0
+    _ChatStub.failures, _ChatStub.error_body = 0, b""
     _ChatStub.requests = []
     server = HTTPServer(("127.0.0.1", 0), _ChatStub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -284,6 +287,19 @@ def test_openai_rides_out_a_short_rate_limit(chat_stub) -> None:
 
     assert llm.translate(["a"], "en", "es") == ["ES:a"]
     assert len(stub.requests) == 3
+
+
+def test_openai_fails_at_once_when_the_quota_frees_up_in_hours(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.status = 429
+    stub.error_body = b'[{"error": {"code": 429, "details": [{"retryDelay": "51191s"}]}}]'
+    llm = providers.OpenAICompatible(url, "m", retry_delays=(0, 0))
+
+    with pytest.raises(providers.ProviderError) as exc:
+        llm.translate(["a"], "en", "es")
+
+    assert not exc.value.retryable and "about 14 h" in str(exc.value)
+    assert len(stub.requests) == 1
 
 
 @pytest.mark.parametrize(

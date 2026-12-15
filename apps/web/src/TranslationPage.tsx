@@ -30,7 +30,7 @@ const STATUS_TEXT: Record<Translation['translation_status'], string> = {
   none: '',
   pending: 'Translating…',
   done: '',
-  failed: 'Machine translation failed',
+  failed: 'AI translation failed',
 }
 
 function errorText(err: unknown): string {
@@ -39,11 +39,11 @@ function errorText(err: unknown): string {
     case 'CV_INVALID':
       return 'Fix the YAML errors before saving.'
     case 'TRANSLATION_QUOTA_EXCEEDED':
-      return 'Your monthly machine-translation quota is used up. You can still translate by hand.'
+      return 'Your monthly AI-translation quota is used up. You can still translate by hand.'
     case 'TRANSLATION_IN_USE':
       return 'This translation was sent with a job application or is shared, so it cannot change.'
     case 'TRANSLATION_DISABLED':
-      return 'Machine translation is turned off on this instance.'
+      return 'AI translation is turned off on this instance.'
     default:
       return err.message
   }
@@ -178,7 +178,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   function onCreate(method: 'machine' | 'copy', replace: boolean) {
     if (replace) {
-      const what = method === 'machine' ? 'Translate the base content again by machine' : 'Start over from a copy of the base content'
+      const what = method === 'machine' ? 'Translate the base content again with AI' : 'Start over from a copy of the base content'
       if (!confirm(`${what}? This replaces the current translation${dirty ? ' and your unsaved changes' : ''}.`)) return
     }
     void act(async () => {
@@ -247,14 +247,14 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             <>
               <p>
                 {status === 'failed'
-                  ? `The machine translation to ${name} failed.`
+                  ? `The AI translation to ${name} failed: the AI service may be busy or out of quota. Try again later, or translate by hand.`
                   : `v${number} has no ${name} translation yet.`}{' '}
                 Translations are made from saved versions; afterwards you edit them freely and save.
               </p>
               <div className="actions">
                 {machine && (
                   <button type="button" className="primary" disabled={busy} onClick={() => onCreate('machine', status === 'failed')}>
-                    {status === 'failed' ? 'Try machine translation again' : 'Translate by machine'}
+                    {status === 'failed' ? 'Try AI translation again' : 'Translate with AI'}
                   </button>
                 )}
                 <button type="button" disabled={busy} onClick={() => onCreate('copy', status === 'failed')}>
@@ -275,7 +275,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         {back}
         <h1>{title}</h1>
         <span className="muted">
-          {translation.origin === 'machine' ? `machine translation${translation.provider ? ` (${translation.provider})` : ''}` : 'translated by hand'}
+          {translation.origin === 'machine' ? `AI translation${translation.provider ? ` (${translation.provider})` : ''}` : 'translated by hand'}
         </span>
         <span className={`save-state${dirty ? ' pending' : ''}`} role="status">
           {dirty ? 'Unsaved changes' : 'Saved'}
@@ -292,7 +292,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         />
         {machine && (
           <button type="button" disabled={busy} onClick={() => onCreate('machine', true)}>
-            Translate again
+            Translate again with AI
           </button>
         )}
         <button type="button" disabled={busy} onClick={() => onCreate('copy', true)}>

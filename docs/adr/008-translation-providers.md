@@ -67,7 +67,9 @@ output (`response_format` with a JSON schema of exactly N strings); a server tha
 400 to that is asked again without it, and the answer is parsed leniently (code fences,
 bare arrays). An answer with the wrong number of texts is split in halves down to single
 texts. HTTP 408/429/503 (rate limits and overloads of hosted APIs) are sent again in
-place after 5, 15 and 30 seconds, or the `Retry-After` the server gives (at most 60).
+place after 5, 15 and 30 seconds, or the wait the server asks for (`Retry-After`, or
+Gemini's `retryDelay`); a wait over a minute (a free tier's daily quota) fails the task
+at once.
 Past that, HTTP 408/429/5xx, timeouts (`TRANSLATION_TIMEOUT_SECONDS`, default 300) and
 network errors are retried by the queue; other HTTP errors (auth, unknown model) fail the
 task. The translate task's lock timeout is 30 minutes (ADR-003) for slow CPU inference.
