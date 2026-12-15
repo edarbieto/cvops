@@ -12,9 +12,9 @@ const readOnly = [
   EditorState.readOnly.of(true),
   EditorView.editable.of(false),
   EditorView.theme({
-    '&': { fontSize: '0.8rem', backgroundColor: 'var(--surface)', color: 'inherit' },
-    '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
-    '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--muted)', borderRight: '1px solid var(--border)' },
+    '&': { fontSize: '0.8rem', backgroundColor: 'var(--bg)', color: 'inherit' },
+    '.cm-scroller': { fontFamily: 'var(--font-mono)' },
+    '.cm-gutters': { backgroundColor: 'var(--bg)', color: 'var(--fg-muted)', borderRight: '1px solid var(--border)' },
   }),
 ]
 

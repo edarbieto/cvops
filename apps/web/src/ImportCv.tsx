@@ -116,7 +116,7 @@ export default function ImportCv({ locales, onClose }: Props) {
       {problems?.errors ? (
         <p className="muted">The CV is imported as a draft; fix the errors in the editor before saving a version.</p>
       ) : null}
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert danger">{error}</p>}
     </form>
   )
 }

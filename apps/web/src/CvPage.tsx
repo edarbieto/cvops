@@ -210,7 +210,7 @@ export default function CvPage({ id }: { id: string }) {
     if (title && title !== cv.title) setCv(await updateCv(cv.id, { title }))
   }
 
-  if (loadError) return <p className="alert">{loadError}</p>
+  if (loadError) return <p className="alert danger">{loadError}</p>
   if (!cv || initial === null) return null
 
   const problems = countProblems(diagnostics)
@@ -282,12 +282,12 @@ export default function CvPage({ id }: { id: string }) {
         )}
       </div>
       {notice && (
-        <p className={notice.kind === 'error' ? 'alert' : 'notice'} role="status">
+        <p className={notice.kind === 'error' ? 'alert danger' : 'notice'} role="status">
           {notice.text}
         </p>
       )}
       {state === 'conflict' && (
-        <div className="alert">
+        <div className="alert warning">
           This draft was saved from another tab or device.{' '}
           <button type="button" onClick={() => load()}>
             Load theirs (discard mine)
@@ -388,7 +388,7 @@ export default function CvPage({ id }: { id: string }) {
             )}
           </div>
           {tab === 'preview' && preview.errors.length > 0 && (
-            <pre className="alert compile-errors">{preview.errors.join('\n')}</pre>
+            <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>
           )}
           <footer className="pane-foot muted" title="api: YAML→Typst on the server · fonts · compile: Typst in the browser · svg · paint">
             {timings

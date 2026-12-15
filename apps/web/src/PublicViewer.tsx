@@ -66,7 +66,7 @@ export default function PublicViewer({ token }: { token: string }) {
         )}
       </header>
       <main className="public-pages">
-        {error && <p className="alert">{error}</p>}
+        {error && <p className="alert danger">{error}</p>}
         {!error && share?.status !== 'ready' && <p className="muted">Preparing the CV…</p>}
         {share?.status === 'ready' &&
           Array.from({ length: share.pages }, (_, i) => (

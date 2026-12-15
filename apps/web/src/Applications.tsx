@@ -177,7 +177,7 @@ function JobForm({ cvs, initial, error, onSubmit, onCancel }: FormProps) {
         Notes
         <textarea value={d.notes} onChange={(e) => set('notes', e.target.value)} rows={3} />
       </label>
-      {error && <p className="alert wide">{error}</p>}
+      {error && <p className="alert danger wide">{error}</p>}
       <div className="wide actions">
         <button type="submit">Save</button>
         <button type="button" onClick={onCancel}>
@@ -336,7 +336,7 @@ export default function Applications() {
           ))}
         </select>
       </div>
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert danger">{error}</p>}
       {cvs.length === 0 && jobs !== null && <p className="muted">Create a CV first, then track where you send it.</p>}
       {jobs?.length === 0 && cvs.length > 0 && <p className="muted">No applications match.</p>}
       {jobs && jobs.length > 0 && (

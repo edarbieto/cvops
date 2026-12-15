@@ -108,7 +108,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
     )
   }, [cvId, locale, left, right, draft, refreshKey])
 
-  if (error) return <p className="alert">{error}</p>
+  if (error) return <p className="alert danger">{error}</p>
   if (!versions) return null
   if (versions.length === 0) return <p className="muted history-empty">No versions yet. Use “Save version” to create v1.</p>
 

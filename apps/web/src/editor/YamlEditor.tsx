@@ -17,10 +17,10 @@ import type { RenderDiagnostic } from '../api'
 import { toEditorDiagnostics } from './diagnostics'
 
 const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '0.85rem', backgroundColor: 'var(--surface)', color: 'inherit' },
-  '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
-  '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--muted)', borderRight: '1px solid var(--border)' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#8881' },
+  '&': { height: '100%', fontSize: 'var(--text-md)', backgroundColor: 'var(--bg)', color: 'inherit' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)' },
+  '.cm-gutters': { backgroundColor: 'var(--bg)', color: 'var(--fg-muted)', borderRight: '1px solid var(--border)' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--bg-subtle)' },
   '&.cm-focused': { outline: 'none' },
 })
 

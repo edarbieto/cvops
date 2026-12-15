@@ -60,6 +60,22 @@ SOFTWARE.
   installed package carries its own `OFL.txt` (Font Awesome Free: `LICENSE.txt`) with the
   copyright notices of its authors
 
+## Interface fonts: IBM Plex Sans and JetBrains Mono (`@fontsource/ibm-plex-sans`, `@fontsource/jetbrains-mono`)
+
+- Source: https://github.com/IBM/plex and https://github.com/JetBrains/JetBrainsMono,
+  packaged by https://github.com/fontsource/font-files
+- Used by: `apps/web` (interface text and code; self-hosted, bundled with the web app)
+- License: SIL Open Font License 1.1 — full text in each package's `LICENSE` file
+- Copyright © 2017 IBM Corp., with Reserved Font Name "Plex"; Copyright 2020 The
+  JetBrains Mono Project Authors
+
+## Phosphor Icons (`@phosphor-icons/react`)
+
+- Source: https://github.com/phosphor-icons/react
+- Used by: `apps/web` (interface icons)
+- License: MIT — full text in the package's `LICENSE` file
+- Copyright (c) 2020 Phosphor Icons
+
 ## psycopg (`psycopg`, `psycopg-binary`)
 
 - Source: https://github.com/psycopg/psycopg

@@ -202,7 +202,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     editorApi.current?.replace(saved)
   }
 
-  if (loadError) return <p className="alert">{loadError}</p>
+  if (loadError) return <p className="alert danger">{loadError}</p>
   if (!cv || !version || translation === undefined) return null
 
   const back = (
@@ -223,7 +223,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     return (
       <div className="cv-page">
         <div className="cv-head">{back}</div>
-        <p className="alert">
+        <p className="alert danger">
           {locale === cv.primary_locale ? `${name} is this CV's base language; edit it in the draft.` : `Unsupported language: ${locale}.`}
         </p>
       </div>
@@ -239,7 +239,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           {back}
           <h1>{title}</h1>
         </div>
-        {notice && <p className={notice.kind === 'error' ? 'alert' : 'notice'}>{notice.text}</p>}
+        {notice && <p className={notice.kind === 'error' ? 'alert danger' : 'notice'}>{notice.text}</p>}
         <div className="translation-start">
           {status === 'pending' ? (
             <p role="status">Translating v{number} to {name}… This usually takes about a minute; you can leave this page.</p>
@@ -317,12 +317,12 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         </button>
       </div>
       {notice && (
-        <p className={notice.kind === 'error' ? 'alert' : 'notice'} role="status">
+        <p className={notice.kind === 'error' ? 'alert danger' : 'notice'} role="status">
           {notice.text}
         </p>
       )}
       {conflict !== null && (
-        <div className="alert">
+        <div className="alert warning">
           This translation was saved from another tab or device.{' '}
           <button type="button" onClick={() => void act(loadTranslation)}>
             Load theirs (discard mine)
@@ -392,7 +392,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               <p className="muted">Preparing preview…</p>
             )}
           </div>
-          {preview.errors.length > 0 && <pre className="alert compile-errors">{preview.errors.join('\n')}</pre>}
+          {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
         </section>
       </div>
     </div>

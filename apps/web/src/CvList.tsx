@@ -71,7 +71,7 @@ export default function CvList() {
         </button>
       </form>
       {importing && <ImportCv locales={LOCALES} onClose={() => setImporting(false)} />}
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert danger">{error}</p>}
       {cvs?.length === 0 && <p className="muted">No CVs yet.</p>}
       <ul className="cv-list">
         {cvs?.map((cv) => (

@@ -103,7 +103,7 @@ export default function SharePanel({ cvId, locales }: Props) {
         </button>
       </form>
       {versions.length === 0 && links !== null && <p className="muted">Save a version to share it.</p>}
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert danger">{error}</p>}
       <ul className="share-links">
         {links?.map((l) => (
           <li key={l.id} className={l.enabled ? undefined : 'disabled'}>

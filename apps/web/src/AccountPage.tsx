@@ -57,7 +57,7 @@ export default function AccountPage({ me }: { me: Me }) {
             Delete my account
           </button>
         </form>
-        {error && <p className="alert">{error}</p>}
+        {error && <p className="alert danger">{error}</p>}
       </section>
     </div>
   )

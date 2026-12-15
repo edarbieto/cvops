@@ -30,14 +30,14 @@ export default function LoginPage() {
       <p className="muted">Your CVs, versioned.</p>
 
       {error && (
-        <p role="alert" className="alert">
+        <p role="alert" className="alert danger">
           {errorMessages[error] ?? errorMessages.login_failed}
         </p>
       )}
-      {loadError && <p role="alert" className="alert">Cannot reach the server.</p>}
+      {loadError && <p role="alert" className="alert danger">Cannot reach the server.</p>}
 
       {instance && instance.providers.length === 0 && (
-        <p className="alert">No sign-in provider is configured on this instance.</p>
+        <p className="alert danger">No sign-in provider is configured on this instance.</p>
       )}
       <div className="providers">
         {instance?.providers.map((p) => (

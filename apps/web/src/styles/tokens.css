@@ -1,0 +1,104 @@
+/*
+ * Ink design tokens (docs/design/system.html). Components use only these variables.
+ * Light by default; dark follows the system unless the user picked a theme
+ * (`data-theme` on <html>). Dark is true black for OLED screens.
+ */
+:root {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --text-2xl: 32px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading: 1.5;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius: 0;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --icon: 16px;
+  --icon-lg: 20px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fast: 120ms;
+  --slow: 200ms;
+
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-subtle: #f4f4f4;
+  --bg-inverse: #0a0a0a;
+  --fg: #0a0a0a;
+  --fg-muted: #6b6b6b;
+  --fg-inverse: #ffffff;
+  --border: #e5e5e5;
+  --border-strong: #bdbdbd;
+  --danger: #d4291f;
+  --danger-fg: #ffffff;
+  --danger-subtle: #fdeceb;
+  --success: #15803d;
+  --warning: #a16207;
+  --warning-subtle: #fdf6e3;
+  --focus: #0a0a0a;
+  --overlay-shadow: 0 8px 24px #0000001f;
+  --scrim: #00000066;
+  --paper-bg: #ececec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #000000;
+    --bg-subtle: #141414;
+    --bg-inverse: #f5f5f5;
+    --fg: #f5f5f5;
+    --fg-muted: #9a9a9a;
+    --fg-inverse: #000000;
+    --border: #262626;
+    --border-strong: #454545;
+    --danger: #ff5c52;
+    --danger-fg: #000000;
+    --danger-subtle: #2a0f0d;
+    --success: #4ade80;
+    --warning: #facc15;
+    --warning-subtle: #241e05;
+    --focus: #f5f5f5;
+    --overlay-shadow: 0 8px 24px #000000;
+    --scrim: #000000b3;
+    --paper-bg: #0d0d0d;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-subtle: #141414;
+  --bg-inverse: #f5f5f5;
+  --fg: #f5f5f5;
+  --fg-muted: #9a9a9a;
+  --fg-inverse: #000000;
+  --border: #262626;
+  --border-strong: #454545;
+  --danger: #ff5c52;
+  --danger-fg: #000000;
+  --danger-subtle: #2a0f0d;
+  --success: #4ade80;
+  --warning: #facc15;
+  --warning-subtle: #241e05;
+  --focus: #f5f5f5;
+  --overlay-shadow: 0 8px 24px #000000;
+  --scrim: #000000b3;
+  --paper-bg: #0d0d0d;
+}
