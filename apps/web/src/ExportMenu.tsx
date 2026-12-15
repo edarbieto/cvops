@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { CircleNotch, Code, DownloadSimple, FilePdf, FileText, Globe, Image } from '@phosphor-icons/react'
+import { useState, type ReactNode } from 'react'
 import { ApiError, EXPORT_FORMATS, requestExport, type ExportFormat } from './api'
 import { waitForTask } from './tasks'
+import Menu from './ui/Menu'
+import { useToast } from './ui/toasts'
 
 const LABELS: Record<ExportFormat, string> = {
   pdf: 'PDF',
@@ -20,6 +23,14 @@ type Props = {
   label?: string
 }
 
+const ICONS: Record<ExportFormat, ReactNode> = {
+  pdf: <FilePdf size={16} />,
+  png: <Image size={16} />,
+  typst: <Code size={16} />,
+  markdown: <FileText size={16} />,
+  html: <Globe size={16} />,
+}
+
 function download(url: string) {
   const a = document.createElement('a')
   a.href = url
@@ -36,11 +47,9 @@ function message(err: unknown): string {
 
 export default function ExportMenu({ cvId, locale, version, before, label = 'Export' }: Props) {
   const [busy, setBusy] = useState<ExportFormat | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const toast = useToast()
 
-  async function run(format: ExportFormat, menu: HTMLDetailsElement | null) {
-    menu?.removeAttribute('open')
-    setError(null)
+  async function run(format: ExportFormat) {
     setBusy(format)
     try {
       if (before && !(await before())) return
@@ -51,39 +60,27 @@ export default function ExportMenu({ cvId, locale, version, before, label = 'Exp
       }
       const task = await waitForTask(res.task_id)
       if (task.status === 'done' && task.download_url) download(task.download_url)
-      else setError(task.error ?? 'The export failed.')
+      else toast({ kind: 'error', title: 'Export failed', description: task.error ?? undefined })
     } catch (err) {
-      setError(message(err))
+      toast({ kind: 'error', title: 'Export failed', description: message(err) })
     } finally {
       setBusy(null)
     }
   }
 
   return (
-    <span className="export">
-      <details className="menu">
-        <summary className="button" aria-disabled={busy !== null}>
+    <Menu
+      disabled={busy !== null}
+      trigger={
+        <>
+          {busy ? <CircleNotch size={16} className="spin" /> : <DownloadSimple size={16} />}
           {busy ? `Exporting ${LABELS[busy].split(' ')[0]}…` : label}
-        </summary>
-        <div className="menu-items" role="menu">
-          {EXPORT_FORMATS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              role="menuitem"
-              disabled={busy !== null}
-              onClick={(e) => run(f, e.currentTarget.closest('details'))}
-            >
-              {LABELS[f]}
-            </button>
-          ))}
-        </div>
-      </details>
-      {error && (
-        <span className="export-error" role="alert">
-          {error}
-        </span>
-      )}
-    </span>
+        </>
+      }
+      items={[
+        { heading: version === 'draft' ? 'Export draft' : `Export v${version}` },
+        ...EXPORT_FORMATS.map((f) => ({ label: LABELS[f], icon: ICONS[f], onSelect: () => void run(f) })),
+      ]}
+    />
   )
 }

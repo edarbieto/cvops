@@ -266,3 +266,12 @@ input[type='radio'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+.spin {
+  animation: ink-spin 0.8s linear infinite;
+}
+@keyframes ink-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

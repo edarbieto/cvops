@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { yaml } from '@codemirror/lang-yaml'
-import { bracketMatching, defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language'
+import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { EditorState } from '@codemirror/state'
@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef } from 'react'
 import type { RenderDiagnostic } from '../api'
 import { toEditorDiagnostics } from './diagnostics'
+import { inkHighlighting } from './highlight'
 
 const theme = EditorView.theme({
   '&': { height: '100%', fontSize: 'var(--text-md)', backgroundColor: 'var(--bg)', color: 'inherit' },
@@ -75,7 +76,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
           indentOnInput(),
           bracketMatching(),
           highlightSelectionMatches(),
-          syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+          inkHighlighting,
           yaml(),
           lintGutter(),
           EditorState.tabSize.of(2),

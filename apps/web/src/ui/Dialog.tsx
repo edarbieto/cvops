@@ -77,7 +77,7 @@ function DialogView({ request, onClose }: { request: Request; onClose: () => voi
           {request.kind === 'prompt' && (
             <label className="field">
               <span>{request.options.label}</span>
-              <input autoFocus value={text} maxLength={request.options.maxLength} onChange={(e) => setText(e.target.value)} />
+              <input autoFocus value={text} placeholder={request.options.placeholder} maxLength={request.options.maxLength} onChange={(e) => setText(e.target.value)} />
             </label>
           )}
           {needed && (

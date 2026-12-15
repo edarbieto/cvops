@@ -15,6 +15,7 @@ export type PromptOptions = {
   title: string
   label: string
   initial?: string
+  placeholder?: string
   confirmLabel: string
   maxLength?: number
 }

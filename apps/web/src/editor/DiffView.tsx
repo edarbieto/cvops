@@ -1,14 +1,14 @@
 import { yaml } from '@codemirror/lang-yaml'
-import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { MergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
+import { inkHighlighting } from './highlight'
 
 const readOnly = [
   lineNumbers(),
   yaml(),
-  syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+  inkHighlighting,
   EditorState.readOnly.of(true),
   EditorView.editable.of(false),
   EditorView.theme({

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowCounterClockwise, ArrowLeft, Check, DotsThree, PencilSimple } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   createVersion,
@@ -21,22 +22,25 @@ import FormView from './form/FormView'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
+import Menu from './ui/Menu'
+import { useToast } from './ui/toasts'
 
 const AUTOSAVE_MS = 1000
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'conflict' | 'error'
 
-const STATUS: Record<SaveState, string> = {
-  saved: 'All changes saved',
-  pending: 'Unsaved changes',
-  saving: 'Saving…',
-  conflict: 'Edited elsewhere',
-  error: 'Save failed, retrying on next edit',
+const STATUS: Record<SaveState, [string, string]> = {
+  saved: ['saved', 'Saved'],
+  pending: ['unsaved', 'Unsaved changes'],
+  saving: ['saving', 'Saving…'],
+  conflict: ['conflict', 'Edited elsewhere'],
+  error: ['failed', 'Save failed, retrying on next edit'],
 }
 
 const ms = (n: number) => `${Math.round(n)} ms`
 
 export default function CvPage({ id }: { id: string }) {
+  const toast = useToast()
   const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
   const [initial, setInitial] = useState<string | null>(null)
@@ -55,8 +59,6 @@ export default function CvPage({ id }: { id: string }) {
   const [content, setContent] = useState('')
   const editorApi = useRef<EditorApi | null>(null)
   const [historyKey, setHistoryKey] = useState(0)
-  const [versionMessage, setVersionMessage] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const revision = useRef(0)
@@ -140,25 +142,30 @@ export default function CvPage({ id }: { id: string }) {
     return save(latest.current, revision.current)
   }
 
-  async function onSaveVersion(e: FormEvent) {
-    e.preventDefault()
-    if (!cv || !versionMessage?.trim()) return
+  async function onSaveVersion() {
+    if (!cv) return
+    const versionMessage = await dialog.prompt({
+      title: `Save version ${(cv.latest_version ?? 0) + 1}`,
+      label: 'What changed?',
+      placeholder: 'e.g. Tailored for backend roles',
+      confirmLabel: 'Save version',
+      maxLength: 500,
+    })
+    if (!versionMessage) return
     setBusy(true)
-    setNotice(null)
     try {
       if (!(await flush())) return
       const v = await createVersion(cv.id, versionMessage, revision.current)
       setBase({ version: v.number, dirty: false })
       setCv({ ...cv, latest_version: v.number })
-      setVersionMessage(null)
       setHistoryKey((k) => k + 1)
-      setNotice({ kind: 'info', text: `Saved v${v.number}.` })
+      toast({ title: `Version ${v.number} saved`, description: versionMessage })
     } catch (err) {
       const text =
         err instanceof ApiError && err.code === 'CV_INVALID'
           ? 'Fix the errors in the YAML before saving a version.'
           : (err as Error).message
-      setNotice({ kind: 'error', text })
+      toast({ kind: 'error', title: 'Version not saved', description: text })
     } finally {
       setBusy(false)
     }
@@ -166,14 +173,13 @@ export default function CvPage({ id }: { id: string }) {
 
   async function replaceDraft(action: () => Promise<Draft>, done: string) {
     setBusy(true)
-    setNotice(null)
     try {
       if (!(await flush())) return
       applyDraft(await action())
       setHistoryKey((k) => k + 1)
-      setNotice({ kind: 'info', text: done })
+      toast({ title: done })
     } catch (err) {
-      setNotice({ kind: 'error', text: (err as Error).message })
+      toast({ kind: 'error', title: (err as Error).message })
     } finally {
       setBusy(false)
     }
@@ -234,72 +240,47 @@ export default function CvPage({ id }: { id: string }) {
   return (
     <div className="cv-page">
       <div className="cv-head">
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault()
-            navigate('/')
-          }}
-        >
-          ← Your CVs
-        </a>
-        <h1>{cv.title}</h1>
-        <button type="button" onClick={rename}>
-          Rename
+        <button type="button" className="ghost icon" aria-label="Back to your CVs" title="Your CVs" onClick={() => navigate('/')}>
+          <ArrowLeft size={16} />
         </button>
-        <span className="base-info muted">
-          {base.version === null ? 'no versions yet' : `v${base.version}${base.dirty ? ' + unsaved changes' : ''}`}
+        <h1>{cv.title}</h1>
+        {base.version === null ? <span className="tag dashed lower">no versions</span> : <span className="tag">v{base.version}</span>}
+        <span className={`status ${STATUS[state][0]}`} role="status">
+          {STATUS[state][1]}
         </span>
-        <span className={`save-state ${state}`} role="status">
-          {STATUS[state]}
-        </span>
+        <span className="spacer" />
         {/* Without changes since the latest version the draft is that version: export it by number. */}
         <ExportMenu
           cvId={cv.id}
           locale={cv.primary_locale}
           version={cleanVersion ?? 'draft'}
-          label={cleanVersion === null ? 'Export draft' : `Export v${cleanVersion}`}
           before={async () => problems.errors === 0 && (await flush())}
         />
-        {base.version !== null && base.dirty && (
-          <button type="button" onClick={onDiscard} disabled={busy}>
-            Discard changes
-          </button>
-        )}
-        {versionMessage === null ? (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => setVersionMessage('')}
-            disabled={busy || !base.dirty || problems.errors > 0}
-            title={problems.errors > 0 ? 'Fix the YAML errors first' : base.dirty ? undefined : 'No changes since the last version'}
-          >
-            Save version
-          </button>
-        ) : (
-          <form className="version-form" onSubmit={onSaveVersion}>
-            <input
-              autoFocus
-              aria-label="Version message"
-              placeholder="What changed? e.g. Tailored for backend roles"
-              maxLength={500}
-              value={versionMessage}
-              onChange={(e) => setVersionMessage(e.target.value)}
-            />
-            <button type="submit" className="primary" disabled={busy || !versionMessage.trim()}>
-              Save v{(cv.latest_version ?? 0) + 1}
-            </button>
-            <button type="button" onClick={() => setVersionMessage(null)}>
-              Cancel
-            </button>
-          </form>
-        )}
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void onSaveVersion()}
+          disabled={busy || !base.dirty || problems.errors > 0}
+          title={problems.errors > 0 ? 'Fix the YAML errors first' : base.dirty ? undefined : 'No changes since the last version'}
+        >
+          <Check size={16} />
+          Save version
+        </button>
+        <Menu
+          className="icon"
+          label="More actions"
+          trigger={<DotsThree size={16} weight="bold" />}
+          items={[
+            { label: 'Rename…', icon: <PencilSimple size={16} />, onSelect: () => void rename() },
+            {
+              label: 'Discard changes…',
+              icon: <ArrowCounterClockwise size={16} />,
+              disabled: busy || base.version === null || !base.dirty,
+              onSelect: () => void onDiscard(),
+            },
+          ]}
+        />
       </div>
-      {notice && (
-        <p className={notice.kind === 'error' ? 'alert danger' : 'notice'} role="status">
-          {notice.text}
-        </p>
-      )}
       {state === 'conflict' && (
         <div className="alert warning">
           This draft was saved from another tab or device.{' '}

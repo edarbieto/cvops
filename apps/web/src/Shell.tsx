@@ -1,7 +1,10 @@
+import { CaretDown, Moon, SignOut, Sun, User } from '@phosphor-icons/react'
 import { lazy, Suspense, useState } from 'react'
 import { logout, type Me } from './api'
 import CvList from './CvList'
 import { navigate, usePath } from './router'
+import Menu from './ui/Menu'
+import { applyTheme, currentTheme, type Theme } from './ui/theme'
 
 // The editor pulls in CodeMirror and typst.ts; load it only when a CV is opened.
 const CvPage = lazy(() => import('./CvPage'))
@@ -16,6 +19,7 @@ const NAV = [
 
 export default function Shell({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false)
+  const [theme, setTheme] = useState<Theme>(currentTheme)
   const path = usePath()
   const cvMatch = path.match(/^\/cvs\/([0-9a-f-]{36})$/)
   const translationMatch = path.match(/^\/cvs\/([0-9a-f-]{36})\/versions\/(\d+)\/([a-z]{2})$/)
@@ -29,10 +33,23 @@ export default function Shell({ me }: { me: Me }) {
     }
   }
 
+  const name = me.display_name || me.email
   return (
     <>
       <header className="topbar">
-        <strong>CVOps</strong>
+        <a
+          className="brand"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault()
+            navigate('/')
+          }}
+        >
+          <span className="logo" aria-hidden>
+            cv
+          </span>
+          CVOps
+        </a>
         <nav className="nav">
           {NAV.map(([href, label]) => (
             <a
@@ -49,20 +66,35 @@ export default function Shell({ me }: { me: Me }) {
           ))}
         </nav>
         <div className="user">
-          {me.avatar_url && <img src={me.avatar_url} alt="" width={28} height={28} />}
-          <a
-            href="/account"
-            aria-current={path === '/account' ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              navigate('/account')
+          <button
+            type="button"
+            className="ghost icon"
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            onClick={() => {
+              const next = theme === 'dark' ? 'light' : 'dark'
+              applyTheme(next)
+              setTheme(next)
             }}
           >
-            {me.display_name || me.email}
-          </a>
-          <button type="button" onClick={onLogout} disabled={busy}>
-            Sign out
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+          <Menu
+            className="ghost"
+            trigger={
+              <>
+                {me.avatar_url ? <img src={me.avatar_url} alt="" width={20} height={20} /> : <User size={16} />}
+                <span className="user-name">{name}</span>
+                <CaretDown size={12} />
+              </>
+            }
+            items={[
+              { heading: me.email, plain: true },
+              { label: 'Account', icon: <User size={16} />, onSelect: () => navigate('/account') },
+              { separator: true },
+              { label: 'Sign out', icon: <SignOut size={16} />, onSelect: onLogout, disabled: busy },
+            ]}
+          />
         </div>
       </header>
       <main className="app">

@@ -21,6 +21,7 @@ import { languageName, LANGUAGES } from './locales'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
+import { useToast } from './ui/toasts'
 
 // How often a pending machine translation is checked (it takes about a minute).
 const PENDING_POLL_MS = 3000
@@ -55,6 +56,7 @@ function errorText(err: unknown): string {
  * then edited freely. There is no draft: changes stay in this page until "Save".
  */
 export default function TranslationPage({ cvId, number, locale }: Props) {
+  const toast = useToast()
   const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
   const [version, setVersion] = useState<Version | null>(null)
@@ -67,7 +69,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const [content, setContent] = useState('')
   const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
   const [showProblems, setShowProblems] = useState(false)
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
   const [conflict, setConflict] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const preview = usePreview()
@@ -149,11 +150,10 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   async function act(action: () => Promise<void>) {
     setBusy(true)
-    setNotice(null)
     try {
       await action()
     } catch (err) {
-      setNotice({ kind: 'error', text: errorText(err) })
+      toast({ kind: 'error', title: errorText(err) })
     } finally {
       setBusy(false)
     }
@@ -167,7 +167,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         setSaved(content)
         setTranslation(t)
         setConflict(null)
-        setNotice({ kind: 'info', text: 'Translation saved.' })
+        toast({ title: 'Translation saved.' })
       } catch (err) {
         if (err instanceof ApiError && err.code === 'TRANSLATION_CONFLICT') {
           setConflict(Number(err.details.revision))
@@ -255,7 +255,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           {back}
           <h1>{title}</h1>
         </div>
-        {notice && <p className={notice.kind === 'error' ? 'alert danger' : 'notice'}>{notice.text}</p>}
         <div className="translation-start">
           {status === 'pending' ? (
             <p role="status">Translating v{number} to {name}… This usually takes about a minute; you can leave this page.</p>
@@ -302,7 +301,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           version={number}
           label="Export"
           before={async () => {
-            if (dirty) setNotice({ kind: 'error', text: 'Save the translation before exporting it.' })
+            if (dirty) toast({ kind: 'error', title: 'Save the translation before exporting it.' })
             return !dirty
           }}
         />
@@ -332,11 +331,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           Save translation
         </button>
       </div>
-      {notice && (
-        <p className={notice.kind === 'error' ? 'alert danger' : 'notice'} role="status">
-          {notice.text}
-        </p>
-      )}
       {conflict !== null && (
         <div className="alert warning">
           This translation was saved from another tab or device.{' '}
