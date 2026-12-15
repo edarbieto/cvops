@@ -404,7 +404,8 @@
   grid-column: 1 / -1;
 }
 .field textarea {
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
 }
 .field.invalid input,
 .field.invalid textarea {

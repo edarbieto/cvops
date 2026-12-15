@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import type { RenderDiagnostic } from '../api'
+import AutoTextarea from '../ui/AutoTextarea'
 import {
   addItem,
   moveItem,
@@ -84,15 +85,14 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
       const raw = read(doc, path)
       const lines = Array.isArray(raw) ? raw.map((v) => String(v ?? '')) : []
       control = (
-        <textarea
-          rows={Math.max(2, lines.length + 1)}
+        <AutoTextarea
           value={lines.join('\n')}
           onChange={(e) => onChange(setStringList(text, path, e.target.value.split('\n')))}
         />
       )
     } else if (kind === 'long') {
       control = (
-        <textarea rows={2} value={readText(doc, path)} onChange={(e) => onChange(setScalar(text, path, e.target.value))} />
+        <AutoTextarea value={readText(doc, path)} onChange={(e) => onChange(setScalar(text, path, e.target.value))} />
       )
     } else {
       control = (
