@@ -21,7 +21,12 @@ const theme = EditorView.theme({
   '&': { height: '100%', fontSize: 'var(--text-md)', backgroundColor: 'var(--bg)', color: 'inherit' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)' },
   '.cm-gutters': { backgroundColor: 'var(--bg)', color: 'var(--fg-muted)', borderRight: '1px solid var(--border)' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--bg-subtle)' },
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--fg) 4%, transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--bg-subtle)' },
+  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+    backgroundColor: 'color-mix(in srgb, var(--fg) 22%, transparent)',
+  },
+  '.cm-content ::selection': { backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
 })
 

@@ -146,7 +146,7 @@ function JobForm({ isNew, cvs, initial, error, onSubmit, onCancel }: FormProps) 
           <option value="">Not sent yet</option>
           {versions.map((v) => (
             <option key={v.number} value={v.number}>
-              v{v.number} — {v.message}
+              V{v.number} — {v.message}
             </option>
           ))}
         </select>

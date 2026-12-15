@@ -120,8 +120,7 @@
   display: inline-flex;
 }
 .ink-menu-list {
-  position: absolute;
-  top: calc(100% + 4px);
+  position: fixed;
   z-index: 100;
   min-width: 210px;
   padding: var(--space-1) 0;
@@ -129,12 +128,6 @@
   border: 1px solid var(--border-strong);
   box-shadow: var(--overlay-shadow);
   display: grid;
-}
-.ink-menu-list.end {
-  right: 0;
-}
-.ink-menu-list.start {
-  left: 0;
 }
 .ink-menu-list [role='menuitem'] {
   height: auto;

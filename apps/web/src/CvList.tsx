@@ -136,7 +136,7 @@ export default function CvList() {
               >
                 <span className="row-title">{cv.title}</span>
                 <span className="row-meta" title={dateTime(cv.updated_at)}>
-                  Edited {timeAgo(cv.updated_at)} · {cv.latest_version === null ? 'no versions yet' : <span className="mono">v{cv.latest_version}</span>}
+                  Edited {timeAgo(cv.updated_at)} · {cv.latest_version === null ? 'no versions yet' : <b className="mono">V{cv.latest_version}</b>}
                 </span>
               </a>
               <span className="row-tags">

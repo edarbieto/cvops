@@ -78,7 +78,7 @@ export default function ExportMenu({ cvId, locale, version, before, label = 'Exp
         </>
       }
       items={[
-        { heading: version === 'draft' ? 'Export draft' : `Export v${version}` },
+        { heading: version === 'draft' ? 'Export draft' : `Export V${version}` },
         ...EXPORT_FORMATS.map((f) => ({ label: LABELS[f], icon: ICONS[f], onSelect: () => void run(f) })),
       ]}
     />

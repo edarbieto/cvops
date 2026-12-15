@@ -199,14 +199,14 @@ export default function CvPage({ id }: { id: string }) {
   async function onRestore(n: number) {
     if (!cv) return
     const ok = await dialog.confirm({
-      title: `Restore v${n} into the draft?`,
+      title: `Restore V${n} into the draft?`,
       body: 'The draft is replaced. Unsaved edits are kept only if you saved them as a version.',
-      confirmLabel: `Restore v${n}`,
+      confirmLabel: `Restore V${n}`,
     })
     if (!ok) return
     void replaceDraft(
       () => restoreVersion(cv.id, n, revision.current),
-      `Restored v${n} into the draft. Save a version to keep it.`,
+      `Restored V${n} into the draft. Save a version to keep it.`,
     )
   }
 
@@ -214,11 +214,11 @@ export default function CvPage({ id }: { id: string }) {
     if (!cv || base.version === null) return
     const ok = await dialog.confirm({
       title: 'Discard changes?',
-      body: `The draft goes back to v${base.version}. Your unsaved edits are lost.`,
+      body: `The draft goes back to V${base.version}. Your unsaved edits are lost.`,
       confirmLabel: 'Discard',
     })
     if (!ok) return
-    void replaceDraft(() => discardDraft(cv.id, revision.current), `Draft reset to v${base.version}.`)
+    void replaceDraft(() => discardDraft(cv.id, revision.current), `Draft reset to V${base.version}.`)
   }
 
   const draftText = useCallback(() => latest.current, [])
@@ -255,7 +255,17 @@ export default function CvPage({ id }: { id: string }) {
           <ArrowLeft size={16} />
         </button>
         <h1>{cv.title}</h1>
-        {base.version === null ? <span className="tag dashed lower">no versions</span> : <span className="tag">v{base.version}</span>}
+        {base.version === null ? (
+          <span className="tag dashed lower">no versions</span>
+        ) : base.dirty ? (
+          <span className="tag dashed" title={`Draft: changed since V${base.version}`}>
+            Draft
+          </span>
+        ) : (
+          <span className="tag" title="The draft matches this version">
+            V{base.version}
+          </span>
+        )}
         <span className={`status ${STATUS[state][0]}`} role="status">
           {STATUS[state][1]}
         </span>
@@ -353,7 +363,9 @@ export default function CvPage({ id }: { id: string }) {
                 {problems.errors > 0 && ' — preview paused'}
               </button>
             ) : (
-              <span className="muted">{cv.primary_locale} · YAML</span>
+              <span className="muted">
+                <b className="mono">{cv.primary_locale.toUpperCase()}</b> · YAML
+              </span>
             )}
           </footer>
         </section>

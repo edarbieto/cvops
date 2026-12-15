@@ -214,7 +214,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   async function onDelete() {
     const ok = await dialog.confirm({
-      title: `Delete the ${languageName(locale)} translation of v${number}?`,
+      title: `Delete the ${languageName(locale)} translation of V${number}?`,
       body: 'Version v' + number + ' itself stays. This cannot be undone.',
       confirmLabel: 'Delete translation',
       danger: true,
@@ -281,13 +281,13 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           {status === 'pending' ? (
             <>
               <CircleNotch size={20} className="spin muted" />
-              <b role="status">Translating v{number} to {name}…</b>
+              <b role="status">Translating V{number} to {name}…</b>
               <p className="muted">This usually takes about a minute; you can leave this page.</p>
             </>
           ) : (
             <>
               {status === 'failed' ? <WarningCircle size={20} className="danger-text" /> : <Translate size={20} className="muted" />}
-              <b>{status === 'failed' ? `The AI translation to ${name} failed` : `v${number} has no ${name} translation yet`}</b>
+              <b>{status === 'failed' ? `The AI translation to ${name} failed` : `V${number} has no ${name} translation yet`}</b>
               <p className="muted">
                 {status === 'failed'
                   ? 'The AI service may be busy or out of quota. Try again later, or translate by hand.'
@@ -431,7 +431,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               </button>
             ) : (
               <span className="muted">
-                {locale} · YAML · {STATUS_TEXT[translation.translation_status] || `revision ${translation.revision}`}
+                <b className="mono">{locale.toUpperCase()}</b> · YAML · {STATUS_TEXT[translation.translation_status] || `revision ${translation.revision}`}
               </span>
             )}
           </footer>
@@ -464,7 +464,7 @@ export function LanguageBar({
   primary: string
 }) {
   return (
-    <nav className="language-bar" aria-label={`Languages of v${version.number}`}>
+    <nav className="language-bar" aria-label={`Languages of V${version.number}`}>
       {version.locales.map((l) => {
         const href = l.locale === primary ? `/cvs/${cvId}` : `/cvs/${cvId}/versions/${version.number}/${l.locale}`
         const status = l.translation_status === 'pending' ? ' · translating' : l.translation_status === 'failed' ? ' · failed' : ''
@@ -479,7 +479,7 @@ export function LanguageBar({
               navigate(href)
             }}
           >
-            <span className="mono">{l.locale}</span>
+            <b className="mono">{l.locale.toUpperCase()}</b>
             {languageName(l.locale)}
             {l.locale === primary ? <span className="muted">base</span> : status && <span className="muted">{status.replace(' · ', '')}</span>}
           </a>

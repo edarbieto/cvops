@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 /**
  * A button that opens a list of actions (Ink design system): Esc, a click outside or
@@ -35,6 +35,23 @@ export default function Menu({ trigger, label, items, className, disabled, align
   const root = useRef<HTMLSpanElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const id = useId()
+  // Fixed to the viewport so scrolling or overflow-hidden parents (the version list) never clip it.
+  const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' })
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const trigger = root.current?.querySelector('button')?.getBoundingClientRect()
+    const menu = list.current?.getBoundingClientRect()
+    if (!trigger || !menu) return
+    const gap = 4
+    const below = trigger.bottom + gap + menu.height <= window.innerHeight - 8
+    const top = below ? trigger.bottom + gap : Math.max(8, trigger.top - gap - menu.height)
+    const left =
+      align === 'end'
+        ? Math.max(8, trigger.right - menu.width)
+        : Math.min(trigger.left, window.innerWidth - menu.width - 8)
+    setPlace({ top, left })
+  }, [open, align])
 
   useEffect(() => {
     if (!open) return
@@ -42,8 +59,18 @@ export default function Menu({ trigger, label, items, className, disabled, align
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
+    // A fixed menu would drift from its button: close it when the page scrolls or resizes.
+    const close = (e: Event) => {
+      if (!list.current?.contains(e.target as Node)) setOpen(false)
+    }
     document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
   }, [open])
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -69,12 +96,15 @@ export default function Menu({ trigger, label, items, className, disabled, align
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setPlace({ visibility: 'hidden' })
+          setOpen((o) => !o)
+        }}
       >
         {trigger}
       </button>
       {open && (
-        <div className={`ink-menu-list ${align}`} role="menu" id={id} ref={list}>
+        <div className="ink-menu-list" role="menu" id={id} ref={list} style={place}>
           {items.map((item, n) =>
             'separator' in item ? (
               <div key={n} className="ink-menu-sep" role="separator" />

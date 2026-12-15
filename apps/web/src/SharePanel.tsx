@@ -67,15 +67,22 @@ export default function SharePanel({ cvId, locales }: Props) {
     }
   }
 
+  // Only the languages the chosen version has content in.
+  const chosen = version === 'latest' ? versions[0] : versions.find((v) => String(v.number) === version)
+  const available = (chosen?.locales ?? [])
+    .filter((l) => l.translation_status === 'none' || l.translation_status === 'done')
+    .map((l) => l.locale)
+  const shareLocale = available.includes(locale) ? locale : (available[0] ?? locale)
+
   const versionOptions = (current: number | null) => (
     <>
-      <option value="latest">Latest version{versions[0] ? ` (now v${versions[0].number})` : ''}</option>
+      <option value="latest">Latest version{versions[0] ? ` (now V${versions[0].number})` : ''}</option>
       {versions.map((v) => (
         <option key={v.number} value={v.number}>
-          v{v.number} — {v.message}
+          V{v.number} — {v.message}
         </option>
       ))}
-      {current !== null && !versions.some((v) => v.number === current) && <option value={current}>v{current}</option>}
+      {current !== null && !versions.some((v) => v.number === current) && <option value={current}>V{current}</option>}
     </>
   )
   const parse = (v: string) => (v === 'latest' ? null : Number(v))
@@ -90,15 +97,15 @@ export default function SharePanel({ cvId, locales }: Props) {
         className="share-new"
         onSubmit={(e) => {
           e.preventDefault()
-          act(() => createShareLink(cvId, locale, parse(version)))
+          act(() => createShareLink(cvId, shareLocale, parse(version)))
         }}
       >
         <select aria-label="Version to share" value={version} onChange={(e) => setVersion(e.target.value)}>
           {versionOptions(null)}
         </select>
-        {locales.length > 1 && (
-          <select aria-label="Language to share" value={locale} onChange={(e) => setLocale(e.target.value)}>
-            {locales.map((l) => (
+        {available.length > 1 && (
+          <select aria-label="Language to share" value={shareLocale} onChange={(e) => setLocale(e.target.value)}>
+            {available.map((l) => (
               <option key={l} value={l}>
                 {languageName(l)}
               </option>

@@ -69,7 +69,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
       {missing.length > 0 && (
         <Menu
           className="ghost sm"
-          label={`Translate v${version.number}`}
+          label={`Translate V${version.number}`}
           trigger={
             <>
               <Translate size={14} />
@@ -77,8 +77,8 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
             </>
           }
           items={[
-            { heading: `Translate v${version.number} to` },
-            ...missing.map((l) => ({ label: languageName(l), hint: l, onSelect: () => navigate(path(l)) })),
+            { heading: `Translate V${version.number} to` },
+            ...missing.map((l) => ({ label: languageName(l), hint: l.toUpperCase(), onSelect: () => navigate(path(l)) })),
           ]}
         />
       )}
@@ -132,7 +132,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
       </div>
     )
 
-  const label = (s: Side) => (s === 'draft' ? 'Draft' : `v${s}`)
+  const label = (s: Side) => (s === 'draft' ? 'Draft' : `V${s}`)
   // Restoring a version identical to the draft would change nothing.
   const sameAsDraft = (v: Version) =>
     draftSaved && v.locales.some((l) => l.locale === locale && l.same_as_draft === true)
@@ -197,7 +197,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
         {texts && texts.before === texts.after && <span className="muted">no differences</span>}
         {typeof left === 'number' && (
           <span className="diff-bar-end">
-            <ExportMenu cvId={cvId} locale={locale} version={left} label={`Export v${left}`} />
+            <ExportMenu cvId={cvId} locale={locale} version={left} label={`Export V${left}`} />
           </span>
         )}
       </div>
