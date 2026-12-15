@@ -3,6 +3,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, importCv, validateYaml, type RenderDiagnostic } from './api'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
+import { formatYaml } from './form/yamlEdit'
 import { navigate } from './router'
 
 const MAX_BYTES = 256 * 1024
@@ -60,7 +61,7 @@ export default function ImportCv({ locales, onClose }: Props) {
     setBusy(true)
     setError(null)
     try {
-      const res = await importCv(title.trim(), locale, content)
+      const res = await importCv(title.trim(), locale, formatYaml(content))
       navigate(`/cvs/${res.cv.id}`)
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'CONTENT_TOO_LARGE' ? 'The YAML is larger than 256 KB.' : (err as Error).message)

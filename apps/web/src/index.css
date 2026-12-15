@@ -835,3 +835,18 @@
   font: var(--text-sm) var(--font-mono);
   color: var(--fg);
 }
+
+/* YAML pane tools: format and word wrap, at the right of the tab bar (styled like tabs) */
+.editor-tools {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+.tabs .editor-tools button {
+  font-size: var(--text-sm);
+}
+.tabs .editor-tools button[aria-pressed='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}

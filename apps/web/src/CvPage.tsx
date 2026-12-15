@@ -28,6 +28,9 @@ import HistoryPanel from './HistoryPanel'
 import SharePanel from './SharePanel'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
+import EditorTools from './editor/EditorTools'
+import { useWrap } from './editor/wrap'
+import { formatYaml } from './form/yamlEdit'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import { usePreview } from './preview/usePreview'
@@ -69,6 +72,7 @@ export default function CvPage({ id }: { id: string }) {
   // Mirrors the editor so the form view re-renders on every change.
   const [content, setContent] = useState('')
   const editorApi = useRef<EditorApi | null>(null)
+  const [wrap, toggleWrap] = useWrap()
   const [historyKey, setHistoryKey] = useState(0)
   const [busy, setBusy] = useState(false)
 
@@ -80,15 +84,17 @@ export default function CvPage({ id }: { id: string }) {
   /** Replaces the editor content with a draft from the server. */
   const applyDraft = useCallback(
     (d: Draft) => {
+      // Content enters the editor in canonical layout; a changed layout is autosaved.
+      const text = formatYaml(d.content)
       revision.current = d.revision
-      latest.current = d.content
+      latest.current = text
       savedContent.current = d.content
-      setInitial(d.content)
-      setContent(d.content)
+      setInitial(text)
+      setContent(text)
       setDocKey((k) => k + 1)
       setBase({ version: d.base_version, dirty: d.dirty })
-      setState('saved')
-      showPreview(d.content)
+      setState(text === d.content ? 'saved' : 'pending')
+      showPreview(text)
     },
     [showPreview],
   )
@@ -165,6 +171,7 @@ export default function CvPage({ id }: { id: string }) {
     if (!versionMessage) return
     setBusy(true)
     try {
+      format()
       if (!(await flush())) return
       const v = await createVersion(cv.id, versionMessage, revision.current)
       setBase({ version: v.number, dirty: false })
@@ -222,6 +229,12 @@ export default function CvPage({ id }: { id: string }) {
   }
 
   const draftText = useCallback(() => latest.current, [])
+
+  /** Rewrites the editor text in canonical layout (undoable). */
+  function format() {
+    const text = formatYaml(latest.current)
+    if (text !== latest.current) editorApi.current?.replace(text)
+  }
 
   const onChange = useCallback(
     (text: string) => {
@@ -324,12 +337,14 @@ export default function CvPage({ id }: { id: string }) {
               <ListBullets size={16} />
               Form
             </button>
+            {leftTab === 'yaml' && <EditorTools wrap={wrap} onWrap={toggleWrap} onFormat={format} />}
           </nav>
           {/* The editor stays mounted: it owns the document and its undo history. */}
           <div className="editor-host" hidden={leftTab !== 'yaml'}>
             <YamlEditor
               key={docKey}
               initial={initial}
+              wrap={wrap}
               onChange={onChange}
               diagnostics={diagnostics}
               label={`YAML (${cv.primary_locale})`}

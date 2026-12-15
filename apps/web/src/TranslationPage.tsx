@@ -31,6 +31,9 @@ import {
 import ExportMenu from './ExportMenu'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
+import EditorTools from './editor/EditorTools'
+import { useWrap } from './editor/wrap'
+import { formatYaml } from './form/yamlEdit'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import { languageName, LANGUAGES } from './locales'
@@ -91,6 +94,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const preview = usePreview()
   const { diagnostics, show: showPreview, edit: editPreview } = preview
   const editorApi = useRef<EditorApi | null>(null)
+  const [wrap, toggleWrap] = useWrap()
   // The content as last loaded or saved; the editor differs from it until "Save".
   const [saved, setSaved] = useState('')
 
@@ -178,10 +182,13 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   function onSave(ifRevision = translation?.revision) {
     if (ifRevision === undefined) return
+    // Saved in canonical layout, like versions.
+    const text = formatYaml(content)
+    if (text !== content) editorApi.current?.replace(text)
     void act(async () => {
       try {
-        const t = await saveTranslation(cvId, number, locale, content, ifRevision)
-        setSaved(content)
+        const t = await saveTranslation(cvId, number, locale, text, ifRevision)
+        setSaved(text)
         setTranslation(t)
         setConflict(null)
         toast({ title: 'Translation saved.' })
@@ -394,11 +401,22 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               <ListBullets size={16} />
               Form
             </button>
+            {leftTab === 'yaml' && (
+              <EditorTools
+                wrap={wrap}
+                onWrap={toggleWrap}
+                onFormat={() => {
+                  const text = formatYaml(content)
+                  if (text !== content) editorApi.current?.replace(text)
+                }}
+              />
+            )}
           </nav>
           <div className="editor-host" hidden={leftTab !== 'yaml'}>
             <YamlEditor
               key={docKey}
               initial={initial ?? ''}
+              wrap={wrap}
               onChange={onChange}
               diagnostics={diagnostics}
               label={`YAML (${locale})`}

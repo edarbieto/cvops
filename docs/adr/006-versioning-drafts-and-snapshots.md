@@ -60,6 +60,17 @@ Chosen option: **A**.
   × 15 KB ≈ 1.5 GB worst case, fine (and Postgres TOAST compresses text).
 - Diff UI reuses the editor component.
 
+### Canonical YAML layout (2026-12-15)
+
+The draft is compared with its version byte for byte, but the form re-serializes YAML
+(`yaml` library, `lineWidth: 0`), so a draft edited back to the same data could still look
+changed. The web app therefore keeps one layout, the form's: content is formatted when it
+enters the editor (new-CV samples, restores, older drafts; a changed layout is autosaved),
+on import, before saving a version and before saving a translation. Formatting never runs
+while typing, since it would move the cursor; the YAML pane has a Format button instead.
+The formatter is idempotent and keeps comments; text with syntax errors is left as is.
+Versions saved before this rule keep their original layout.
+
 ### Negative consequences
 
 - Redundant storage across versions (accepted, see above).

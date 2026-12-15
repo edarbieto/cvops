@@ -20,6 +20,16 @@ export function parseCv(text: string): Document | null {
   return doc.errors.length > 0 ? null : doc
 }
 
+/**
+ * The canonical layout of CV YAML: what the form writes. Applied when content enters the
+ * editor and before saving a version, so a draft edited back to its version's content
+ * compares equal byte for byte. Text with syntax errors is returned unchanged.
+ */
+export function formatYaml(text: string): string {
+  const doc = parseDocument(text)
+  return doc.errors.length > 0 ? text : doc.toString({ lineWidth: 0 })
+}
+
 const asText = (v: unknown): string => (v === null || v === undefined ? '' : String(v))
 
 /** Plain-JS value at path (strings for scalars), or undefined. */

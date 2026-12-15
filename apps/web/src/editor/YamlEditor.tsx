@@ -3,7 +3,7 @@ import { yaml } from '@codemirror/lang-yaml'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import {
   drawSelection,
   EditorView,
@@ -57,11 +57,14 @@ type Props = {
   diagnostics: RenderDiagnostic[]
   label: string
   onReady?: (api: EditorApi) => void
+  /** Soft-wrap long lines. */
+  wrap?: boolean
 }
 
-export default function YamlEditor({ initial, onChange, diagnostics, label, onReady }: Props) {
+export default function YamlEditor({ initial, onChange, diagnostics, label, onReady, wrap = false }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const wrapping = useRef(new Compartment())
   const onChangeRef = useRef(onChange)
   useEffect(() => {
     onChangeRef.current = onChange
@@ -91,6 +94,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
             if (u.docChanged) onChangeRef.current(u.state.doc.toString())
           }),
           theme,
+          wrapping.current.of(wrap ? EditorView.lineWrapping : []),
         ],
       }),
     })
@@ -110,6 +114,10 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
     return () => v.destroy()
     // The editor owns its document after mount; `initial` is read once by design.
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: wrapping.current.reconfigure(wrap ? EditorView.lineWrapping : []) })
+  }, [wrap])
 
   useEffect(() => {
     const v = view.current
