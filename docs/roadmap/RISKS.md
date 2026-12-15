@@ -40,7 +40,11 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Critical:** R1
 - **Action:** reuse the existing screens and flows; no new features enter with the redesign.
 
-### M4.1 — Locales & launch (in progress)
+### M4.1 — Web app i18n (planned)
+- **Critical:** R1
+- **Action:** extract strings only after the M4.0 screens are approved; no new features enter with i18n.
+
+### M4.2 — Locales & launch (in progress)
 - **Critical:** R1, R3, R4, R7, R8, R10, R12
 - **Done:** markup-protection tests; translation only on request, quota on by default; account export and deletion.
 - **Action:** restore drill; read-only containers and security pass; operator-guide dry run on a clean VPS; license audit.

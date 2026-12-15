@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v3 — Last updated: 2026-12-09
+> Status: v4 — Last updated: 2026-12-15
 
 ## Working agreement
 
@@ -27,7 +27,8 @@ UI decisions.
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
 | **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | Next |
-| **M4.1** | Locales & launch: translations of saved versions, self-host package | In progress |
+| **M4.1** | Web app i18n: the interface in English and Spanish, switchable | Planned |
+| **M4.2** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
@@ -106,7 +107,22 @@ notices that push the layout, crowded headers, styles grown one screen at a time
 **Done when:** no browser dialog is left, every screen follows the same tokens and
 components in light and dark, and the maintainer approves the screens in a demo.
 
-## M4.1 — Locales & launch
+## M4.1 — Web app i18n
+
+The interface is English-only, with strings written inline in each screen. It comes after
+M4.0 so the strings are extracted once, from the redesigned screens. CV content
+translation (ADR-007) is a separate matter and does not change.
+
+- [ ] ADR: i18n approach (library or a small in-house layer, message format with plurals, one catalogue per language, how API error codes map to messages)
+- [ ] Every user-facing string in a catalogue, including errors, empty states, dialogs, toasts and the public share viewer; dates, numbers and relative times through `Intl`
+- [ ] Interface language: browser preference on first visit, a picker on the account page, the choice kept per user (additive column); the login page and public viewer follow the browser
+- [ ] Catalogues for `en` and `es`; the other CV languages (de, fr, pt, it) later
+- [ ] CI check: no catalogue key missing in any language, no unused keys
+
+**Done when:** every screen reads in English and Spanish with no English left in the
+Spanish interface, the language switches without a reload, and the maintainer approves.
+
+## M4.2 — Locales & launch
 
 - [x] Translations of saved versions (ADR-007): one draft in the CV's base language (en, es, de, fr, pt, it); per version, translations made on request by machine or as a copy, edited freely and saved explicitly; translatable-leaf map
 - [x] OpenAI-compatible LLM provider (external inference server) with Markdown tag protection; translate task; per-user monthly quota
