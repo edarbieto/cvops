@@ -36,12 +36,12 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Critical:** R4, R9, R11
 - **Done:** bounded worker concurrency; sandboxed worker compilation (ADR-011); imported YAML validated as untrusted input; share links with privacy headers, per-IP limits and pre-rendered output.
 
-### M4.0 — Web app design & style (in progress)
+### M4.0 — Web app design & style ✅
 - **Critical:** R1
 - **Done:** every screen on the Ink design system; in-app dialogs and toasts replace every browser dialog.
-- **Action:** reuse the existing screens and flows; no new features enter with the redesign; close with a demo.
+- **Action:** reuse the existing screens and flows; no new features entered with the redesign beyond small editor conveniences. Closed 2026-12-15.
 
-### M4.1 — Web app i18n (planned)
+### M4.1 — Web app i18n (next)
 - **Critical:** R1
 - **Action:** extract strings only after the M4.0 screens are approved; no new features enter with i18n.
 

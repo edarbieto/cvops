@@ -26,8 +26,8 @@ UI decisions.
 | **M1** | Foundation: one-command dev stack and login | ✅ Done |
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
-| **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | In progress |
-| **M4.1** | Web app i18n: the interface in English and Spanish, switchable | Planned |
+| **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | ✅ Done |
+| **M4.1** | Web app i18n: the interface in English and Spanish, switchable | Next |
 | **M4.2** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
@@ -90,7 +90,7 @@ link while logged out.
 
 ✅ Closed 2026-12-01: approved by the maintainer.
 
-## M4.0 — Web app design & style
+## M4.0 — Web app design & style ✅
 
 The app works but looks like a prototype: browser `confirm()`/`prompt()` boxes, inline
 notices that push the layout, crowded headers, styles grown one screen at a time.
@@ -113,9 +113,10 @@ options.
 **Done when:** no browser dialog is left, every screen follows the same tokens and
 components in light and dark, and the maintainer approves the screens in a demo.
 
-Progress 2026-12-15: every screen is on Ink and no browser dialog is left. Also landed
-along the way: colour-scheme favicon, canonical YAML layout with a format button and word
-wrap in the YAML pane, auto-growing form textareas. Left: the demo.
+✅ Closed 2026-12-15: approved by the maintainer in a demo. Every screen on Ink, no browser
+dialog left; also landed: colour-scheme favicon, canonical YAML layout with format and word
+wrap, auto-growing form textareas. The signed-in app on phones was out of scope (laptop
+width only; the public viewer works on phones).
 
 ## M4.1 — Web app i18n
 
