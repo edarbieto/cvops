@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en" data-dir="a" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVOps — design directions</title>
+<style>
+/* ---------- Direction tokens ---------- */
+/* A · Quiet: neutral grays, one blue accent, hairline borders, small radius. */
+[data-dir="a"] {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: var(--font);
+  --radius: 6px; --radius-lg: 10px;
+  --space: 1;
+  --head-weight: 600;
+}
+[data-dir="a"][data-theme="light"] {
+  --bg: #f7f7f8; --surface: #ffffff; --surface-2: #f2f2f4; --border: #e3e3e8; --border-strong: #cfcfd6;
+  --text: #1c1c21; --muted: #6b6b76; --accent: #2f5bd3; --accent-text: #fff; --accent-soft: #eaf0ff;
+  --danger: #c4372f; --danger-soft: #fdecea; --ok: #2f8a4e; --warn: #a86a00;
+  --shadow: 0 1px 2px #0000000d, 0 4px 16px #0000000f; --paper-bg: #e9e9ee;
+}
+[data-dir="a"][data-theme="dark"] {
+  --bg: #141417; --surface: #1c1c20; --surface-2: #24242a; --border: #2e2e35; --border-strong: #3c3c45;
+  --text: #ececf1; --muted: #9a9aa6; --accent: #6f93ff; --accent-text: #0b1020; --accent-soft: #1f2a4a;
+  --danger: #ff6b61; --danger-soft: #3a1d1c; --ok: #5cc483; --warn: #e0a640;
+  --shadow: 0 1px 2px #0006, 0 8px 24px #0008; --paper-bg: #0f0f12;
+}
+
+/* B · Ink: monochrome, black primary, square-ish, denser, mono numbers. */
+[data-dir="b"] {
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: var(--font);
+  --radius: 0; --radius-lg: 0;
+  --space: 0.85;
+  --head-weight: 650;
+}
+[data-dir="b"][data-theme="light"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f5f5f5; --border: #e5e5e5; --border-strong: #c9c9c9;
+  --text: #0a0a0a; --muted: #737373; --accent: #0a0a0a; --accent-text: #fff; --accent-soft: #f0f0f0;
+  --danger: #d4291f; --danger-soft: #fdeceb; --ok: #16803c; --warn: #a16207;
+  --shadow: 0 0 0 1px #0000000f, 0 6px 20px #00000014; --paper-bg: #f0f0f0;
+}
+[data-dir="b"][data-theme="dark"] {
+  --bg: #0a0a0a; --surface: #0a0a0a; --surface-2: #171717; --border: #262626; --border-strong: #3a3a3a;
+  --text: #fafafa; --muted: #a3a3a3; --accent: #fafafa; --accent-text: #0a0a0a; --accent-soft: #1f1f1f;
+  --danger: #f87171; --danger-soft: #2a1313; --ok: #4ade80; --warn: #facc15;
+  --shadow: 0 0 0 1px #ffffff14, 0 8px 24px #000c; --paper-bg: #171717;
+}
+
+/* C · Soft: warm surfaces, cards, rounder, teal accent, roomier. */
+[data-dir="c"] {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: ui-serif, Georgia, "Times New Roman", serif;
+  --radius: 10px; --radius-lg: 16px;
+  --space: 1.15;
+  --head-weight: 600;
+}
+[data-dir="c"][data-theme="light"] {
+  --bg: #f6f4f0; --surface: #fffdf9; --surface-2: #f1ede6; --border: #e6e0d6; --border-strong: #d4ccbe;
+  --text: #24211c; --muted: #7a7266; --accent: #1f7a6d; --accent-text: #fff; --accent-soft: #e2f2ef;
+  --danger: #b8432f; --danger-soft: #f9e9e4; --ok: #2f7d4a; --warn: #9a6a12;
+  --shadow: 0 2px 6px #3b2f1a0f, 0 12px 32px #3b2f1a14; --paper-bg: #ebe6dd;
+}
+[data-dir="c"][data-theme="dark"] {
+  --bg: #171512; --surface: #201d19; --surface-2: #2a2621; --border: #353029; --border-strong: #463f36;
+  --text: #efe9df; --muted: #a69c8d; --accent: #4fc2b0; --accent-text: #0c1a17; --accent-soft: #173430;
+  --danger: #f08a73; --danger-soft: #3a211b; --ok: #6cc48a; --warn: #e3b45a;
+  --shadow: 0 2px 6px #0006, 0 12px 32px #0008; --paper-bg: #12100e;
+}
+
+/* ---------- Shared layout, driven only by the tokens ---------- */
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; font: 14px/1.5 var(--font); background: var(--bg); color: var(--text); }
+.s1 { --g: calc(8px * var(--space)); }
+h1, h2, h3 { font-family: var(--font-head); font-weight: var(--head-weight); margin: 0; letter-spacing: -0.01em; }
+.num { font-variant-numeric: tabular-nums; }
+[data-dir="b"] .num { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92em; }
+.muted { color: var(--muted); }
+
+/* Switcher (not part of the design) */
+.switcher { position: sticky; top: 0; z-index: 50; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  padding: 10px 16px; background: #111; color: #eee; font: 13px system-ui, sans-serif; }
+.switcher button { font: inherit; padding: 4px 10px; border-radius: 4px; border: 1px solid #444; background: #222; color: #eee; cursor: pointer; }
+.switcher button[aria-pressed="true"] { background: #eee; color: #111; }
+.switcher .note { color: #aaa; margin-left: auto; }
+
+.stage { padding: calc(24px * var(--space)) 24px 64px; display: grid; gap: 28px; max-width: 1180px; margin: 0 auto; }
+.label { font: 600 11px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+.frame { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg); position: relative; }
+
+/* Buttons */
+.btn { font: 500 13px/1 var(--font); height: calc(32px * var(--space) + 2px); padding: 0 calc(12px * var(--space));
+  border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--surface-2); }
+.btn.icon { width: calc(32px * var(--space) + 2px); padding: 0; justify-content: center; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* Chips & status */
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px;
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+[data-dir="b"] .chip { border-radius: var(--radius); }
+.chip.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.dot.warn { background: var(--warn); }
+
+/* Topbar */
+.topbar { display: flex; align-items: center; gap: 20px; height: 52px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.brand { font: 700 15px var(--font-head); display: flex; align-items: center; gap: 8px; }
+.logo { width: 22px; height: 22px; border-radius: calc(var(--radius) * 0.8); background: var(--accent); color: var(--accent-text);
+  display: grid; place-items: center; font: 700 12px var(--font); }
+.nav { display: flex; gap: 4px; }
+.nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: var(--radius); font-weight: 500; }
+.nav a[aria-current] { color: var(--text); background: var(--surface-2); }
+.user { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+
+/* CV list */
+.page { padding: calc(28px * var(--space)) 28px; max-width: 880px; margin: 0 auto; }
+.page-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: calc(18px * var(--space)); }
+.page-head h1 { font-size: 22px; }
+.list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+[data-dir="c"] .list { border: none; background: transparent; display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 16px; padding: calc(12px * var(--space)) 16px; border-top: 1px solid var(--border); }
+.row:first-child { border-top: none; }
+[data-dir="c"] .row { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px #0000000a; }
+.row:hover { background: var(--surface-2); }
+.row .title { font-weight: 600; }
+.row .meta { font-size: 12px; color: var(--muted); }
+
+/* Editor */
+.ed-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.ed-head h1 { font-size: 17px; }
+.back { color: var(--muted); text-decoration: none; font-size: 13px; }
+.spacer { flex: 1; }
+.save { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.panes { display: grid; grid-template-columns: 1fr 1fr; height: 420px; }
+.pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
+.pane:last-child { border-right: none; background: var(--paper-bg); }
+.tabs { display: flex; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid var(--border); background: var(--surface); }
+.tabs button { font: 500 13px var(--font); background: none; border: none; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid transparent; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.code { margin: 0; padding: 12px 16px; font: 12.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; color: var(--text); overflow: hidden; }
+.code .k { color: var(--accent); }
+.code .c { color: var(--muted); }
+.paper-scroll { flex: 1; overflow: hidden; padding: 18px; display: grid; gap: 14px; justify-items: center; }
+.sheet { width: 78%; aspect-ratio: 1 / 1.414; background: #fff; box-shadow: 0 1px 3px #0003; padding: 22px; color: #222; font: 7px/1.5 Georgia, serif; }
+.sheet h4 { font: 700 13px Georgia, serif; margin: 0 0 2px; }
+.sheet .bar { height: 5px; background: #ddd; border-radius: 2px; margin: 4px 0; }
+.sheet .bar.s { width: 60%; } .sheet .bar.m { width: 85%; }
+.sheet .sec { font: 700 8px Georgia, serif; margin: 10px 0 3px; border-bottom: 1px solid #bbb; color: #224; }
+
+/* Menu */
+.menu { position: absolute; z-index: 5; min-width: 190px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 4px; }
+.menu a { display: flex; justify-content: space-between; padding: 7px 10px; border-radius: calc(var(--radius) - 2px); color: var(--text); text-decoration: none; }
+.menu a:hover, .menu a.hl { background: var(--surface-2); }
+.menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+.menu .danger-item { color: var(--danger); }
+.menu kbd { font: 11px var(--font); color: var(--muted); }
+
+/* Dialog + toast */
+.overlay-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.scrim { background: #0006; border-radius: var(--radius-lg); padding: 48px 24px; display: grid; place-items: center; min-height: 280px; }
+[data-theme="dark"] .scrim { background: #000a; }
+.dialog { width: 100%; max-width: 400px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow); border: 1px solid var(--border); }
+.dialog .body { padding: calc(20px * var(--space)) 20px 8px; }
+.dialog h2 { font-size: 16px; margin-bottom: 6px; }
+.dialog p { margin: 0 0 12px; color: var(--muted); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 12px; font-weight: 600; }
+.input { font: 14px var(--font); height: calc(34px * var(--space) + 2px); padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); width: 100%; }
+.input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.dialog .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
+[data-dir="c"] .dialog .foot { background: var(--surface-2); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.toasts { display: grid; gap: 10px; align-content: end; justify-items: end; padding: 16px; background: var(--bg); border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); min-height: 280px; }
+.toast { display: flex; gap: 10px; align-items: start; width: 340px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; }
+[data-dir="b"] .toast.dark { background: var(--text); color: var(--bg); border-color: var(--text); }
+.toast .t { font-weight: 600; }
+.toast .d { color: var(--muted); font-size: 13px; }
+[data-dir="b"] .toast.dark .d { color: inherit; opacity: 0.7; }
+.toast .x { margin-left: auto; color: var(--muted); cursor: pointer; }
+.toast .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; margin-top: 1px; }
+.ic.ok { background: var(--ok); color: #fff; } .ic.err { background: var(--danger); color: #fff; }
+.toast .link { color: var(--accent); font-weight: 500; text-decoration: none; }
+[data-dir="b"] .toast .link { text-decoration: underline; color: inherit; }
+.banner { display: flex; gap: 10px; align-items: center; padding: 8px 16px; background: var(--danger-soft); color: var(--text); border-bottom: 1px solid var(--border); font-size: 13px; }
+
+.desc { max-width: 760px; color: var(--muted); margin: 0; }
+.desc b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="switcher" role="toolbar" aria-label="Design direction">
+  <strong>Direction</strong>
+  <button data-set-dir="a" aria-pressed="true">A · Quiet</button>
+  <button data-set-dir="b" aria-pressed="false">B · Ink</button>
+  <button data-set-dir="c" aria-pressed="false">C · Soft</button>
+  <strong style="margin-left:12px">Theme</strong>
+  <button data-set-theme="light" aria-pressed="true">Light</button>
+  <button data-set-theme="dark" aria-pressed="false">Dark</button>
+  <span class="note">Mock-ups only: same screens, three token sets</span>
+</div>
+
+<div class="stage">
+  <p class="desc" data-desc="a"><b>A · Quiet.</b> Neutral grays and one blue accent; hairline borders, 6px radius, system font. The CV preview is the only “loud” thing on screen. Closest to what a document tool usually looks like; ages well.</p>
+  <p class="desc" data-desc="b" hidden><b>B · Ink.</b> Monochrome: black primary buttons, almost square corners, tighter spacing, monospace version numbers. Feels like a developer tool (Git-like history, YAML editor). Colour appears only for status and danger.</p>
+  <p class="desc" data-desc="c" hidden><b>C · Soft.</b> Warm paper tones, rounder cards, a teal accent and serif headings that echo a printed CV. Friendlier and roomier, less dense.</p>
+
+  <!-- 1. CV list -->
+  <section>
+    <div class="label">1 · CV list</div>
+    <div class="frame">
+      <header class="topbar">
+        <span class="brand"><span class="logo">cv</span>CVOps</span>
+        <nav class="nav"><a href="#" aria-current="page">CVs</a><a href="#">Applications</a></nav>
+        <div class="user"><span class="avatar">AR</span><span>Alex</span></div>
+      </header>
+      <div class="page">
+        <div class="page-head">
+          <div><h1>Your CVs</h1><div class="muted">Write once, save versions, translate and send.</div></div>
+          <div style="display:flex;gap:8px"><button class="btn">Import YAML</button><button class="btn primary">＋ New CV</button></div>
+        </div>
+        <div class="list">
+          <div class="row">
+            <div><div class="title">Backend Engineer</div><div class="meta">Edited 2 hours ago · <span class="num">v3</span> saved yesterday</div></div>
+            <span class="chip">EN</span>
+            <span style="display:flex;gap:4px"><span class="chip accent">ES</span><span class="chip accent">DE</span></span>
+            <button class="btn ghost icon" aria-label="More">⋯</button>
+          </div>
+          <div class="row">
+            <div><div class="title">Data Analyst — Banking</div><div class="meta">Edited 3 weeks ago · <span class="num">v7</span></div></div>
+            <span class="chip">ES</span><span></span>
+            <button class="btn ghost icon" aria-label="More">⋯</button>
+          </div>
+          <div class="row">
+            <div><div class="title">Tech Lead (draft)</div><div class="meta">Edited 2 months ago · no versions yet</div></div>
+            <span class="chip">EN</span><span></span>
+            <button class="btn ghost icon" aria-label="More">⋯</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Editor -->
+  <section>
+    <div class="label">2 · Editor — header with overflow menu open, panes, preview with page gap</div>
+    <div class="frame">
+      <div class="ed-head">
+        <a class="back" href="#">← CVs</a>
+        <h1>Backend Engineer</h1>
+        <span class="chip num">v3 + changes</span>
+        <span class="save"><span class="dot"></span>Saved</span>
+        <span class="spacer"></span>
+        <button class="btn">Export ▾</button>
+        <button class="btn primary">Save version</button>
+        <button class="btn icon" aria-label="More actions" aria-expanded="true">⋯</button>
+      </div>
+      <div class="menu" style="right:16px;top:52px">
+        <a href="#">Rename…</a>
+        <a href="#" class="hl">Discard changes…</a>
+        <a href="#">History <kbd>H</kbd></a>
+        <hr>
+        <a href="#" class="danger-item">Delete CV…</a>
+      </div>
+      <div class="panes">
+        <div class="pane">
+          <div class="tabs"><button aria-selected="true">YAML</button><button>Form</button></div>
+<pre class="code"><span class="k">cv</span>:
+  <span class="k">name</span>: Alex Rivera
+  <span class="k">headline</span>: Senior Backend Engineer
+  <span class="k">sections</span>:
+    <span class="k">summary</span>:
+      - Senior Backend Engineer with 6+ years building
+        secure, production-grade systems in Go…
+    <span class="k">experience</span>:
+      - <span class="k">company</span>: iSystems
+        <span class="k">position</span>: Head of Development
+        <span class="k">highlights</span>:
+          - Architected a multi-tenant B2B platform…
+<span class="c"># 0 errors · 1 warning</span></pre>
+        </div>
+        <div class="pane">
+          <div class="tabs"><button aria-selected="true">Preview</button><button>History</button><button>Share</button></div>
+          <div class="paper-scroll">
+            <div class="sheet"><h4>Alex Rivera</h4><div>Senior Backend Engineer</div>
+              <div class="sec">Summary</div><div class="bar m"></div><div class="bar"></div><div class="bar s"></div>
+              <div class="sec">Experience</div><div class="bar"></div><div class="bar m"></div><div class="bar"></div><div class="bar s"></div><div class="bar m"></div></div>
+            <div class="sheet"><div class="sec">Skills</div><div class="bar m"></div><div class="bar s"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Dialog + toasts -->
+  <section>
+    <div class="label">3 · In-app dialog (replaces confirm/prompt) and notifications</div>
+    <div class="overlay-demo">
+      <div class="scrim">
+        <div class="dialog" role="dialog" aria-labelledby="dt">
+          <div class="body">
+            <h2 id="dt">Delete “Backend Engineer”?</h2>
+            <p>Its 3 versions, 2 translations and share links go too. Applications keep their PDFs. This cannot be undone.</p>
+            <div class="field"><label for="ci">Type the CV title to confirm</label><input id="ci" class="input" value="Backend Eng"></div>
+          </div>
+          <div class="foot"><button class="btn">Cancel</button><button class="btn danger">Delete CV</button></div>
+        </div>
+      </div>
+      <div class="toasts">
+        <div class="toast"><span class="ic ok">✓</span><div><div class="t">Version 4 saved</div><div class="d">“Tailored for backend roles”</div></div><span class="x">✕</span></div>
+        <div class="toast dark"><div><div class="t">Spanish translation ready</div><div class="d">v4 · 31 texts · <a class="link" href="#">Open</a></div></div><span class="x">✕</span></div>
+        <div class="toast"><span class="ic err">!</span><div><div class="t">AI translation failed</div><div class="d">The AI service is out of quota. Try later or translate by hand.</div></div><span class="x">✕</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Blocking alert -->
+  <section>
+    <div class="label">4 · Blocking state stays inline (conflict banner)</div>
+    <div class="frame">
+      <div class="banner"><span>⚠</span><span>This draft was saved from another tab or device.</span><span class="spacer"></span><button class="btn">Load theirs</button><button class="btn">Keep mine</button></div>
+      <div class="ed-head" style="border-bottom:none"><a class="back" href="#">← CVs</a><h1>Backend Engineer</h1><span class="save"><span class="dot warn"></span>Conflict</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const root = document.documentElement
+const params = new URLSearchParams(location.hash.slice(1))
+function set(kind, value) {
+  root.dataset[kind] = value
+  document.querySelectorAll(`[data-set-${kind}]`).forEach((b) => b.setAttribute('aria-pressed', b.dataset[`set${kind[0].toUpperCase()}${kind.slice(1)}`] === value))
+  if (kind === 'dir') document.querySelectorAll('[data-desc]').forEach((p) => (p.hidden = p.dataset.desc !== value))
+  params.set(kind, value); history.replaceState(null, '', '#' + params)
+}
+document.querySelectorAll('[data-set-dir]').forEach((b) => b.onclick = () => set('dir', b.dataset.setDir))
+document.querySelectorAll('[data-set-theme]').forEach((b) => b.onclick = () => set('theme', b.dataset.setTheme))
+set('dir', params.get('dir') || 'a'); set('theme', params.get('theme') || 'light')
+</script>
+</body>
+</html>

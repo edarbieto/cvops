@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-weight="regular">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVOps — Ink design system</title>
+<!-- Mock-up only: the app self-hosts IBM Plex Sans and JetBrains Mono (no third-party requests). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* =====================================================================
+   Ink tokens. Everything below the tokens uses only these variables.
+   ===================================================================== */
+:root {
+  /* Type */
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-base: 14px; --text-lg: 16px; --text-xl: 22px; --text-2xl: 32px;
+  --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
+  --leading: 1.5;
+  /* Space (4px grid) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  /* Shape */
+  --radius: 0; --border-width: 1px;
+  --control-h: 32px; --control-h-sm: 26px;
+  --icon: 16px; --icon-lg: 20px;
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1); --fast: 120ms; --slow: 200ms;
+}
+[data-theme="light"] {
+  --bg: #ffffff;          /* page */
+  --bg-subtle: #f4f4f4;   /* hover, selected row, code blocks */
+  --bg-inverse: #0a0a0a;  /* primary button, selected chip, inverse toast */
+  --fg: #0a0a0a;          /* text */
+  --fg-muted: #6b6b6b;    /* secondary text, placeholders, icons at rest */
+  --fg-inverse: #ffffff;
+  --border: #e5e5e5;      /* dividers, panels */
+  --border-strong: #bdbdbd; /* controls, overlays */
+  --danger: #d4291f; --danger-fg: #ffffff; --danger-subtle: #fdeceb;
+  --success: #15803d; --warning: #a16207; --warning-subtle: #fdf6e3;
+  --focus: #0a0a0a;
+  --overlay-shadow: 0 8px 24px #0000001f;
+  --scrim: #00000066;
+  --paper-bg: #ececec;
+}
+/* Dark is true black (OLED pixels off): surfaces separate by borders, never by grey fills. */
+[data-theme="dark"] {
+  --bg: #000000; --bg-subtle: #141414; --bg-inverse: #f5f5f5;
+  --fg: #f5f5f5; --fg-muted: #9a9a9a; --fg-inverse: #000000;
+  --border: #262626; --border-strong: #454545;
+  --danger: #ff5c52; --danger-fg: #000000; --danger-subtle: #2a0f0d;
+  --success: #4ade80; --warning: #facc15; --warning-subtle: #241e05;
+  --focus: #f5f5f5;
+  --overlay-shadow: 0 8px 24px #000000;
+  --scrim: #000000b3;
+  --paper-bg: #0d0d0d;
+}
+
+/* =====================================================================
+   Base
+   ===================================================================== */
+* { box-sizing: border-box; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; font: var(--weight-regular) var(--text-base)/var(--leading) var(--font-sans); background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
+p { margin: 0; }
+.mono { font-family: var(--font-mono); font-size: 0.92em; }
+.muted { color: var(--fg-muted); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Icon */
+.i { width: var(--icon); height: var(--icon); display: inline-block; flex: none; }
+.i svg { width: 100%; height: 100%; display: block; fill: currentColor; }
+.i.lg { width: var(--icon-lg); height: var(--icon-lg); }
+.spin svg { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* =====================================================================
+   Components
+   ===================================================================== */
+/* Button */
+.btn { font: var(--weight-medium) var(--text-md)/1 var(--font-sans); height: var(--control-h); padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--fg);
+  display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; white-space: nowrap;
+  transition: background var(--fast) var(--ease), opacity var(--fast) var(--ease); }
+.btn:hover, .btn.is-hover { background: var(--bg-subtle); }
+.btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn.primary { background: var(--bg-inverse); color: var(--fg-inverse); border-color: var(--bg-inverse); }
+.btn.primary:hover, .btn.primary.is-hover { opacity: 0.85; }
+.btn.danger { background: var(--danger); color: var(--danger-fg); border-color: var(--danger); }
+.btn.danger:hover, .btn.danger.is-hover { opacity: 0.85; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover, .btn.ghost.is-hover { background: var(--bg-subtle); }
+.btn.icon { width: var(--control-h); padding: 0; justify-content: center; }
+.btn.sm { height: var(--control-h-sm); font-size: var(--text-sm); padding: 0 var(--space-2); }
+.btn.sm.icon { width: var(--control-h-sm); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.primary[disabled] { opacity: 0.3; }
+
+/* Field */
+.field { display: grid; gap: 6px; }
+.field > label { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.field .hint { font-size: var(--text-sm); color: var(--fg-muted); }
+.field .err { font-size: var(--text-sm); color: var(--danger); display: flex; gap: 6px; align-items: center; }
+.input, .select, .textarea { font: var(--text-base) var(--font-sans); height: var(--control-h); padding: 0 10px; width: 100%;
+  border: var(--border-width) solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--fg); }
+.textarea { height: 72px; padding: 8px 10px; resize: vertical; }
+.input::placeholder, .textarea::placeholder { color: var(--fg-muted); }
+.input:focus, .input.is-focus, .select:focus, .textarea:focus { outline: 1px solid var(--focus); border-color: var(--focus); }
+.input.invalid { border-color: var(--danger); outline: 1px solid var(--danger); }
+.input[disabled] { background: var(--bg-subtle); color: var(--fg-muted); }
+.select { appearance: none; padding-right: 28px; background: var(--bg) no-repeat right 8px center / 12px; cursor: pointer; }
+.select-wrap { position: relative; }
+.select-wrap .i { position: absolute; right: 9px; top: 8px; pointer-events: none; color: var(--fg-muted); }
+.check { display: inline-flex; gap: var(--space-2); align-items: center; cursor: pointer; }
+.check input { appearance: none; width: 16px; height: 16px; margin: 0; border: var(--border-width) solid var(--border-strong); background: var(--bg); display: grid; place-items: center; }
+.check input:checked { background: var(--bg-inverse); border-color: var(--bg-inverse); }
+.check input:checked::after { content: ""; width: 8px; height: 4px; border: 2px solid var(--fg-inverse); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+
+/* Tag (locales, versions, ids) and status */
+.tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; font: var(--weight-medium) var(--text-xs)/1 var(--font-mono);
+  border: var(--border-width) solid var(--border-strong); color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.02em; }
+.tag.solid { background: var(--bg-inverse); color: var(--fg-inverse); border-color: var(--bg-inverse); }
+.tag.lower { text-transform: none; }
+.tag.dashed { border-style: dashed; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--fg-muted); }
+.status::before { content: ""; width: 6px; height: 6px; background: currentColor; }
+.status.saved::before { background: var(--success); }
+.status.saving::before { background: var(--fg-muted); animation: blink 1s steps(2) infinite; }
+.status.unsaved::before { background: var(--fg); }
+.status.conflict { color: var(--warning); } .status.failed { color: var(--danger); }
+@keyframes blink { 50% { opacity: 0.2; } }
+
+/* Tabs */
+.tabs { display: flex; gap: var(--space-4); border-bottom: var(--border-width) solid var(--border); }
+.tabs button { font: var(--weight-medium) var(--text-md) var(--font-sans); background: none; border: 0; color: var(--fg-muted); padding: 10px 0 9px;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.tabs button:hover { color: var(--fg); }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
+.segmented { display: inline-flex; border: var(--border-width) solid var(--border-strong); }
+.segmented button { font: var(--weight-medium) var(--text-sm) var(--font-sans); height: var(--control-h-sm); padding: 0 10px; background: var(--bg); color: var(--fg-muted); border: 0; cursor: pointer; }
+.segmented button + button { border-left: var(--border-width) solid var(--border-strong); }
+.segmented button[aria-pressed="true"] { background: var(--bg-inverse); color: var(--fg-inverse); }
+
+/* Menu */
+.menu { min-width: 210px; background: var(--bg); border: var(--border-width) solid var(--border-strong); box-shadow: var(--overlay-shadow); padding: var(--space-1) 0; }
+.menu .item { display: flex; align-items: center; gap: 10px; padding: 7px 12px; color: var(--fg); cursor: pointer; font-size: var(--text-base); }
+.menu .item:hover, .menu .item.is-hover { background: var(--bg-subtle); }
+.menu .item .i { color: var(--fg-muted); }
+.menu .item.danger, .menu .item.danger .i { color: var(--danger); }
+.menu .item[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.menu .sep { border-top: var(--border-width) solid var(--border); margin: var(--space-1) 0; }
+.menu .heading { padding: 6px 12px 4px; font: var(--weight-medium) var(--text-xs) var(--font-mono); text-transform: uppercase; color: var(--fg-muted); letter-spacing: 0.06em; }
+.menu kbd { margin-left: auto; font: var(--text-xs) var(--font-mono); color: var(--fg-muted); }
+.menu .item .tag { margin-left: auto; }
+
+/* Dialog */
+.scrim { background: var(--scrim); display: grid; place-items: center; padding: var(--space-7) var(--space-5); }
+.dialog { width: 100%; max-width: 420px; background: var(--bg); border: var(--border-width) solid var(--border-strong); box-shadow: var(--overlay-shadow); }
+.dialog .body { padding: var(--space-5) var(--space-5) var(--space-2); display: grid; gap: var(--space-3); }
+.dialog h2 { font-size: var(--text-lg); }
+.dialog p { color: var(--fg-muted); }
+.dialog .foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-5) var(--space-5); }
+
+/* Toast */
+.toast { display: flex; gap: 10px; align-items: flex-start; width: 360px; background: var(--bg); border: var(--border-width) solid var(--border-strong); box-shadow: var(--overlay-shadow); padding: 12px; }
+.toast .i { margin-top: 2px; }
+.toast .t { font-weight: var(--weight-medium); }
+.toast .d { font-size: var(--text-md); color: var(--fg-muted); }
+.toast .close { margin-left: auto; color: var(--fg-muted); cursor: pointer; }
+.toast.inverse { background: var(--bg-inverse); color: var(--fg-inverse); border-color: var(--bg-inverse); }
+.toast.inverse .d, .toast.inverse .close { color: inherit; opacity: 0.7; }
+.toast .act { color: inherit; font-weight: var(--weight-medium); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.toast.error .i:first-child { color: var(--danger); }
+
+/* Inline alert (blocking states only) */
+.alert { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: var(--border-width) solid var(--border-strong); border-left: 3px solid var(--fg); }
+.alert.warning { border-left-color: var(--warning); background: var(--warning-subtle); }
+.alert.danger { border-left-color: var(--danger); background: var(--danger-subtle); }
+.alert .grow { flex: 1; }
+
+/* Tooltip */
+.tooltip { display: inline-block; background: var(--bg-inverse); color: var(--fg-inverse); font-size: var(--text-sm); padding: 4px 8px; }
+.tooltip kbd { font: var(--text-xs) var(--font-mono); opacity: 0.7; margin-left: 6px; }
+
+/* List */
+.list { border: var(--border-width) solid var(--border); }
+.row { display: grid; grid-template-columns: var(--icon) 1fr auto auto; gap: var(--space-3); align-items: center; padding: 10px var(--space-3); border-top: var(--border-width) solid var(--border); }
+.row:first-child { border-top: 0; }
+.row:hover, .row.is-hover { background: var(--bg-subtle); }
+.row[aria-selected="true"] { box-shadow: inset 2px 0 0 var(--fg); background: var(--bg-subtle); }
+.row .title { font-weight: var(--weight-medium); }
+.row .meta { font-size: var(--text-sm); color: var(--fg-muted); }
+
+/* Empty / loading / error */
+.state { display: grid; justify-items: center; text-align: center; gap: var(--space-2); padding: var(--space-6) var(--space-5); border: var(--border-width) dashed var(--border-strong); }
+.state .i.lg { color: var(--fg-muted); margin-bottom: var(--space-1); }
+.state .actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.skeleton { background: linear-gradient(90deg, var(--bg-subtle) 0%, var(--border) 50%, var(--bg-subtle) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; height: 12px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.progress { height: 2px; background: var(--border); overflow: hidden; position: relative; }
+.progress::after { content: ""; position: absolute; inset: 0; width: 30%; background: var(--fg); animation: slide 1.2s var(--ease) infinite; }
+@keyframes slide { from { left: -30%; } to { left: 100%; } }
+
+/* =====================================================================
+   Doc page chrome (not part of the system)
+   ===================================================================== */
+.bar { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.bar .brand { font-weight: 600; display: flex; gap: 8px; align-items: center; margin-right: auto; }
+.bar .logo { width: 20px; height: 20px; background: var(--bg-inverse); color: var(--fg-inverse); display: grid; place-items: center; font: 600 10px var(--font-mono); }
+.bar .lbl { font: 500 11px var(--font-mono); text-transform: uppercase; color: var(--fg-muted); letter-spacing: 0.06em; }
+.toc { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--text-sm); }
+.toc a { color: var(--fg-muted); text-decoration: none; } .toc a:hover { color: var(--fg); }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 96px; display: grid; gap: 64px; }
+section > h2 { font-size: var(--text-xl); margin-bottom: 6px; }
+section > .lead { color: var(--fg-muted); max-width: 720px; margin-bottom: 24px; }
+.sub { font: 500 11px var(--font-mono); text-transform: uppercase; color: var(--fg-muted); letter-spacing: 0.08em; margin: 28px 0 10px; }
+.grid { display: grid; gap: 16px; }
+.cols-2 { grid-template-columns: 1fr 1fr; } .cols-3 { grid-template-columns: repeat(3, 1fr); } .cols-4 { grid-template-columns: repeat(4, 1fr); }
+.demo { border: 1px solid var(--border); padding: 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.demo.col { flex-direction: column; align-items: stretch; }
+.caption { font: 11px var(--font-mono); color: var(--fg-muted); }
+table.spec { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
+table.spec th { text-align: left; font: 500 11px var(--font-mono); text-transform: uppercase; color: var(--fg-muted); letter-spacing: 0.06em; padding: 8px 12px; border-bottom: 1px solid var(--border-strong); }
+table.spec td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.swatch { width: 28px; height: 28px; border: 1px solid var(--border-strong); }
+.principles { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.principles div { padding: 18px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.principles b { display: block; margin-bottom: 4px; }
+.principles p { color: var(--fg-muted); font-size: var(--text-md); }
+.icon-grid { display: grid; grid-template-columns: repeat(9, 1fr); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.icon-grid div { display: grid; justify-items: center; gap: 8px; padding: 14px 4px 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.icon-grid span { font: 10px var(--font-mono); color: var(--fg-muted); }
+.space-row { display: flex; align-items: center; gap: 12px; font: 12px var(--font-mono); color: var(--fg-muted); }
+.space-row i { display: block; height: 12px; background: var(--fg); }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.dos > div { border: 1px solid var(--border); padding: 16px; }
+.dos h4 { margin: 0 0 8px; font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.dos ul { margin: 0; padding-left: 18px; color: var(--fg-muted); font-size: var(--text-md); display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="brand"><span class="logo">cv</span>CVOps · Ink design system <span class="tag lower">v0.1</span></span>
+  <span class="lbl">Theme</span>
+  <span class="segmented" data-control="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  <span class="lbl">Icon weight</span>
+  <span class="segmented" data-control="weight"><button data-v="light">Light</button><button data-v="regular">Regular</button><button data-v="bold">Bold</button></span>
+</div>
+
+<main>
+  <nav class="toc">
+    <a href="#principles">Principles</a><a href="#color">Color</a><a href="#type">Type</a><a href="#space">Space & shape</a>
+    <a href="#icons">Icons</a><a href="#buttons">Buttons</a><a href="#inputs">Inputs</a><a href="#tags">Tags & status</a>
+    <a href="#nav">Tabs</a><a href="#menus">Menus</a><a href="#dialogs">Dialogs</a><a href="#feedback">Feedback</a>
+    <a href="#lists">Lists</a><a href="#states">Empty, loading, error</a><a href="#screens">Screens</a>
+  </nav>
+
+  <!-- PRINCIPLES -->
+  <section id="principles">
+    <h2>Principles</h2>
+    <p class="lead">Ink is monochrome and square. The CV preview is the only rich thing on screen; the interface around it stays quiet.</p>
+    <div class="principles">
+      <div><b>Monochrome first</b><p>Black, white and greys do all the work. Colour appears only with meaning: red for danger and errors, green for saved, amber for conflicts.</p></div>
+      <div><b>Square and flat</b><p>Radius 0 everywhere. Hierarchy comes from 1px borders, weight and inversion (black on white ↔ white on black), not from fills or shadows.</p></div>
+      <div><b>One primary per view</b><p>Each screen has at most one solid black button: the action that moves the work forward (New CV, Save version, Send).</p></div>
+      <div><b>Mono means machine</b><p>JetBrains Mono for anything the machine owns: YAML, version numbers, locale codes, ids, tokens, counts, keyboard keys, dates in tables.</p></div>
+      <div><b>True black at night</b><p>Dark theme is #000 for OLED. Surfaces are separated by borders; overlays get a lighter border instead of a grey fill.</p></div>
+      <div><b>Say it in place</b><p>Results go to toasts; only states that block work (conflicts, invalid YAML) stay inline. No browser dialogs.</p></div>
+    </div>
+  </section>
+
+  <!-- COLOR -->
+  <section id="color">
+    <h2>Color</h2>
+    <p class="lead">Semantic tokens; components never use raw hex values. Switch the theme above to see the dark values.</p>
+    <table class="spec" id="color-table">
+      <thead><tr><th></th><th>Token</th><th>Use</th><th>Value</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- TYPE -->
+  <section id="type">
+    <h2>Type</h2>
+    <p class="lead"><b>IBM Plex Sans</b> for interface text (400, 500, 600). <b>JetBrains Mono</b> for machine text (400, 500). Both OFL, self-hosted, Latin Extended covers en, es, de, fr, pt and it.</p>
+    <table class="spec">
+      <thead><tr><th>Token</th><th>Size / weight</th><th>Sample</th><th>Use</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">text-2xl</td><td class="mono">32 / 600</td><td style="font-size:32px;font-weight:600;letter-spacing:-0.025em;line-height:1.15">Write once, send anywhere</td><td class="muted">Login, empty landing</td></tr>
+        <tr><td class="mono">text-xl</td><td class="mono">22 / 600</td><td style="font-size:22px;font-weight:600;letter-spacing:-0.015em">Your CVs</td><td class="muted">Page title</td></tr>
+        <tr><td class="mono">text-lg</td><td class="mono">16 / 600</td><td style="font-size:16px;font-weight:600">Delete “Backend Engineer”?</td><td class="muted">Dialog title, editor title, section</td></tr>
+        <tr><td class="mono">text-base</td><td class="mono">14 / 400</td><td>Translations are made from saved versions. Ñandú, Übergröße, façade, ação.</td><td class="muted">Body, inputs, menu items</td></tr>
+        <tr><td class="mono">text-md</td><td class="mono">13 / 500</td><td style="font-size:13px;font-weight:500">Save version</td><td class="muted">Buttons, tabs, toast text</td></tr>
+        <tr><td class="mono">text-sm</td><td class="mono">12 / 400</td><td style="font-size:12px" class="muted">Edited 2 hours ago · 31 texts</td><td class="muted">Meta, hints, labels</td></tr>
+        <tr><td class="mono">mono</td><td class="mono">13 / 400</td><td class="mono">v12 · es · 0123456789 · 99.97% · 01a27ac3</td><td class="muted">Versions, locales, ids, counts</td></tr>
+        <tr><td class="mono">mono-xs</td><td class="mono">11 / 500 caps</td><td><span class="tag">en</span> <span class="tag">v3</span> <span class="caption">KBD ⌘ S</span></td><td class="muted">Tags, captions, shortcuts</td></tr>
+      </tbody>
+    </table>
+    <div class="sub">Code</div>
+<pre class="demo mono" style="display:block;margin:0;font-size:12.5px;line-height:1.7;background:var(--bg-subtle)"><span class="muted">cv:</span>
+  <span class="muted">name:</span> Alex Rivera
+  <span class="muted">sections:</span>
+    <span class="muted">experience:</span>
+      - <span class="muted">company:</span> Acme
+        <span class="muted">highlights:</span>
+          - Cut p99 latency by 73% (Go, gRPC)   <span class="muted"># il1 O0 {}[] → ≠ ≤</span></pre>
+  </section>
+
+  <!-- SPACE -->
+  <section id="space">
+    <h2>Space & shape</h2>
+    <p class="lead">A 4px grid. Controls are 32px tall (26px small). Borders are 1px; radius is 0; overlays (menus, dialogs, toasts) are the only things with a shadow.</p>
+    <div class="grid cols-2">
+      <div class="demo col" style="gap:8px">
+        <div class="space-row"><i style="width:4px"></i>space-1 · 4</div>
+        <div class="space-row"><i style="width:8px"></i>space-2 · 8</div>
+        <div class="space-row"><i style="width:12px"></i>space-3 · 12</div>
+        <div class="space-row"><i style="width:16px"></i>space-4 · 16</div>
+        <div class="space-row"><i style="width:24px"></i>space-5 · 24</div>
+        <div class="space-row"><i style="width:32px"></i>space-6 · 32</div>
+        <div class="space-row"><i style="width:48px"></i>space-7 · 48</div>
+      </div>
+      <div class="demo col">
+        <div style="display:flex;gap:16px;align-items:center"><div style="width:64px;height:40px;border:1px solid var(--border)"></div><span class="caption">border · panels, dividers</span></div>
+        <div style="display:flex;gap:16px;align-items:center"><div style="width:64px;height:40px;border:1px solid var(--border-strong)"></div><span class="caption">border-strong · controls</span></div>
+        <div style="display:flex;gap:16px;align-items:center"><div style="width:64px;height:40px;border:1px solid var(--border-strong);box-shadow:var(--overlay-shadow)"></div><span class="caption">overlay · menus, dialogs, toasts</span></div>
+        <div style="display:flex;gap:16px;align-items:center"><button class="btn is-focus">Focus</button><span class="caption">focus · 2px ring, 2px offset</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ICONS -->
+  <section id="icons">
+    <h2>Icons</h2>
+    <p class="lead"><b>Phosphor</b> (MIT), 16px in controls and 20px in empty states, always in the text colour. Phosphor has no stroke setting: its thickness is the <i>weight</i> (light, regular, bold) — try the switch at the top. Icons sit next to a label; icon-only buttons need a tooltip and an <span class="mono">aria-label</span>.</p>
+    <div class="icon-grid" id="icon-grid"></div>
+  </section>
+
+  <!-- BUTTONS -->
+  <section id="buttons">
+    <h2>Buttons</h2>
+    <p class="lead">Primary (one per view), secondary (default), ghost (toolbars, rows), danger (only inside the dialog that confirms a destructive action).</p>
+    <table class="spec">
+      <thead><tr><th>Variant</th><th>Default</th><th>Hover</th><th>Focus</th><th>Disabled</th><th>Loading</th></tr></thead>
+      <tbody>
+        <tr><td>Primary</td><td><button class="btn primary"><i class="i" data-i="check"></i>Save version</button></td><td><button class="btn primary is-hover"><i class="i" data-i="check"></i>Save version</button></td><td><button class="btn primary is-focus"><i class="i" data-i="check"></i>Save version</button></td><td><button class="btn primary" disabled><i class="i" data-i="check"></i>Save version</button></td><td><button class="btn primary" aria-busy="true"><i class="i spin" data-i="spinner"></i>Saving…</button></td></tr>
+        <tr><td>Secondary</td><td><button class="btn"><i class="i" data-i="export"></i>Export</button></td><td><button class="btn is-hover"><i class="i" data-i="export"></i>Export</button></td><td><button class="btn is-focus"><i class="i" data-i="export"></i>Export</button></td><td><button class="btn" disabled><i class="i" data-i="export"></i>Export</button></td><td><button class="btn" aria-busy="true"><i class="i spin" data-i="spinner"></i>Exporting…</button></td></tr>
+        <tr><td>Ghost</td><td><button class="btn ghost"><i class="i" data-i="history"></i>History</button></td><td><button class="btn ghost is-hover"><i class="i" data-i="history"></i>History</button></td><td><button class="btn ghost is-focus"><i class="i" data-i="history"></i>History</button></td><td><button class="btn ghost" disabled><i class="i" data-i="history"></i>History</button></td><td></td></tr>
+        <tr><td>Danger</td><td><button class="btn danger"><i class="i" data-i="trash"></i>Delete CV</button></td><td><button class="btn danger is-hover"><i class="i" data-i="trash"></i>Delete CV</button></td><td><button class="btn danger is-focus"><i class="i" data-i="trash"></i>Delete CV</button></td><td><button class="btn danger" disabled><i class="i" data-i="trash"></i>Delete CV</button></td><td><button class="btn danger" aria-busy="true"><i class="i spin" data-i="spinner"></i>Deleting…</button></td></tr>
+        <tr><td>Icon</td><td><button class="btn icon" aria-label="More"><i class="i" data-i="more"></i></button> <button class="btn ghost icon" aria-label="Copy"><i class="i" data-i="copy"></i></button></td><td><button class="btn icon is-hover"><i class="i" data-i="more"></i></button></td><td><button class="btn icon is-focus"><i class="i" data-i="more"></i></button></td><td><button class="btn icon" disabled><i class="i" data-i="more"></i></button></td><td></td></tr>
+        <tr><td>Small</td><td><button class="btn sm"><i class="i" data-i="plus"></i>Add entry</button> <button class="btn sm ghost icon"><i class="i" data-i="close"></i></button></td><td colspan="4" class="muted">26px · forms, rows, toolbars</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- INPUTS -->
+  <section id="inputs">
+    <h2>Inputs</h2>
+    <p class="lead">Label above, hint or error below. Errors name the fix. The YAML editor keeps its own diagnostics.</p>
+    <div class="grid cols-3">
+      <div class="field"><label for="a1">CV title</label><input id="a1" class="input" placeholder="e.g. Backend Engineer"><span class="hint">Only you see it.</span></div>
+      <div class="field"><label for="a2">Version message</label><input id="a2" class="input is-focus" value="Tailored for backend roles"><span class="hint">Focused</span></div>
+      <div class="field"><label for="a3">Email</label><input id="a3" class="input invalid" value="alex@"><span class="err"><i class="i" data-i="error"></i>Enter the email you sign in with.</span></div>
+      <div class="field"><label for="a4">Base language</label><div class="select-wrap"><select id="a4" class="select"><option>English (en)</option><option>Español (es)</option></select><i class="i" data-i="caret"></i></div></div>
+      <div class="field"><label for="a5">Share link</label><input id="a5" class="input mono" disabled value="https://cv.example/s/k3J9…"><span class="hint">Disabled</span></div>
+      <div class="field"><label for="a6">Notes</label><textarea id="a6" class="textarea" placeholder="Recruiter, salary range, next step…"></textarea></div>
+    </div>
+    <div class="demo" style="margin-top:16px">
+      <label class="check"><input type="checkbox" checked>Show archived CVs</label>
+      <label class="check"><input type="checkbox">Include photo</label>
+      <span class="segmented"><button aria-pressed="true">YAML</button><button>Form</button></span>
+    </div>
+  </section>
+
+  <!-- TAGS -->
+  <section id="tags">
+    <h2>Tags & status</h2>
+    <p class="lead">Tags are mono, uppercase, square. Solid marks the current or base item; dashed marks something not made yet. Status is a 6px square plus a word.</p>
+    <div class="grid cols-2">
+      <div class="demo"><span class="tag solid">en</span><span class="tag">es</span><span class="tag">de</span><span class="tag dashed">fr</span><span class="tag">v3</span><span class="tag lower">01a27ac3</span><span class="tag"><i class="i" data-i="sparkle" style="width:11px;height:11px"></i>ai</span></div>
+      <div class="demo"><span class="status saved">Saved</span><span class="status saving">Saving…</span><span class="status unsaved">Unsaved changes</span><span class="status conflict">Conflict</span><span class="status failed">Failed</span></div>
+    </div>
+  </section>
+
+  <!-- TABS -->
+  <section id="nav">
+    <h2>Tabs</h2>
+    <p class="lead">Underline tabs switch panes; the segmented control switches a mode (YAML ↔ Form).</p>
+    <div class="demo col">
+      <div class="tabs" role="tablist"><button aria-selected="true"><i class="i" data-i="preview"></i>Preview</button><button><i class="i" data-i="history"></i>History</button><button><i class="i" data-i="translate"></i>Translations</button><button><i class="i" data-i="share"></i>Share</button></div>
+    </div>
+  </section>
+
+  <!-- MENUS -->
+  <section id="menus">
+    <h2>Menus</h2>
+    <p class="lead">Secondary actions live in a ⋯ menu. Destructive items go last, after a separator, and always open a dialog.</p>
+    <div class="grid cols-3" style="align-items:start">
+      <div class="menu" role="menu">
+        <div class="item"><i class="i" data-i="rename"></i>Rename…</div>
+        <div class="item is-hover"><i class="i" data-i="restore"></i>Discard changes…</div>
+        <div class="item"><i class="i" data-i="archive"></i>Archive</div>
+        <div class="sep"></div>
+        <div class="item danger"><i class="i" data-i="trash"></i>Delete CV…</div>
+      </div>
+      <div class="menu" role="menu">
+        <div class="heading">Export v3</div>
+        <div class="item"><i class="i" data-i="file"></i>PDF<kbd>⌘ E</kbd></div>
+        <div class="item"><i class="i" data-i="preview"></i>PNG pages</div>
+        <div class="item"><i class="i" data-i="code"></i>YAML</div>
+        <div class="item" aria-disabled="true"><i class="i" data-i="share"></i>Share link (save a version first)</div>
+      </div>
+      <div class="menu" role="menu">
+        <div class="heading">Translate v3 to</div>
+        <div class="item"><i class="i" data-i="globe"></i>Español<span class="tag">es</span></div>
+        <div class="item"><i class="i" data-i="globe"></i>Deutsch<span class="tag">de</span></div>
+        <div class="item"><i class="i" data-i="globe"></i>Français<span class="tag dashed">fr</span></div>
+        <div class="sep"></div>
+        <div class="item"><i class="i" data-i="sparkle"></i>With AI</div>
+        <div class="item"><i class="i" data-i="rename"></i>By hand</div>
+      </div>
+    </div>
+    <div class="demo" style="margin-top:16px"><span class="tooltip">Export<kbd>⌘ E</kbd></span><span class="caption">tooltip · icon-only buttons and truncated text</span></div>
+  </section>
+
+  <!-- DIALOGS -->
+  <section id="dialogs">
+    <h2>Dialogs</h2>
+    <p class="lead">Replace every <span class="mono">confirm()</span> and <span class="mono">prompt()</span>. Title asks the question, body says the consequence, buttons say the verb. <span class="mono">Esc</span> and the scrim cancel; focus stays inside.</p>
+    <div class="grid cols-3">
+      <div class="scrim"><div class="dialog" role="dialog">
+        <div class="body"><h2>Discard changes?</h2><p>The draft goes back to <span class="mono">v3</span>. Your unsaved edits are lost.</p></div>
+        <div class="foot"><button class="btn">Cancel</button><button class="btn primary">Discard</button></div>
+      </div></div>
+      <div class="scrim"><div class="dialog" role="dialog">
+        <div class="body"><h2>Rename CV</h2><div class="field"><label for="r1">Title</label><input id="r1" class="input is-focus" value="Backend Engineer"></div></div>
+        <div class="foot"><button class="btn">Cancel</button><button class="btn primary">Rename</button></div>
+      </div></div>
+      <div class="scrim"><div class="dialog" role="alertdialog">
+        <div class="body"><h2>Delete “Backend Engineer”?</h2><p>Its 3 versions, 2 translations and share links go too. Applications keep their PDFs. This cannot be undone.</p>
+          <div class="field"><label for="d1">Type <b>Backend Engineer</b> to confirm</label><input id="d1" class="input" value="Backend Eng"></div></div>
+        <div class="foot"><button class="btn">Cancel</button><button class="btn danger" disabled><i class="i" data-i="trash"></i>Delete CV</button></div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- FEEDBACK -->
+  <section id="feedback">
+    <h2>Feedback</h2>
+    <p class="lead">Toasts report results (bottom-right, 5s, errors stay until closed). Inverse toasts announce background work that finished. Inline alerts only for states that block work.</p>
+    <div class="grid cols-2">
+      <div class="demo col" style="align-items:flex-end;gap:8px">
+        <div class="toast"><i class="i" data-i="ok"></i><div><div class="t">Version 4 saved</div><div class="d">Tailored for backend roles</div></div><i class="i close" data-i="close"></i></div>
+        <div class="toast inverse"><i class="i" data-i="translate"></i><div><div class="t">Spanish translation ready</div><div class="d"><span class="mono">v4</span> · 31 texts · <span class="act">Open</span></div></div><i class="i close" data-i="close"></i></div>
+        <div class="toast error"><i class="i" data-i="error"></i><div><div class="t">AI translation failed</div><div class="d">The AI service is out of quota. Try later or <span class="act">translate by hand</span>.</div></div><i class="i close" data-i="close"></i></div>
+        <div class="toast"><i class="i" data-i="copy"></i><div><div class="t">Link copied</div></div><i class="i close" data-i="close"></i></div>
+      </div>
+      <div class="demo col">
+        <div class="alert warning"><i class="i" data-i="alert"></i><span class="grow">This draft was saved from another tab or device.</span><button class="btn sm">Load theirs</button><button class="btn sm">Keep mine</button></div>
+        <div class="alert danger"><i class="i" data-i="error"></i><span class="grow">2 errors in the YAML. Fix them to update the preview.</span><button class="btn sm ghost">Show</button></div>
+        <div class="alert"><i class="i" data-i="info"></i><span class="grow">This translation was sent with an application, so it cannot change.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LISTS -->
+  <section id="lists">
+    <h2>Lists</h2>
+    <p class="lead">Rows with an icon, a title and a meta line; secondary data in mono tags; actions in a ghost ⋯ button. Hover tints, selection adds a 2px bar on the left.</p>
+    <div class="list">
+      <div class="row"><i class="i" data-i="file"></i><div><div class="title">Backend Engineer</div><div class="meta">Edited 2 hours ago · <span class="mono">v3</span></div></div><span style="display:flex;gap:4px"><span class="tag solid">en</span><span class="tag">es</span><span class="tag">de</span></span><button class="btn ghost icon"><i class="i" data-i="more"></i></button></div>
+      <div class="row is-hover"><i class="i" data-i="file"></i><div><div class="title">Data Analyst — Banking</div><div class="meta">Edited 3 weeks ago · <span class="mono">v7</span></div></div><span class="tag solid">es</span><button class="btn ghost icon"><i class="i" data-i="more"></i></button></div>
+      <div class="row" aria-selected="true"><i class="i" data-i="file"></i><div><div class="title">Tech Lead</div><div class="meta">Edited 2 months ago · no versions yet</div></div><span class="tag solid">en</span><button class="btn ghost icon"><i class="i" data-i="more"></i></button></div>
+    </div>
+  </section>
+
+  <!-- STATES -->
+  <section id="states">
+    <h2>Empty, loading, error</h2>
+    <p class="lead">Every list and pane has all three. Empty states offer the next action; errors say what happened and offer a retry.</p>
+    <div class="grid cols-3">
+      <div class="state"><i class="i lg" data-i="file"></i><b>No CVs yet</b><p class="muted">Start from a template or import a rendercv YAML.</p><div class="actions"><button class="btn primary"><i class="i" data-i="plus"></i>New CV</button><button class="btn"><i class="i" data-i="import"></i>Import</button></div></div>
+      <div class="state" style="justify-items:stretch;text-align:left"><div class="progress"></div><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:90%"></div><div class="skeleton" style="width:75%"></div><span class="caption">loading · skeleton for lists, 2px bar for panes</span></div>
+      <div class="state"><i class="i lg" data-i="alert"></i><b>Couldn’t load your CVs</b><p class="muted">The server didn’t answer. Your work is safe.</p><div class="actions"><button class="btn"><i class="i" data-i="restore"></i>Try again</button></div></div>
+    </div>
+  </section>
+
+  <!-- SCREENS -->
+  <section id="screens">
+    <h2>Screens</h2>
+    <p class="lead">The pieces together: top bar, editor header with one primary and a ⋯ menu.</p>
+    <div style="border:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:22px;height:50px;padding:0 20px;border-bottom:1px solid var(--border)">
+        <span style="font-weight:600;display:flex;gap:8px;align-items:center"><span class="logo" style="width:20px;height:20px;background:var(--bg-inverse);color:var(--fg-inverse);display:grid;place-items:center;font:600 10px var(--font-mono)">cv</span>CVOps</span>
+        <div class="tabs" style="border:0;align-self:stretch;align-items:stretch"><button aria-selected="true">CVs</button><button>Applications</button></div>
+        <span style="margin-left:auto;display:flex;gap:4px"><button class="btn ghost icon"><i class="i" data-i="moon"></i></button><button class="btn ghost"><i class="i" data-i="user"></i>Alex</button></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border)">
+        <button class="btn ghost icon"><i class="i" data-i="back"></i></button>
+        <h1 style="font-size:16px">Backend Engineer</h1><span class="tag">v3</span><span class="status unsaved">Unsaved changes</span>
+        <span style="flex:1"></span>
+        <button class="btn"><i class="i" data-i="export"></i>Export</button>
+        <button class="btn primary"><i class="i" data-i="check"></i>Save version</button>
+        <button class="btn icon"><i class="i" data-i="more"></i></button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;height:260px;overflow:hidden">
+        <div style="border-right:1px solid var(--border);display:flex;flex-direction:column">
+          <div style="padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);height:40px"><span class="segmented"><button aria-pressed="true">YAML</button><button>Form</button></span><span class="caption">0 errors · 1 warning</span></div>
+<pre class="mono" style="margin:0;padding:12px 14px;font-size:12.5px;line-height:1.7"><span class="muted">cv:</span>
+  <span class="muted">name:</span> Alex Rivera
+  <span class="muted">headline:</span> Senior Backend Engineer</pre>
+        </div>
+        <div style="background:var(--paper-bg);display:flex;flex-direction:column">
+          <div class="tabs" style="padding:0 14px;background:var(--bg)"><button aria-selected="true"><i class="i" data-i="preview"></i>Preview</button><button><i class="i" data-i="history"></i>History</button><button><i class="i" data-i="translate"></i>Translations</button><button><i class="i" data-i="share"></i>Share</button></div>
+          <div style="flex:1;display:grid;place-items:start center;padding:16px;overflow:hidden"><div style="width:62%;aspect-ratio:1/1.414;background:#fff;box-shadow:0 1px 3px #0003"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const ICONS = {"light":{"plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M222,128a6,6,0,0,1-6,6H134v82a6,6,0,0,1-12,0V134H40a6,6,0,0,1,0-12h82V40a6,6,0,0,1,12,0v82h82A6,6,0,0,1,222,128Z\"/></svg>","more":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M138,128a10,10,0,1,1-10-10A10,10,0,0,1,138,128ZM60,118a10,10,0,1,0,10,10A10,10,0,0,0,60,118Zm136,0a10,10,0,1,0,10,10A10,10,0,0,0,196,118Z\"/></svg>","export":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M222,144v64a6,6,0,0,1-6,6H40a6,6,0,0,1-6-6V144a6,6,0,0,1,12,0v58H210V144a6,6,0,0,1,12,0Zm-98.24,4.24a6,6,0,0,0,8.48,0l40-40a6,6,0,0,0-8.48-8.48L134,129.51V32a6,6,0,0,0-12,0v97.51L92.24,99.76a6,6,0,0,0-8.48,8.48Z\"/></svg>","import":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M222,144v64a6,6,0,0,1-6,6H40a6,6,0,0,1-6-6V144a6,6,0,0,1,12,0v58H210V144a6,6,0,0,1,12,0ZM92.24,76.24,122,46.49V144a6,6,0,0,0,12,0V46.49l29.76,29.75a6,6,0,0,0,8.48-8.48l-40-40a6,6,0,0,0-8.48,0l-40,40a6,6,0,0,0,8.48,8.48Z\"/></svg>","trash":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,50H174V40a22,22,0,0,0-22-22H104A22,22,0,0,0,82,40V50H40a6,6,0,0,0,0,12H50V208a14,14,0,0,0,14,14H192a14,14,0,0,0,14-14V62h10a6,6,0,0,0,0-12ZM94,40a10,10,0,0,1,10-10h48a10,10,0,0,1,10,10V50H94ZM194,208a2,2,0,0,1-2,2H64a2,2,0,0,1-2-2V62H194ZM110,104v64a6,6,0,0,1-12,0V104a6,6,0,0,1,12,0Zm48,0v64a6,6,0,0,1-12,0V104a6,6,0,0,1,12,0Z\"/></svg>","rename":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M225.9,74.78,181.21,30.09a14,14,0,0,0-19.8,0L38.1,153.41a13.94,13.94,0,0,0-4.1,9.9V208a14,14,0,0,0,14,14H92.69a13.94,13.94,0,0,0,9.9-4.1L225.9,94.58a14,14,0,0,0,0-19.8ZM94.1,209.41a2,2,0,0,1-1.41.59H48a2,2,0,0,1-2-2V163.31a2,2,0,0,1,.59-1.41L136,72.48,183.51,120ZM217.41,86.1,192,111.51,144.49,64,169.9,38.58a2,2,0,0,1,2.83,0l44.68,44.69a2,2,0,0,1,0,2.83Z\"/></svg>","history":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M134,80v44.6l37.09,22.25a6,6,0,0,1-6.18,10.3l-40-24A6,6,0,0,1,122,128V80a6,6,0,0,1,12,0Zm-6-46A93.4,93.4,0,0,0,61.51,61.56c-8.58,8.68-16,17-23.51,25.8V64a6,6,0,0,0-12,0v40a6,6,0,0,0,6,6H72a6,6,0,0,0,0-12H44.73C52.86,88.29,60.79,79.35,70,70a82,82,0,1,1,1.7,117.62,6,6,0,1,0-8.24,8.72A94,94,0,1,0,128,34Z\"/></svg>","translate":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M245.37,213.32l-56-112a6,6,0,0,0-10.74,0l-22.3,44.6A90,90,0,0,1,105,127.19,101.73,101.73,0,0,0,133.82,62H160a6,6,0,0,0,0-12H102V32a6,6,0,0,0-12,0V50H32a6,6,0,0,0,0,12h89.79A89.71,89.71,0,0,1,96,119.23,89.81,89.81,0,0,1,75.11,86,6,6,0,1,0,63.8,90,101.66,101.66,0,0,0,87,127.2,89.56,89.56,0,0,1,32,146a6,6,0,0,0,0,12,101.55,101.55,0,0,0,64-22.63,102.11,102.11,0,0,0,54.53,22.17l-27.89,55.78a6,6,0,0,0,10.74,5.36L147.71,190h72.58l14.34,28.68A6,6,0,0,0,240,222a5.87,5.87,0,0,0,2.68-.64A6,6,0,0,0,245.37,213.32ZM153.71,178,184,117.42,214.29,178Z\"/></svg>","share":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M238,88.18a52.42,52.42,0,0,1-15.4,35.66l-34.75,34.75A52.28,52.28,0,0,1,150.62,174h-.05A52.63,52.63,0,0,1,98,119.9a6,6,0,0,1,6-5.84h.17a6,6,0,0,1,5.83,6.16A40.62,40.62,0,0,0,150.58,162h0a40.4,40.4,0,0,0,28.73-11.9l34.75-34.74A40.63,40.63,0,0,0,156.63,57.9l-11,11a6,6,0,0,1-8.49-8.49l11-11a52.62,52.62,0,0,1,74.43,0A52.83,52.83,0,0,1,238,88.18Zm-127.62,98.9-11,11A40.36,40.36,0,0,1,70.6,210h0a40.63,40.63,0,0,1-28.7-69.36L76.62,105.9A40.63,40.63,0,0,1,146,135.77a6,6,0,0,0,5.83,6.16H152a6,6,0,0,0,6-5.84A52.63,52.63,0,0,0,68.14,97.42L33.38,132.16A52.63,52.63,0,0,0,70.56,222h0a52.26,52.26,0,0,0,37.22-15.42l11-11a6,6,0,1,0-8.49-8.48Z\"/></svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228.24,76.24l-128,128a6,6,0,0,1-8.48,0l-56-56a6,6,0,0,1,8.48-8.48L96,191.51,219.76,67.76a6,6,0,0,1,8.48,8.48Z\"/></svg>","close":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M204.24,195.76a6,6,0,1,1-8.48,8.48L128,136.49,60.24,204.24a6,6,0,0,1-8.48-8.48L119.51,128,51.76,60.24a6,6,0,0,1,8.48-8.48L128,119.51l67.76-67.75a6,6,0,0,1,8.48,8.48L136.49,128Z\"/></svg>","alert":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M235.07,189.09,147.61,37.22h0a22.75,22.75,0,0,0-39.22,0L20.93,189.09a21.53,21.53,0,0,0,0,21.72A22.35,22.35,0,0,0,40.55,222h174.9a22.35,22.35,0,0,0,19.6-11.19A21.53,21.53,0,0,0,235.07,189.09ZM224.66,204.8a10.46,10.46,0,0,1-9.21,5.2H40.55a10.46,10.46,0,0,1-9.21-5.2,9.51,9.51,0,0,1,0-9.72L118.79,43.21a10.75,10.75,0,0,1,18.42,0l87.46,151.87A9.51,9.51,0,0,1,224.66,204.8ZM122,144V104a6,6,0,0,1,12,0v40a6,6,0,0,1-12,0Zm16,36a10,10,0,1,1-10-10A10,10,0,0,1,138,180Z\"/></svg>","file":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M212.24,83.76l-56-56A6,6,0,0,0,152,26H56A14,14,0,0,0,42,40V216a14,14,0,0,0,14,14H200a14,14,0,0,0,14-14V88A6,6,0,0,0,212.24,83.76ZM158,46.48,193.52,82H158ZM200,218H56a2,2,0,0,1-2-2V40a2,2,0,0,1,2-2h90V88a6,6,0,0,0,6,6h50V216A2,2,0,0,1,200,218Zm-34-82a6,6,0,0,1-6,6H96a6,6,0,0,1,0-12h64A6,6,0,0,1,166,136Zm0,32a6,6,0,0,1-6,6H96a6,6,0,0,1,0-12h64A6,6,0,0,1,166,168Z\"/></svg>","back":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M222,128a6,6,0,0,1-6,6H54.49l61.75,61.76a6,6,0,1,1-8.48,8.48l-72-72a6,6,0,0,1,0-8.48l72-72a6,6,0,0,1,8.48,8.48L54.49,122H216A6,6,0,0,1,222,128Z\"/></svg>","preview":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M245.48,125.57c-.34-.78-8.66-19.23-27.24-37.81C201,70.54,171.38,50,128,50S55,70.54,37.76,87.76c-18.58,18.58-26.9,37-27.24,37.81a6,6,0,0,0,0,4.88c.34.77,8.66,19.22,27.24,37.8C55,185.47,84.62,206,128,206s73-20.53,90.24-37.75c18.58-18.58,26.9-37,27.24-37.8A6,6,0,0,0,245.48,125.57ZM128,194c-31.38,0-58.78-11.42-81.45-33.93A134.77,134.77,0,0,1,22.69,128,134.56,134.56,0,0,1,46.55,95.94C69.22,73.42,96.62,62,128,62s58.78,11.42,81.45,33.94A134.56,134.56,0,0,1,233.31,128C226.94,140.21,195,194,128,194Zm0-112a46,46,0,1,0,46,46A46.06,46.06,0,0,0,128,82Zm0,80a34,34,0,1,1,34-34A34,34,0,0,1,128,162Z\"/></svg>","hidden":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M52.44,36A6,6,0,0,0,43.56,44L64.44,67c-37.28,21.9-53.23,57-53.92,58.57a6,6,0,0,0,0,4.88c.34.77,8.66,19.22,27.24,37.8C55,185.47,84.62,206,128,206a124.91,124.91,0,0,0,52.57-11.25l23,25.29a6,6,0,0,0,8.88-8.08Zm48.62,71.32,45,49.52a34,34,0,0,1-45-49.52ZM128,194c-31.38,0-58.78-11.42-81.45-33.93A134.57,134.57,0,0,1,22.69,128c4.29-8.2,20.1-35.18,50-51.91L92.89,98.3a46,46,0,0,0,61.35,67.48l17.81,19.6A113.47,113.47,0,0,1,128,194Zm6.4-99.4a6,6,0,0,1,2.25-11.79,46.17,46.17,0,0,1,37.15,40.87,6,6,0,0,1-5.42,6.53l-.56,0a6,6,0,0,1-6-5.45A34.1,34.1,0,0,0,134.4,94.6Zm111.08,35.85c-.41.92-10.37,23-32.86,43.12a6,6,0,1,1-8-8.94A134.07,134.07,0,0,0,233.31,128a134.67,134.67,0,0,0-23.86-32.07C186.78,73.42,159.38,62,128,62a120.19,120.19,0,0,0-19.69,1.6,6,6,0,1,1-2-11.83A131.12,131.12,0,0,1,128,50c43.38,0,73,20.54,90.24,37.76,18.58,18.58,26.9,37,27.24,37.81A6,6,0,0,1,245.48,130.45Z\"/></svg>","moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M232.13,143.64a6,6,0,0,0-6-1.49A90.07,90.07,0,0,1,113.86,29.85a6,6,0,0,0-7.49-7.48A102.88,102.88,0,0,0,54.48,58.68,102,102,0,0,0,197.32,201.52a102.88,102.88,0,0,0,36.31-51.89A6,6,0,0,0,232.13,143.64Zm-42,48.29a90,90,0,0,1-126-126A90.9,90.9,0,0,1,99.65,37.66,102.06,102.06,0,0,0,218.34,156.35,90.9,90.9,0,0,1,190.1,191.93Z\"/></svg>","sun":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M122,40V16a6,6,0,0,1,12,0V40a6,6,0,0,1-12,0Zm68,88a62,62,0,1,1-62-62A62.07,62.07,0,0,1,190,128Zm-12,0a50,50,0,1,0-50,50A50.06,50.06,0,0,0,178,128ZM59.76,68.24a6,6,0,1,0,8.48-8.48l-16-16a6,6,0,0,0-8.48,8.48Zm0,119.52-16,16a6,6,0,1,0,8.48,8.48l16-16a6,6,0,1,0-8.48-8.48ZM192,70a6,6,0,0,0,4.24-1.76l16-16a6,6,0,0,0-8.48-8.48l-16,16A6,6,0,0,0,192,70Zm4.24,117.76a6,6,0,0,0-8.48,8.48l16,16a6,6,0,0,0,8.48-8.48ZM46,128a6,6,0,0,0-6-6H16a6,6,0,0,0,0,12H40A6,6,0,0,0,46,128Zm82,82a6,6,0,0,0-6,6v24a6,6,0,0,0,12,0V216A6,6,0,0,0,128,210Zm112-88H216a6,6,0,0,0,0,12h24a6,6,0,0,0,0-12Z\"/></svg>","user":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M229.19,213c-15.81-27.32-40.63-46.49-69.47-54.62a70,70,0,1,0-63.44,0C67.44,166.5,42.62,185.67,26.81,213a6,6,0,1,0,10.38,6C56.4,185.81,90.34,166,128,166s71.6,19.81,90.81,53a6,6,0,1,0,10.38-6ZM70,96a58,58,0,1,1,58,58A58.07,58.07,0,0,1,70,96Z\"/></svg>","send":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M225.88,30.12a13.83,13.83,0,0,0-13.7-3.58l-.11,0L20.14,84.77A14,14,0,0,0,18,110.85l85.56,41.64L145.12,238a13.87,13.87,0,0,0,12.61,8c.4,0,.81,0,1.21-.05a13.9,13.9,0,0,0,12.29-10.09l58.2-191.93,0-.11A13.83,13.83,0,0,0,225.88,30.12Zm-8,10.4L159.73,232.43l0,.11a2,2,0,0,1-3.76.26l-40.68-83.58,49-49a6,6,0,1,0-8.49-8.49l-49,49L23.15,100a2,2,0,0,1,.31-3.74l.11,0L215.48,38.08a1.94,1.94,0,0,1,1.92.52A2,2,0,0,1,217.92,40.52Z\"/></svg>","copy":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,34H88a6,6,0,0,0-6,6V82H40a6,6,0,0,0-6,6V216a6,6,0,0,0,6,6H168a6,6,0,0,0,6-6V174h42a6,6,0,0,0,6-6V40A6,6,0,0,0,216,34ZM162,210H46V94H162Zm48-48H174V88a6,6,0,0,0-6-6H94V46H210Z\"/></svg>","search":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228.24,219.76l-51.38-51.38a86.15,86.15,0,1,0-8.48,8.48l51.38,51.38a6,6,0,0,0,8.48-8.48ZM38,112a74,74,0,1,1,74,74A74.09,74.09,0,0,1,38,112Z\"/></svg>","info":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M142,176a6,6,0,0,1-6,6,14,14,0,0,1-14-14V128a2,2,0,0,0-2-2,6,6,0,0,1,0-12,14,14,0,0,1,14,14v40a2,2,0,0,0,2,2A6,6,0,0,1,142,176ZM124,94a10,10,0,1,0-10-10A10,10,0,0,0,124,94Zm106,34A102,102,0,1,1,128,26,102.12,102.12,0,0,1,230,128Zm-12,0a90,90,0,1,0-90,90A90.1,90.1,0,0,0,218,128Z\"/></svg>","caret":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M212.24,100.24l-80,80a6,6,0,0,1-8.48,0l-80-80a6,6,0,0,1,8.48-8.48L128,167.51l75.76-75.75a6,6,0,0,1,8.48,8.48Z\"/></svg>","signout":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M118,216a6,6,0,0,1-6,6H48a6,6,0,0,1-6-6V40a6,6,0,0,1,6-6h64a6,6,0,0,1,0,12H54V210h58A6,6,0,0,1,118,216Zm110.24-92.24-40-40a6,6,0,0,0-8.48,8.48L209.51,122H112a6,6,0,0,0,0,12h97.51l-29.75,29.76a6,6,0,1,0,8.48,8.48l40-40A6,6,0,0,0,228.24,123.76Z\"/></svg>","archive":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,50H32A14,14,0,0,0,18,64V88a14,14,0,0,0,14,14h2v90a14,14,0,0,0,14,14H208a14,14,0,0,0,14-14V102h2a14,14,0,0,0,14-14V64A14,14,0,0,0,224,50ZM210,192a2,2,0,0,1-2,2H48a2,2,0,0,1-2-2V102H210ZM226,88a2,2,0,0,1-2,2H32a2,2,0,0,1-2-2V64a2,2,0,0,1,2-2H224a2,2,0,0,1,2,2ZM98,136a6,6,0,0,1,6-6h48a6,6,0,0,1,0,12H104A6,6,0,0,1,98,136Z\"/></svg>","applications":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M106,112a6,6,0,0,1,6-6h32a6,6,0,0,1,0,12H112A6,6,0,0,1,106,112ZM230,72V200a14,14,0,0,1-14,14H40a14,14,0,0,1-14-14V72A14,14,0,0,1,40,58H82V48a22,22,0,0,1,22-22h48a22,22,0,0,1,22,22V58h42A14,14,0,0,1,230,72ZM94,58h68V48a10,10,0,0,0-10-10H104A10,10,0,0,0,94,48ZM38,72v42.79A186,186,0,0,0,128,138a185.91,185.91,0,0,0,90-23.22V72a2,2,0,0,0-2-2H40A2,2,0,0,0,38,72ZM218,200V128.37A198.12,198.12,0,0,1,128,150a198.05,198.05,0,0,1-90-21.62V200a2,2,0,0,0,2,2H216A2,2,0,0,0,218,200Z\"/></svg>","globe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,26A102,102,0,1,0,230,128,102.12,102.12,0,0,0,128,26Zm89.8,96H173.89c-1.54-40.77-18.48-68.23-30.43-82.67A90.19,90.19,0,0,1,217.8,122ZM128,215.83a110,110,0,0,1-15.19-19.45A128.37,128.37,0,0,1,94.13,134h67.74a128.37,128.37,0,0,1-18.68,62.38A110,110,0,0,1,128,215.83ZM94.13,122a128.37,128.37,0,0,1,18.68-62.38A110,110,0,0,1,128,40.17a110,110,0,0,1,15.19,19.45A128.37,128.37,0,0,1,161.87,122Zm18.41-82.67c-12,14.44-28.89,41.9-30.43,82.67H38.2A90.19,90.19,0,0,1,112.54,39.33ZM38.2,134H82.11c1.54,40.77,18.48,68.23,30.43,82.67A90.19,90.19,0,0,1,38.2,134Zm105.26,82.67c11.95-14.44,28.89-41.9,30.43-82.67H217.8A90.19,90.19,0,0,1,143.46,216.67Z\"/></svg>","spinner":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M230,128a102,102,0,0,1-204,0c0-40.18,23.35-76.86,59.5-93.45a6,6,0,0,1,5,10.9C58.61,60.09,38,92.49,38,128a90,90,0,0,0,180,0c0-35.51-20.61-67.91-52.5-82.55a6,6,0,0,1,5-10.9C206.65,51.14,230,87.82,230,128Z\"/></svg>","restore":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M222,128a94,94,0,0,1-92.74,94H128a93.43,93.43,0,0,1-64.5-25.65,6,6,0,1,1,8.24-8.72A82,82,0,1,0,70,70l-.19.19L39.44,98H72a6,6,0,0,1,0,12H24a6,6,0,0,1-6-6V56a6,6,0,0,1,12,0V90.34L61.63,61.4A94,94,0,0,1,222,128Z\"/></svg>","code":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M67.84,92.61,25.37,128l42.47,35.39a6,6,0,1,1-7.68,9.22l-48-40a6,6,0,0,1,0-9.22l48-40a6,6,0,0,1,7.68,9.22Zm176,30.78-48-40a6,6,0,1,0-7.68,9.22L230.63,128l-42.47,35.39a6,6,0,1,0,7.68,9.22l48-40a6,6,0,0,0,0-9.22Zm-81.79-89A6,6,0,0,0,154.36,38l-64,176A6,6,0,0,0,94,221.64a6.15,6.15,0,0,0,2,.36,6,6,0,0,0,5.64-3.95l64-176A6,6,0,0,0,162.05,34.36Z\"/></svg>","form":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M82,64a6,6,0,0,1,6-6H216a6,6,0,0,1,0,12H88A6,6,0,0,1,82,64Zm134,58H88a6,6,0,0,0,0,12H216a6,6,0,0,0,0-12Zm0,64H88a6,6,0,0,0,0,12H216a6,6,0,0,0,0-12ZM44,54A10,10,0,1,0,54,64,10,10,0,0,0,44,54Zm0,128a10,10,0,1,0,10,10A10,10,0,0,0,44,182Zm0-64a10,10,0,1,0,10,10A10,10,0,0,0,44,118Z\"/></svg>","ok":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M172.24,99.76a6,6,0,0,1,0,8.48l-56,56a6,6,0,0,1-8.48,0l-24-24a6,6,0,0,1,8.48-8.48L112,151.51l51.76-51.75A6,6,0,0,1,172.24,99.76ZM230,128A102,102,0,1,1,128,26,102.12,102.12,0,0,1,230,128Zm-12,0a90,90,0,1,0-90,90A90.1,90.1,0,0,0,218,128Z\"/></svg>","error":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,26A102,102,0,1,0,230,128,102.12,102.12,0,0,0,128,26Zm0,192a90,90,0,1,1,90-90A90.1,90.1,0,0,1,128,218Zm-6-82V80a6,6,0,0,1,12,0v56a6,6,0,0,1-12,0Zm16,36a10,10,0,1,1-10-10A10,10,0,0,1,138,172Z\"/></svg>","save":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M217.9,73.42,182.58,38.1a13.9,13.9,0,0,0-9.89-4.1H48A14,14,0,0,0,34,48V208a14,14,0,0,0,14,14H208a14,14,0,0,0,14-14V83.31A13.9,13.9,0,0,0,217.9,73.42ZM170,210H86V152a2,2,0,0,1,2-2h80a2,2,0,0,1,2,2Zm40-2a2,2,0,0,1-2,2H182V152a14,14,0,0,0-14-14H88a14,14,0,0,0-14,14v58H48a2,2,0,0,1-2-2V48a2,2,0,0,1,2-2H172.69a2,2,0,0,1,1.41.58L209.42,81.9a2,2,0,0,1,.58,1.41ZM158,72a6,6,0,0,1-6,6H96a6,6,0,0,1,0-12h56A6,6,0,0,1,158,72Z\"/></svg>","sparkle":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M196.89,130.94,144.4,111.6,125.06,59.11a13.92,13.92,0,0,0-26.12,0L79.6,111.6,27.11,130.94a13.92,13.92,0,0,0,0,26.12L79.6,176.4l19.34,52.49a13.92,13.92,0,0,0,26.12,0L144.4,176.4l52.49-19.34a13.92,13.92,0,0,0,0-26.12Zm-4.15,14.86-55.08,20.3a6,6,0,0,0-3.56,3.56l-20.3,55.08a1.92,1.92,0,0,1-3.6,0L89.9,169.66a6,6,0,0,0-3.56-3.56L31.26,145.8a1.92,1.92,0,0,1,0-3.6l55.08-20.3a6,6,0,0,0,3.56-3.56l20.3-55.08a1.92,1.92,0,0,1,3.6,0l20.3,55.08a6,6,0,0,0,3.56,3.56l55.08,20.3a1.92,1.92,0,0,1,0,3.6ZM146,40a6,6,0,0,1,6-6h18V16a6,6,0,0,1,12,0V34h18a6,6,0,0,1,0,12H182V64a6,6,0,0,1-12,0V46H152A6,6,0,0,1,146,40ZM246,88a6,6,0,0,1-6,6H230v10a6,6,0,0,1-12,0V94H208a6,6,0,0,1,0-12h10V72a6,6,0,0,1,12,0V82h10A6,6,0,0,1,246,88Z\"/></svg>"},"regular":{"plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z\"/></svg>","more":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z\"/></svg>","export":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z\"/></svg>","import":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM93.66,77.66,120,51.31V144a8,8,0,0,0,16,0V51.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,77.66Z\"/></svg>","trash":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z\"/></svg>","rename":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z\"/></svg>","history":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z\"/></svg>","translate":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M247.15,212.42l-56-112a8,8,0,0,0-14.31,0l-21.71,43.43A88,88,0,0,1,108,126.93,103.65,103.65,0,0,0,135.69,64H160a8,8,0,0,0,0-16H104V32a8,8,0,0,0-16,0V48H32a8,8,0,0,0,0,16h87.63A87.76,87.76,0,0,1,96,116.35a87.74,87.74,0,0,1-19-31,8,8,0,1,0-15.08,5.34A103.63,103.63,0,0,0,84,127a87.55,87.55,0,0,1-52,17,8,8,0,0,0,0,16,103.46,103.46,0,0,0,64-22.08,104.18,104.18,0,0,0,51.44,21.31l-26.6,53.19a8,8,0,0,0,14.31,7.16L148.94,192h70.11l13.79,27.58A8,8,0,0,0,240,224a8,8,0,0,0,7.15-11.58ZM156.94,176,184,121.89,211.05,176Z\"/></svg>","share":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M240,88.23a54.43,54.43,0,0,1-16,37L189.25,160a54.27,54.27,0,0,1-38.63,16h-.05A54.63,54.63,0,0,1,96,119.84a8,8,0,0,1,16,.45A38.62,38.62,0,0,0,150.58,160h0a38.39,38.39,0,0,0,27.31-11.31l34.75-34.75a38.63,38.63,0,0,0-54.63-54.63l-11,11A8,8,0,0,1,135.7,59l11-11A54.65,54.65,0,0,1,224,48,54.86,54.86,0,0,1,240,88.23ZM109,185.66l-11,11A38.41,38.41,0,0,1,70.6,208h0a38.63,38.63,0,0,1-27.29-65.94L78,107.31A38.63,38.63,0,0,1,144,135.71a8,8,0,0,0,16,.45A54.86,54.86,0,0,0,144,96a54.65,54.65,0,0,0-77.27,0L32,130.75A54.62,54.62,0,0,0,70.56,224h0a54.28,54.28,0,0,0,38.64-16l11-11A8,8,0,0,0,109,185.66Z\"/></svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z\"/></svg>","close":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z\"/></svg>","alert":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z\"/></svg>","file":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-32-80a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,136Zm0,32a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,168Z\"/></svg>","back":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z\"/></svg>","preview":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z\"/></svg>","hidden":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z\"/></svg>","moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z\"/></svg>","sun":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z\"/></svg>","user":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z\"/></svg>","send":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M227.32,28.68a16,16,0,0,0-15.66-4.08l-.15,0L19.57,82.84a16,16,0,0,0-2.49,29.8L102,154l41.3,84.87A15.86,15.86,0,0,0,157.74,248q.69,0,1.38-.06a15.88,15.88,0,0,0,14-11.51l58.2-191.94c0-.05,0-.1,0-.15A16,16,0,0,0,227.32,28.68ZM157.83,231.85l-.05.14,0-.07-40.06-82.3,48-48a8,8,0,0,0-11.31-11.31l-48,48L24.08,98.25l-.07,0,.14,0L216,40Z\"/></svg>","copy":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z\"/></svg>","search":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z\"/></svg>","info":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z\"/></svg>","caret":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z\"/></svg>","signout":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z\"/></svg>","archive":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM208,192H48V104H208ZM224,88H32V64H224V88ZM96,136a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,136Z\"/></svg>","applications":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,56H176V48a24,24,0,0,0-24-24H104A24,24,0,0,0,80,48v8H40A16,16,0,0,0,24,72V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V72A16,16,0,0,0,216,56ZM96,48a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96ZM216,72v41.61A184,184,0,0,1,128,136a184.07,184.07,0,0,1-88-22.38V72Zm0,128H40V131.64A200.19,200.19,0,0,0,128,152a200.25,200.25,0,0,0,88-20.37V200ZM104,112a8,8,0,0,1,8-8h32a8,8,0,0,1,0,16H112A8,8,0,0,1,104,112Z\"/></svg>","globe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.63,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm11.36-77.6C96.06,57.67,82,83.49,80.21,120H40.37A88.19,88.19,0,0,1,107.59,42.4ZM40.37,136H80.21c1.82,36.51,15.85,62.33,27.38,77.6A88.19,88.19,0,0,1,40.37,136Zm108,77.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z\"/></svg>","spinner":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M232,128a104,104,0,0,1-208,0c0-41,23.81-78.36,60.66-95.27a8,8,0,0,1,6.68,14.54C60.15,61.59,40,93.27,40,128a88,88,0,0,0,176,0c0-34.73-20.15-66.41-51.34-80.73a8,8,0,0,1,6.68-14.54C208.19,49.64,232,87,232,128Z\"/></svg>","restore":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z\"/></svg>","code":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z\"/></svg>","form":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z\"/></svg>","ok":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z\"/></svg>","error":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z\"/></svg>","save":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M219.31,72,184,36.69A15.86,15.86,0,0,0,172.69,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V83.31A15.86,15.86,0,0,0,219.31,72ZM168,208H88V152h80Zm40,0H184V152a16,16,0,0,0-16-16H88a16,16,0,0,0-16,16v56H48V48H172.69L208,83.31ZM160,72a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h56A8,8,0,0,1,160,72Z\"/></svg>","sparkle":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z\"/></svg>"},"bold":{"plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z\"/></svg>","more":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z\"/></svg>","export":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z\"/></svg>","import":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0ZM96.49,80.49,116,61v83a12,12,0,0,0,24,0V61l19.51,19.52a12,12,0,1,0,17-17l-40-40a12,12,0,0,0-17,0l-40,40a12,12,0,1,0,17,17Z\"/></svg>","trash":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z\"/></svg>","rename":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z\"/></svg>","history":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M140,80v41.21l34.17,20.5a12,12,0,1,1-12.34,20.58l-40-24A12,12,0,0,1,116,128V80a12,12,0,0,1,24,0ZM128,28A99.38,99.38,0,0,0,57.24,57.34c-4.69,4.74-9,9.37-13.24,14V64a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H72a12,12,0,0,0,0-24H57.77C63,86,68.37,80.22,74.26,74.26a76,76,0,1,1,1.58,109,12,12,0,0,0-16.48,17.46A100,100,0,1,0,128,28Z\"/></svg>","translate":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M250.73,210.63l-56-112a12,12,0,0,0-21.46,0l-20.52,41A84.2,84.2,0,0,1,114,126.22,107.48,107.48,0,0,0,139.33,68H160a12,12,0,0,0,0-24H108V32a12,12,0,0,0-24,0V44H32a12,12,0,0,0,0,24h83.13A83.69,83.69,0,0,1,96,110.35,84,84,0,0,1,83.6,91a12,12,0,1,0-21.81,10A107.55,107.55,0,0,0,78,126.24,83.54,83.54,0,0,1,32,140a12,12,0,0,0,0,24,107.47,107.47,0,0,0,64-21.07,108.4,108.4,0,0,0,45.39,19.44l-24.13,48.26a12,12,0,1,0,21.46,10.73L151.41,196h65.17l12.68,25.36a12,12,0,1,0,21.47-10.73ZM163.41,172,184,130.83,204.58,172Z\"/></svg>","share":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M117.18,188.74a12,12,0,0,1,0,17l-5.12,5.12A58.26,58.26,0,0,1,70.6,228h0A58.62,58.62,0,0,1,29.14,127.92L63.89,93.17a58.64,58.64,0,0,1,98.56,28.11,12,12,0,1,1-23.37,5.44,34.65,34.65,0,0,0-58.22-16.58L46.11,144.89A34.62,34.62,0,0,0,70.57,204h0a34.41,34.41,0,0,0,24.49-10.14l5.11-5.12A12,12,0,0,1,117.18,188.74ZM226.83,45.17a58.65,58.65,0,0,0-82.93,0l-5.11,5.11a12,12,0,0,0,17,17l5.12-5.12a34.63,34.63,0,1,1,49,49L175.1,145.86A34.39,34.39,0,0,1,150.61,156h0a34.63,34.63,0,0,1-33.69-26.72,12,12,0,0,0-23.38,5.44A58.64,58.64,0,0,0,150.56,180h.05a58.28,58.28,0,0,0,41.47-17.17l34.75-34.75a58.62,58.62,0,0,0,0-82.91Z\"/></svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z\"/></svg>","close":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z\"/></svg>","alert":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M240.26,186.1,152.81,34.23h0a28.74,28.74,0,0,0-49.62,0L15.74,186.1a27.45,27.45,0,0,0,0,27.71A28.31,28.31,0,0,0,40.55,228h174.9a28.31,28.31,0,0,0,24.79-14.19A27.45,27.45,0,0,0,240.26,186.1Zm-20.8,15.7a4.46,4.46,0,0,1-4,2.2H40.55a4.46,4.46,0,0,1-4-2.2,3.56,3.56,0,0,1,0-3.73L124,46.2a4.77,4.77,0,0,1,8,0l87.44,151.87A3.56,3.56,0,0,1,219.46,201.8ZM116,136V104a12,12,0,0,1,24,0v32a12,12,0,0,1-24,0Zm28,40a16,16,0,1,1-16-16A16,16,0,0,1,144,176Z\"/></svg>","file":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216.49,79.52l-56-56A12,12,0,0,0,152,20H56A20,20,0,0,0,36,40V216a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V88A12,12,0,0,0,216.49,79.52ZM160,57l23,23H160ZM60,212V44h76V92a12,12,0,0,0,12,12h48V212Zm112-80a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,132Zm0,40a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,172Z\"/></svg>","back":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z\"/></svg>","preview":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z\"/></svg>","hidden":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z\"/></svg>","moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M236.37,139.4a12,12,0,0,0-12-3A84.07,84.07,0,0,1,119.6,31.59a12,12,0,0,0-15-15A108.86,108.86,0,0,0,49.69,55.07,108,108,0,0,0,136,228a107.09,107.09,0,0,0,64.93-21.69,108.86,108.86,0,0,0,38.44-54.94A12,12,0,0,0,236.37,139.4Zm-49.88,47.74A84,84,0,0,1,68.86,69.51,84.93,84.93,0,0,1,92.27,48.29Q92,52.13,92,56A108.12,108.12,0,0,0,200,164q3.87,0,7.71-.27A84.79,84.79,0,0,1,186.49,187.14Z\"/></svg>","sun":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z\"/></svg>","user":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z\"/></svg>","send":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M230.14,25.86a20,20,0,0,0-19.57-5.11l-.22.07L18.44,79a20,20,0,0,0-3.06,37.25L99,157l40.71,83.65a19.81,19.81,0,0,0,18,11.38c.57,0,1.15,0,1.73-.07A19.82,19.82,0,0,0,177,237.56L235.18,45.65a1.42,1.42,0,0,0,.07-.22A20,20,0,0,0,230.14,25.86ZM156.91,221.07l-34.37-70.64,46-45.95a12,12,0,0,0-17-17l-46,46L34.93,99.09,210,46Z\"/></svg>","copy":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z\"/></svg>","search":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z\"/></svg>","info":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M108,84a16,16,0,1,1,16,16A16,16,0,0,1,108,84Zm128,44A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128Zm-72,36.68V132a20,20,0,0,0-20-20,12,12,0,0,0-4,23.32V168a20,20,0,0,0,20,20,12,12,0,0,0,4-23.32Z\"/></svg>","caret":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z\"/></svg>","signout":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M124,216a12,12,0,0,1-12,12H48a12,12,0,0,1-12-12V40A12,12,0,0,1,48,28h64a12,12,0,0,1,0,24H60V204h52A12,12,0,0,1,124,216Zm108.49-96.49-40-40a12,12,0,0,0-17,17L195,116H112a12,12,0,0,0,0,24h83l-19.52,19.51a12,12,0,0,0,17,17l40-40A12,12,0,0,0,232.49,119.51Z\"/></svg>","archive":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M224,44H32A20,20,0,0,0,12,64V88a20,20,0,0,0,16,19.6V192a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V107.6A20,20,0,0,0,244,88V64A20,20,0,0,0,224,44ZM36,68H220V84H36ZM52,188V108H204v80Zm112-52a12,12,0,0,1-12,12H104a12,12,0,0,1,0-24h48A12,12,0,0,1,164,136Z\"/></svg>","applications":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M100,100a12,12,0,0,1,12-12h32a12,12,0,0,1,0,24H112A12,12,0,0,1,100,100ZM236,68V196a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V68A20,20,0,0,1,40,48H76V40a28,28,0,0,1,28-28h48a28,28,0,0,1,28,28v8h36A20,20,0,0,1,236,68ZM100,48h56V40a4,4,0,0,0-4-4H104a4,4,0,0,0-4,4ZM44,72v35.23A180.06,180.06,0,0,0,128,128a180,180,0,0,0,84-20.78V72ZM212,192V133.94A204.27,204.27,0,0,1,128,152a204.21,204.21,0,0,1-84-18.06V192Z\"/></svg>","globe":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm83.13,96H179.56a144.3,144.3,0,0,0-21.35-66.36A84.22,84.22,0,0,1,211.13,116ZM128,207c-9.36-10.81-24.46-33.13-27.45-67h54.94a119.74,119.74,0,0,1-17.11,52.77A108.61,108.61,0,0,1,128,207Zm-27.45-91a119.74,119.74,0,0,1,17.11-52.77A108.61,108.61,0,0,1,128,49c9.36,10.81,24.46,33.13,27.45,67ZM97.79,49.64A144.3,144.3,0,0,0,76.44,116H44.87A84.22,84.22,0,0,1,97.79,49.64ZM44.87,140H76.44a144.3,144.3,0,0,0,21.35,66.36A84.22,84.22,0,0,1,44.87,140Zm113.34,66.36A144.3,144.3,0,0,0,179.56,140h31.57A84.22,84.22,0,0,1,158.21,206.36Z\"/></svg>","spinner":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M236,128a108,108,0,0,1-216,0c0-42.52,24.73-81.34,63-98.9A12,12,0,1,1,93,50.91C63.24,64.57,44,94.83,44,128a84,84,0,0,0,168,0c0-33.17-19.24-63.43-49-77.09A12,12,0,1,1,173,29.1C211.27,46.66,236,85.48,236,128Z\"/></svg>","restore":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M228,128a100,100,0,0,1-98.66,100H128a99.39,99.39,0,0,1-68.62-27.29,12,12,0,0,1,16.48-17.45,76,76,0,1,0-1.57-109c-.13.13-.25.25-.39.37L54.89,92H72a12,12,0,0,1,0,24H24a12,12,0,0,1-12-12V56a12,12,0,0,1,24,0V76.72L57.48,57.06A100,100,0,0,1,228,128Z\"/></svg>","code":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M71.68,97.22,34.74,128l36.94,30.78a12,12,0,1,1-15.36,18.44l-48-40a12,12,0,0,1,0-18.44l48-40A12,12,0,0,1,71.68,97.22Zm176,21.56-48-40a12,12,0,1,0-15.36,18.44L221.26,128l-36.94,30.78a12,12,0,1,0,15.36,18.44l48-40a12,12,0,0,0,0-18.44ZM164.1,28.72a12,12,0,0,0-15.38,7.18l-64,176a12,12,0,0,0,7.18,15.37A11.79,11.79,0,0,0,96,228a12,12,0,0,0,11.28-7.9l64-176A12,12,0,0,0,164.1,28.72Z\"/></svg>","form":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M76,64A12,12,0,0,1,88,52H216a12,12,0,0,1,0,24H88A12,12,0,0,1,76,64Zm140,52H88a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm0,64H88a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24ZM44,112a16,16,0,1,0,16,16A16,16,0,0,0,44,112Zm0-64A16,16,0,1,0,60,64,16,16,0,0,0,44,48Zm0,128a16,16,0,1,0,16,16A16,16,0,0,0,44,176Z\"/></svg>","ok":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M176.49,95.51a12,12,0,0,1,0,17l-56,56a12,12,0,0,1-17,0l-24-24a12,12,0,1,1,17-17L112,143l47.51-47.52A12,12,0,0,1,176.49,95.51ZM236,128A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128Z\"/></svg>","error":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212Zm-12-80V80a12,12,0,0,1,24,0v52a12,12,0,0,1-24,0Zm28,40a16,16,0,1,1-16-16A16,16,0,0,1,144,172Z\"/></svg>","save":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M222.14,69.17,186.83,33.86A19.86,19.86,0,0,0,172.69,28H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V83.31A19.86,19.86,0,0,0,222.14,69.17ZM164,204H92V160h72Zm40,0H188V156a20,20,0,0,0-20-20H88a20,20,0,0,0-20,20v48H52V52H171l33,33ZM164,84a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h56A12,12,0,0,1,164,84Z\"/></svg>","sparkle":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path d=\"M199,125.31l-49.88-18.39L130.69,57a19.92,19.92,0,0,0-37.38,0L74.92,106.92,25,125.31a19.92,19.92,0,0,0,0,37.38l49.88,18.39L93.31,231a19.92,19.92,0,0,0,37.38,0l18.39-49.88L199,162.69a19.92,19.92,0,0,0,0-37.38Zm-63.38,35.16a12,12,0,0,0-7.11,7.11L112,212.28l-16.47-44.7a12,12,0,0,0-7.11-7.11L43.72,144l44.7-16.47a12,12,0,0,0,7.11-7.11L112,75.72l16.47,44.7a12,12,0,0,0,7.11,7.11L180.28,144ZM140,40a12,12,0,0,1,12-12h12V16a12,12,0,0,1,24,0V28h12a12,12,0,0,1,0,24H188V64a12,12,0,0,1-24,0V52H152A12,12,0,0,1,140,40ZM252,88a12,12,0,0,1-12,12h-4v4a12,12,0,0,1-24,0v-4h-4a12,12,0,0,1,0-24h4V72a12,12,0,0,1,24,0v4h4A12,12,0,0,1,252,88Z\"/></svg>"}}
+const COLORS = [
+  ['bg', 'Page background'], ['bg-subtle', 'Hover, selected row, code blocks'], ['bg-inverse', 'Primary button, solid tag, inverse toast'],
+  ['fg', 'Text and icons'], ['fg-muted', 'Secondary text, placeholders, idle icons'], ['fg-inverse', 'Text on inverse'],
+  ['border', 'Dividers, panels'], ['border-strong', 'Controls, overlays'], ['focus', 'Focus ring'],
+  ['danger', 'Destructive actions, errors'], ['danger-subtle', 'Error alert background'], ['success', 'Saved, done'],
+  ['warning', 'Conflicts, pending attention'], ['warning-subtle', 'Warning alert background'], ['paper-bg', 'Behind the CV preview'],
+]
+const root = document.documentElement
+const state = Object.assign({ theme: 'light', weight: 'regular' }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))))
+
+function drawIcons() {
+  const set = ICONS[state.weight]
+  document.querySelectorAll('[data-i]').forEach((el) => (el.innerHTML = set[el.dataset.i] || ''))
+}
+function drawColors() {
+  const cs = getComputedStyle(root)
+  document.querySelector('#color-table tbody').innerHTML = COLORS.map(([t, use]) =>
+    `<tr><td><div class="swatch" style="background:var(--${t})"></div></td><td class="mono">--${t}</td><td class="muted">${use}</td><td class="mono">${cs.getPropertyValue('--' + t).trim()}</td></tr>`).join('')
+}
+function apply() {
+  root.dataset.theme = state.theme
+  root.dataset.weight = state.weight
+  document.querySelectorAll('[data-control]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state[g.dataset.control]))))
+  drawIcons(); drawColors()
+  history.replaceState(null, '', '#' + new URLSearchParams(state))
+}
+document.getElementById('icon-grid').innerHTML = Object.keys(ICONS.regular).map((k) => `<div><i class="i lg" data-i="${k}"></i><span>${k}</span></div>`).join('')
+document.querySelectorAll('[data-control]').forEach((g) => g.querySelectorAll('button').forEach((b) => (b.onclick = () => { state[g.dataset.control] = b.dataset.v; apply() })))
+apply()
+</script>
+</body>
+</html>

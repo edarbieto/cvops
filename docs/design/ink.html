@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-font="geist" data-icons="lucide">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVOps — Ink: fonts and icons</title>
+<!-- Mock-up only: the app will self-host the chosen font (no third-party requests). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&family=Space+Mono&display=swap">
+<style>
+/* ---------- Ink tokens ---------- */
+:root {
+  --radius: 0;
+  --stroke: 1.5;
+}
+[data-theme="light"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f4f4f4; --border: #e5e5e5; --border-strong: #c4c4c4;
+  --text: #0a0a0a; --muted: #6e6e6e; --accent: #0a0a0a; --accent-text: #ffffff; --accent-soft: #efefef;
+  --danger: #d4291f; --ok: #15803d; --warn: #a16207;
+  --shadow: 0 0 0 1px #0000001a, 0 8px 24px #00000014; --paper-bg: #efefef; --scrim: #0006;
+}
+/* Dark is true black: OLED pixels off. Surfaces separate by borders, not by grey fills. */
+[data-theme="dark"] {
+  --bg: #000000; --surface: #000000; --surface-2: #141414; --border: #262626; --border-strong: #3d3d3d;
+  --text: #f5f5f5; --muted: #9a9a9a; --accent: #f5f5f5; --accent-text: #000000; --accent-soft: #1c1c1c;
+  --danger: #ff5c52; --ok: #4ade80; --warn: #facc15;
+  --shadow: 0 0 0 1px #ffffff26, 0 8px 24px #000; --paper-bg: #0d0d0d; --scrim: #000c;
+}
+[data-font="geist"]   { --font: "Geist", system-ui, sans-serif;         --mono: "Geist Mono", ui-monospace, monospace; }
+[data-font="inter"]   { --font: "Inter", system-ui, sans-serif;         --mono: "JetBrains Mono", ui-monospace, monospace; }
+[data-font="plex"]    { --font: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace; }
+[data-font="space"]   { --font: "Space Grotesk", system-ui, sans-serif; --mono: "Space Mono", ui-monospace, monospace; }
+[data-font="system"]  { --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+* { box-sizing: border-box; border-radius: 0 !important; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; font: 14px/1.5 var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
+.mono, .num { font-family: var(--mono); font-size: 0.92em; }
+.muted { color: var(--muted); }
+
+/* Icons: every library drawn at 16px in the text colour. */
+.i { width: 16px; height: 16px; display: inline-block; flex: none; vertical-align: -3px; }
+.i svg { width: 100%; height: 100%; display: block; }
+.i svg[stroke], .i svg [stroke]:not([stroke="none"]) { stroke: currentColor; stroke-width: var(--stroke); }
+[data-icons="phosphor"] .i svg { fill: currentColor; }
+.i.lg { width: 22px; height: 22px; }
+
+/* Switcher (not part of the design) */
+.switcher { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap;
+  padding: 10px 16px; background: #111; color: #eee; font: 13px system-ui, sans-serif; border-bottom: 1px solid #333; }
+.switcher .grp { display: flex; gap: 4px; align-items: center; }
+.switcher strong { margin-right: 4px; color: #aaa; font-weight: 500; }
+.switcher button { font: inherit; padding: 4px 9px; border: 1px solid #444; background: #1b1b1b; color: #eee; cursor: pointer; border-radius: 0; }
+.switcher button[aria-pressed="true"] { background: #eee; color: #111; }
+
+.stage { padding: 28px 24px 72px; display: grid; gap: 36px; max-width: 1180px; margin: 0 auto; }
+.label { font: 500 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+.frame { border: 1px solid var(--border); background: var(--bg); position: relative; overflow: hidden; }
+.note { color: var(--muted); max-width: 780px; margin: 0; }
+.note b { color: var(--text); font-weight: 600; }
+
+/* Specimen */
+.specimen { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0; border: 1px solid var(--border); }
+.specimen > div { padding: 24px; }
+.specimen > div + div { border-left: 1px solid var(--border); }
+.scale { display: grid; gap: 14px; }
+.scale .row { display: grid; grid-template-columns: 76px 1fr; align-items: baseline; gap: 12px; }
+.scale .tag { font: 11px var(--mono); color: var(--muted); }
+.t-display { font-size: 32px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.t-h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.t-h2 { font-size: 16px; font-weight: 600; }
+.t-body { font-size: 14px; }
+.t-small { font-size: 12px; color: var(--muted); }
+pre.code { margin: 0; font: 12.5px/1.7 var(--mono); white-space: pre; overflow: hidden; }
+.code .k { color: var(--muted); }
+.digits { font: 500 20px var(--mono); letter-spacing: 0.02em; }
+
+/* Icon grid */
+.icons { display: grid; grid-template-columns: repeat(9, 1fr); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.icons div { display: grid; justify-items: center; gap: 8px; padding: 16px 4px 12px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.icons span.n { font: 10.5px var(--mono); color: var(--muted); }
+
+/* Buttons */
+.btn { font: 500 13px/1 var(--font); height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.primary:hover { opacity: 0.88; }
+.btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--surface-2); }
+.btn.icon { width: 32px; padding: 0; justify-content: center; }
+.btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; font: 500 11px/18px var(--mono); border: 1px solid var(--border-strong); color: var(--muted); }
+.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.dot { width: 6px; height: 6px; background: var(--ok); display: inline-block; }
+
+/* App */
+.topbar { display: flex; align-items: center; gap: 22px; height: 50px; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.brand { font-weight: 600; display: flex; align-items: center; gap: 8px; letter-spacing: -0.02em; }
+.logo { width: 20px; height: 20px; background: var(--text); color: var(--bg); display: grid; place-items: center; font: 600 10px var(--mono); }
+.nav { display: flex; gap: 18px; height: 100%; }
+.nav a { color: var(--muted); text-decoration: none; font-weight: 500; display: flex; align-items: center; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.nav a[aria-current] { color: var(--text); border-bottom-color: var(--text); }
+.user { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.page { padding: 28px; max-width: 880px; margin: 0 auto; }
+.page-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+.list { border: 1px solid var(--border); }
+.li { display: grid; grid-template-columns: 18px 1fr auto auto auto; align-items: center; gap: 14px; padding: 11px 14px; border-top: 1px solid var(--border); }
+.li:first-child { border-top: none; }
+.li:hover { background: var(--surface-2); }
+.li .title { font-weight: 500; }
+.li .meta { font-size: 12px; color: var(--muted); }
+.ed-head { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
+.ed-head h1 { font-size: 16px; }
+.spacer { flex: 1; }
+.save { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.panes { display: grid; grid-template-columns: 1fr 1fr; height: 360px; }
+.pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+.pane:last-child { border-right: none; background: var(--paper-bg); }
+.tabs { display: flex; gap: 16px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.tabs button { font: 500 13px var(--font); background: none; border: none; color: var(--muted); padding: 10px 0 9px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
+.pane .code { padding: 12px 14px; }
+.paper-scroll { flex: 1; padding: 18px; display: grid; gap: 12px; justify-items: center; overflow: hidden; }
+.sheet { width: 74%; aspect-ratio: 1 / 1.414; background: #fff; box-shadow: 0 1px 3px #0003; padding: 20px; color: #222; font: 7px/1.5 Georgia, serif; }
+.sheet h4 { font: 700 12px Georgia, serif; margin: 0 0 2px; }
+.sheet .bar { height: 4px; background: #ddd; margin: 4px 0; } .sheet .s { width: 60%; } .sheet .m { width: 85%; }
+.sheet .sec { font: 700 8px Georgia, serif; margin: 9px 0 3px; border-bottom: 1px solid #bbb; }
+.menu { position: absolute; z-index: 5; min-width: 200px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow); padding: 4px 0; }
+.menu a { display: flex; align-items: center; gap: 10px; padding: 7px 12px; color: var(--text); text-decoration: none; }
+.menu a:hover, .menu a.hl { background: var(--surface-2); }
+.menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+.menu .danger { color: var(--danger); }
+.menu kbd { margin-left: auto; font: 11px var(--mono); color: var(--muted); }
+
+.overlay { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.scrim { background: var(--scrim); padding: 44px 24px; display: grid; place-items: center; border: 1px solid var(--border); }
+.dialog { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow); }
+.dialog .body { padding: 18px 20px 6px; }
+.dialog h2 { font-size: 15px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.dialog p { margin: 0 0 12px; color: var(--muted); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 12px; font-weight: 500; }
+.input { font: 14px var(--font); height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); width: 100%; }
+.input:focus { outline: 1px solid var(--text); border-color: var(--text); }
+.dialog .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
+.toasts { display: grid; gap: 8px; align-content: end; justify-items: end; padding: 16px; border: 1px dashed var(--border-strong); }
+.toast { display: flex; gap: 10px; align-items: start; width: 340px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow); padding: 11px 12px; }
+.toast.inv { background: var(--text); color: var(--bg); border-color: var(--text); }
+.toast .t { font-weight: 500; }
+.toast .d { font-size: 13px; opacity: 0.7; }
+.toast .x { margin-left: auto; opacity: 0.6; cursor: pointer; }
+.toast .err { color: var(--danger); }
+.toast a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="switcher" role="toolbar" aria-label="Options">
+  <div class="grp"><strong>Font</strong>
+    <button data-set-font="geist">Geist</button>
+    <button data-set-font="inter">Inter + JetBrains Mono</button>
+    <button data-set-font="plex">IBM Plex</button>
+    <button data-set-font="space">Space Grotesk + Mono</button>
+    <button data-set-font="system">System (no download)</button>
+  </div>
+  <div class="grp"><strong>Icons</strong>
+    <button data-set-icons="lucide">Lucide</button>
+    <button data-set-icons="tabler">Tabler</button>
+    <button data-set-icons="phosphor">Phosphor</button>
+    <button data-set-icons="heroicons">Heroicons</button>
+  </div>
+  <div class="grp"><strong>Stroke</strong>
+    <button data-set-stroke="1.25">1.25</button>
+    <button data-set-stroke="1.5">1.5</button>
+    <button data-set-stroke="2">2</button>
+  </div>
+  <div class="grp"><strong>Theme</strong>
+    <button data-set-theme="light">Light</button>
+    <button data-set-theme="dark">Dark (OLED)</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div>
+    <p class="note" data-about="geist"><b>Geist + Geist Mono</b> (OFL). Swiss-style grotesk drawn for interfaces, with a mono sibling of the same design. Tight and neutral; the most “ink” of the set.</p>
+    <p class="note" data-about="inter"><b>Inter + JetBrains Mono</b> (OFL). The safest UI pairing: very legible at small sizes, huge glyph coverage. Familiar to the point of being anonymous.</p>
+    <p class="note" data-about="plex"><b>IBM Plex Sans + Mono</b> (OFL). More character (engineered curves, slab-like mono); reads technical and a little editorial.</p>
+    <p class="note" data-about="space"><b>Space Grotesk + Space Mono</b> (OFL). Quirky geometric shapes; the most personality, also the most opinionated.</p>
+    <p class="note" data-about="system"><b>System fonts.</b> San Francisco / Segoe / Roboto: zero bytes to download, native feel on every device (good for the PWA), but the look changes per platform.</p>
+  </div>
+
+  <section>
+    <div class="label">Type</div>
+    <div class="specimen">
+      <div class="scale">
+        <div class="row"><span class="tag">display 32</span><span class="t-display">Write once, send anywhere</span></div>
+        <div class="row"><span class="tag">h1 22</span><span class="t-h1">Backend Engineer</span></div>
+        <div class="row"><span class="tag">h2 16</span><span class="t-h2">Translations of v4</span></div>
+        <div class="row"><span class="tag">body 14</span><span class="t-body">Translations are made from saved versions; afterwards you edit them freely and save. Ñandú, Übergröße, façade, ação.</span></div>
+        <div class="row"><span class="tag">small 12</span><span class="t-small">Edited 2 hours ago · v3 saved yesterday · 31 texts</span></div>
+        <div class="row"><span class="tag">mono 13</span><span class="digits">v12 · 0123456789 · 99.97%</span></div>
+      </div>
+      <div>
+<pre class="code"><span class="k">cv:</span>
+  <span class="k">name:</span> Alex Rivera
+  <span class="k">headline:</span> Senior Backend Engineer
+  <span class="k">sections:</span>
+    <span class="k">experience:</span>
+      - <span class="k">company:</span> Acme
+        <span class="k">position:</span> Head of Development
+        <span class="k">date:</span> 2021-03 – present
+        <span class="k">highlights:</span>
+          - Cut p99 latency by 73% (Go, gRPC)
+          - Led 6 engineers; 0 → 1 B2B platform
+<span class="k"># 0 errors · 1 warning · il1 O0 {}[]</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="label">Icons — the set CVOps needs</div>
+    <div class="icons" id="icon-grid"></div>
+  </section>
+
+  <section>
+    <div class="label">CV list</div>
+    <div class="frame">
+      <header class="topbar">
+        <span class="brand"><span class="logo">cv</span>CVOps</span>
+        <nav class="nav"><a href="#" aria-current="page">CVs</a><a href="#">Applications</a></nav>
+        <div class="user"><button class="btn ghost icon" aria-label="Theme"><i class="i" data-i="moon"></i></button><button class="btn ghost"><i class="i" data-i="user"></i>Alex</button></div>
+      </header>
+      <div class="page">
+        <div class="page-head">
+          <div><h1 class="t-h1">Your CVs</h1><div class="t-small">3 CVs · 11 versions</div></div>
+          <div style="display:flex;gap:8px"><button class="btn"><i class="i" data-i="import"></i>Import</button><button class="btn primary"><i class="i" data-i="plus"></i>New CV</button></div>
+        </div>
+        <div class="list">
+          <div class="li"><i class="i" data-i="file"></i><div><div class="title">Backend Engineer</div><div class="meta">Edited 2 hours ago · <span class="num">v3</span></div></div>
+            <span class="chip on">EN</span><span style="display:flex;gap:4px"><span class="chip">ES</span><span class="chip">DE</span></span>
+            <button class="btn ghost icon" aria-label="More"><i class="i" data-i="more"></i></button></div>
+          <div class="li"><i class="i" data-i="file"></i><div><div class="title">Data Analyst — Banking</div><div class="meta">Edited 3 weeks ago · <span class="num">v7</span></div></div>
+            <span class="chip on">ES</span><span></span>
+            <button class="btn ghost icon" aria-label="More"><i class="i" data-i="more"></i></button></div>
+          <div class="li"><i class="i" data-i="file"></i><div><div class="title">Tech Lead</div><div class="meta">Edited 2 months ago · no versions yet</div></div>
+            <span class="chip on">EN</span><span></span>
+            <button class="btn ghost icon" aria-label="More"><i class="i" data-i="more"></i></button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="label">Editor</div>
+    <div class="frame">
+      <div class="ed-head">
+        <button class="btn ghost icon" aria-label="Back"><i class="i" data-i="back"></i></button>
+        <h1>Backend Engineer</h1>
+        <span class="chip">v3 + changes</span>
+        <span class="save"><span class="dot"></span>Saved</span>
+        <span class="spacer"></span>
+        <button class="btn"><i class="i" data-i="export"></i>Export</button>
+        <button class="btn primary"><i class="i" data-i="check"></i>Save version</button>
+        <button class="btn icon" aria-label="More actions"><i class="i" data-i="more"></i></button>
+      </div>
+      <div class="menu" style="right:14px;top:50px">
+        <a href="#"><i class="i" data-i="rename"></i>Rename</a>
+        <a href="#" class="hl"><i class="i" data-i="close"></i>Discard changes</a>
+        <a href="#"><i class="i" data-i="history"></i>History<kbd>H</kbd></a>
+        <hr>
+        <a href="#" class="danger"><i class="i" data-i="trash"></i>Delete CV</a>
+      </div>
+      <div class="panes">
+        <div class="pane">
+          <div class="tabs"><button aria-selected="true">YAML</button><button>Form</button></div>
+<pre class="code"><span class="k">cv:</span>
+  <span class="k">name:</span> Alex Rivera
+  <span class="k">headline:</span> Senior Backend Engineer
+  <span class="k">sections:</span>
+    <span class="k">summary:</span>
+      - Senior Backend Engineer with 6+ years
+        building production systems in Go…</pre>
+        </div>
+        <div class="pane">
+          <div class="tabs"><button aria-selected="true"><i class="i" data-i="preview"></i>Preview</button><button><i class="i" data-i="history"></i>History</button><button><i class="i" data-i="translate"></i>Translations</button><button><i class="i" data-i="share"></i>Share</button></div>
+          <div class="paper-scroll">
+            <div class="sheet"><h4>Alex Rivera</h4><div>Senior Backend Engineer</div><div class="sec">Summary</div><div class="bar m"></div><div class="bar"></div><div class="bar s"></div><div class="sec">Experience</div><div class="bar"></div><div class="bar m"></div><div class="bar s"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="label">Dialog and notifications</div>
+    <div class="overlay">
+      <div class="scrim">
+        <div class="dialog" role="dialog" aria-labelledby="dt">
+          <div class="body">
+            <h2 id="dt">Delete “Backend Engineer”?</h2>
+            <p>Its 3 versions, 2 translations and share links go too. Applications keep their PDFs. This cannot be undone.</p>
+            <div class="field"><label for="ci">Type the CV title to confirm</label><input id="ci" class="input" value="Backend Eng"></div>
+          </div>
+          <div class="foot"><button class="btn">Cancel</button><button class="btn danger"><i class="i" data-i="trash"></i>Delete CV</button></div>
+        </div>
+      </div>
+      <div class="toasts">
+        <div class="toast"><i class="i" data-i="check"></i><div><div class="t">Version 4 saved</div><div class="d">Tailored for backend roles</div></div><i class="i x" data-i="close"></i></div>
+        <div class="toast inv"><i class="i" data-i="translate"></i><div><div class="t">Spanish translation ready</div><div class="d"><span class="num">v4</span> · 31 texts · <a href="#">Open</a></div></div><i class="i x" data-i="close"></i></div>
+        <div class="toast"><i class="i err" data-i="alert"></i><div><div class="t">AI translation failed</div><div class="d">The AI service is out of quota. Try later or translate by hand.</div></div><i class="i x" data-i="close"></i></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const ICONS = {"lucide":{"plus":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>","more":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"1\" />\n  <circle cx=\"19\" cy=\"12\" r=\"1\" />\n  <circle cx=\"5\" cy=\"12\" r=\"1\" />\n</svg>","export":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 15V3\" />\n  <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />\n  <path d=\"m7 10 5 5 5-5\" />\n</svg>","import":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v12\" />\n  <path d=\"m17 8-5-5-5 5\" />\n  <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />\n</svg>","trash":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 11v6\" />\n  <path d=\"M14 11v6\" />\n  <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" />\n  <path d=\"M3 6h18\" />\n  <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />\n</svg>","rename":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />\n  <path d=\"m15 5 4 4\" />\n</svg>","history":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" />\n  <path d=\"M3 3v5h5\" />\n  <path d=\"M12 7v5l4 2\" />\n</svg>","translate":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m5 8 6 6\" />\n  <path d=\"m4 14 6-6 2-3\" />\n  <path d=\"M2 5h12\" />\n  <path d=\"M7 2h1\" />\n  <path d=\"m22 22-5-10-5 10\" />\n  <path d=\"M14 18h6\" />\n</svg>","share":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\" />\n  <path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\" />\n  <path d=\"m9 15 6-6\" />\n</svg>","check":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>","close":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>","alert":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" />\n  <path d=\"M12 9v4\" />\n  <path d=\"M12 17h.01\" />\n</svg>","file":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" />\n  <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" />\n  <path d=\"M10 9H8\" />\n  <path d=\"M16 13H8\" />\n  <path d=\"M16 17H8\" />\n</svg>","back":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m12 19-7-7 7-7\" />\n  <path d=\"M19 12H5\" />\n</svg>","preview":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" />\n  <circle cx=\"12\" cy=\"12\" r=\"3\" />\n</svg>","moon":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />\n</svg>","user":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" />\n  <circle cx=\"12\" cy=\"7\" r=\"4\" />\n</svg>","send":"<svg\n \n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\" />\n  <path d=\"M20.7 3.3 9.34 14.66\" />\n</svg>"},"tabler":{"plus":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M12 5l0 14\" />\n  <path d=\"M5 12l14 0\" />\n</svg>","more":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" />\n  <path d=\"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" />\n  <path d=\"M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" />\n</svg>","export":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2\" />\n  <path d=\"M7 11l5 5l5 -5\" />\n  <path d=\"M12 4l0 12\" />\n</svg>","import":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2\" />\n  <path d=\"M7 9l5 -5l5 5\" />\n  <path d=\"M12 4l0 12\" />\n</svg>","trash":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M4 7l16 0\" />\n  <path d=\"M10 11l0 6\" />\n  <path d=\"M14 11l0 6\" />\n  <path d=\"M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12\" />\n  <path d=\"M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3\" />\n</svg>","rename":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4\" />\n  <path d=\"M13.5 6.5l4 4\" />\n</svg>","history":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M12 8l0 4l2 2\" />\n  <path d=\"M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5\" />\n</svg>","translate":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M9 6.371c0 4.418 -2.239 6.629 -5 6.629\" />\n  <path d=\"M4 6.371h7\" />\n  <path d=\"M5 9c0 2.144 2.252 3.908 6 4\" />\n  <path d=\"M12 20l4 -9l4 9\" />\n  <path d=\"M19.1 18h-6.2\" />\n  <path d=\"M6.694 3l.793 .582\" />\n</svg>","share":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M9 15l6 -6\" />\n  <path d=\"M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464\" />\n  <path d=\"M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463\" />\n</svg>","check":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M5 12l5 5l10 -10\" />\n</svg>","close":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M18 6l-12 12\" />\n  <path d=\"M6 6l12 12\" />\n</svg>","alert":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M12 9v4\" />\n  <path d=\"M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0\" />\n  <path d=\"M12 16h.01\" />\n</svg>","file":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M14 3v4a1 1 0 0 0 1 1h4\" />\n  <path d=\"M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2\" />\n  <path d=\"M9 9l1 0\" />\n  <path d=\"M9 13l6 0\" />\n  <path d=\"M9 17l6 0\" />\n</svg>","back":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M5 12l14 0\" />\n  <path d=\"M5 12l6 6\" />\n  <path d=\"M5 12l6 -6\" />\n</svg>","preview":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" />\n  <path d=\"M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6\" />\n</svg>","moon":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008\" />\n</svg>","user":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0\" />\n  <path d=\"M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2\" />\n</svg>","send":"<svg\n  xmlns=\"http://www.w3.org/2000/svg\"\n \n \n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n \n>\n  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" />\n  <path d=\"M10 14l11 -11\" />\n  <path d=\"M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5\" />\n</svg>"},"phosphor":{"plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z\"/></svg>","more":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z\"/></svg>","export":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z\"/></svg>","import":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM93.66,77.66,120,51.31V144a8,8,0,0,0,16,0V51.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,77.66Z\"/></svg>","trash":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z\"/></svg>","rename":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z\"/></svg>","history":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z\"/></svg>","translate":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M247.15,212.42l-56-112a8,8,0,0,0-14.31,0l-21.71,43.43A88,88,0,0,1,108,126.93,103.65,103.65,0,0,0,135.69,64H160a8,8,0,0,0,0-16H104V32a8,8,0,0,0-16,0V48H32a8,8,0,0,0,0,16h87.63A87.76,87.76,0,0,1,96,116.35a87.74,87.74,0,0,1-19-31,8,8,0,1,0-15.08,5.34A103.63,103.63,0,0,0,84,127a87.55,87.55,0,0,1-52,17,8,8,0,0,0,0,16,103.46,103.46,0,0,0,64-22.08,104.18,104.18,0,0,0,51.44,21.31l-26.6,53.19a8,8,0,0,0,14.31,7.16L148.94,192h70.11l13.79,27.58A8,8,0,0,0,240,224a8,8,0,0,0,7.15-11.58ZM156.94,176,184,121.89,211.05,176Z\"/></svg>","share":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M240,88.23a54.43,54.43,0,0,1-16,37L189.25,160a54.27,54.27,0,0,1-38.63,16h-.05A54.63,54.63,0,0,1,96,119.84a8,8,0,0,1,16,.45A38.62,38.62,0,0,0,150.58,160h0a38.39,38.39,0,0,0,27.31-11.31l34.75-34.75a38.63,38.63,0,0,0-54.63-54.63l-11,11A8,8,0,0,1,135.7,59l11-11A54.65,54.65,0,0,1,224,48,54.86,54.86,0,0,1,240,88.23ZM109,185.66l-11,11A38.41,38.41,0,0,1,70.6,208h0a38.63,38.63,0,0,1-27.29-65.94L78,107.31A38.63,38.63,0,0,1,144,135.71a8,8,0,0,0,16,.45A54.86,54.86,0,0,0,144,96a54.65,54.65,0,0,0-77.27,0L32,130.75A54.62,54.62,0,0,0,70.56,224h0a54.28,54.28,0,0,0,38.64-16l11-11A8,8,0,0,0,109,185.66Z\"/></svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z\"/></svg>","close":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z\"/></svg>","alert":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z\"/></svg>","file":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-32-80a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,136Zm0,32a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,168Z\"/></svg>","back":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z\"/></svg>","preview":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z\"/></svg>","moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z\"/></svg>","user":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z\"/></svg>","send":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M227.32,28.68a16,16,0,0,0-15.66-4.08l-.15,0L19.57,82.84a16,16,0,0,0-2.49,29.8L102,154l41.3,84.87A15.86,15.86,0,0,0,157.74,248q.69,0,1.38-.06a15.88,15.88,0,0,0,14-11.51l58.2-191.94c0-.05,0-.1,0-.15A16,16,0,0,0,227.32,28.68ZM157.83,231.85l-.05.14,0-.07-40.06-82.3,48-48a8,8,0,0,0-11.31-11.31l-48,48L24.08,98.25l-.07,0,.14,0L216,40Z\"/></svg>"},"heroicons":{"plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 4.5v15m7.5-7.5h-15\"/>\n</svg>","more":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z\"/>\n</svg>","export":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3\"/>\n</svg>","import":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5\"/>\n</svg>","trash":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0\"/>\n</svg>","rename":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125\"/>\n</svg>","history":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z\"/>\n</svg>","translate":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802\"/>\n</svg>","share":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244\"/>\n</svg>","check":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"m4.5 12.75 6 6 9-13.5\"/>\n</svg>","close":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 18 18 6M6 6l12 12\"/>\n</svg>","alert":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z\"/>\n</svg>","file":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z\"/>\n</svg>","back":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18\"/>\n</svg>","preview":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z\"/>\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z\"/>\n</svg>","moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z\"/>\n</svg>","user":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z\"/>\n</svg>","send":"<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5\"/>\n</svg>"}}
+const root = document.documentElement
+const state = Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
+const defaults = { font: 'geist', icons: 'lucide', stroke: '1.5', theme: 'light' }
+
+function drawIcons() {
+  const lib = ICONS[root.dataset.icons]
+  document.querySelectorAll('[data-i]').forEach((el) => (el.innerHTML = lib[el.dataset.i]))
+}
+function set(kind, value) {
+  state[kind] = value
+  if (kind === 'stroke') root.style.setProperty('--stroke', value)
+  else root.dataset[kind] = value
+  document.querySelectorAll(`[data-set-${kind}]`).forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(`data-set-${kind}`) === value)))
+  if (kind === 'font') document.querySelectorAll('[data-about]').forEach((p) => (p.hidden = p.dataset.about !== value))
+  if (kind === 'icons') drawIcons()
+  history.replaceState(null, '', '#' + new URLSearchParams(state))
+}
+document.getElementById('icon-grid').innerHTML = Object.keys(ICONS.lucide)
+  .map((k) => `<div><i class="i lg" data-i="${k}"></i><span class="n">${k}</span></div>`).join('')
+document.querySelectorAll('.switcher button').forEach((b) => {
+  const [kind] = b.getAttributeNames().filter((n) => n.startsWith('data-set-')).map((n) => n.slice(9))
+  b.onclick = () => set(kind, b.getAttribute(`data-set-${kind}`))
+})
+for (const k of Object.keys(defaults)) set(k, state[k] || defaults[k])
+</script>
+</body>
+</html>

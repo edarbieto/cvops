@@ -95,6 +95,11 @@ link while logged out.
 The app works but looks like a prototype: browser `confirm()`/`prompt()` boxes, inline
 notices that push the layout, crowded headers, styles grown one screen at a time.
 
+Design system **Ink** (approved 2026-12-15, reference in `docs/design/system.html`):
+monochrome, radius 0, true-black dark theme, IBM Plex Sans + JetBrains Mono, Phosphor
+icons (regular weight). `docs/design/directions.html` and `ink.html` keep the explored
+options.
+
 - [ ] Design tokens: colors, spacing, radius, typography and elevation as CSS variables, light and dark; one `index.css` split by component
 - [ ] Base components: buttons (primary, secondary, danger, icon), inputs, selects, chips, tabs, cards, all with hover/focus/disabled states
 - [ ] Dialog component (modal, focus trap, `Esc`, accessible title) replacing every `confirm()`/`prompt()`: delete CV, application, share link and translation; restore and discard; rename; leave with unsaved changes
