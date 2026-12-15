@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useT } from '../i18n/i18n'
 import { DialogContext, type DialogApi, type Request } from './dialogs'
 
 /**
@@ -29,6 +30,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 }
 
 function DialogView({ request, onClose }: { request: Request; onClose: () => void }) {
+  const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
   const [text, setText] = useState(request.kind === 'prompt' ? (request.options.initial ?? '') : '')
   const done = useRef(false)
@@ -84,7 +86,7 @@ function DialogView({ request, onClose }: { request: Request; onClose: () => voi
           {needed && (
             <label className="field">
               <span>
-                Type <b>{needed}</b> to confirm
+                {t.dialogs.typeToConfirm(needed).map((part, i) => (i === 1 ? <b key={i}>{part}</b> : part))}
               </span>
               <input autoFocus autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
             </label>
@@ -92,7 +94,7 @@ function DialogView({ request, onClose }: { request: Request; onClose: () => voi
         </div>
         <div className="ink-dialog-foot">
           <button type="button" onClick={() => finish(false)} autoFocus={request.kind === 'confirm' && !needed && request.options.danger}>
-            {(request.kind === 'confirm' && request.options.cancelLabel) || 'Cancel'}
+            {(request.kind === 'confirm' && request.options.cancelLabel) || t.common.cancel}
           </button>
           <button
             type="submit"

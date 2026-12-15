@@ -1,17 +1,11 @@
 import { CircleNotch, Code, DownloadSimple, FilePdf, FileText, Globe, Image } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { ApiError, EXPORT_FORMATS, requestExport, type ExportFormat } from './api'
+import type { Messages } from './i18n/en'
+import { errorText, useT } from './i18n/i18n'
 import { waitForTask } from './tasks'
 import Menu from './ui/Menu'
 import { useToast } from './ui/toasts'
-
-const LABELS: Record<ExportFormat, string> = {
-  pdf: 'PDF',
-  png: 'PNG (zip if several pages)',
-  typst: 'Typst source',
-  markdown: 'Markdown',
-  html: 'HTML',
-}
 
 type Props = {
   cvId: string
@@ -40,12 +34,13 @@ function download(url: string) {
   a.remove()
 }
 
-function message(err: unknown): string {
-  if (err instanceof ApiError && err.code === 'CV_INVALID') return 'Fix the YAML errors before exporting.'
-  return err instanceof Error ? err.message : String(err)
+function message(t: Messages, err: unknown): string {
+  if (err instanceof ApiError && err.code === 'CV_INVALID') return t.exportMenu.fixFirst
+  return errorText(t, err)
 }
 
-export default function ExportMenu({ cvId, locale, version, before, label = 'Export' }: Props) {
+export default function ExportMenu({ cvId, locale, version, before, label }: Props) {
+  const t = useT()
   const [busy, setBusy] = useState<ExportFormat | null>(null)
   const toast = useToast()
 
@@ -60,9 +55,9 @@ export default function ExportMenu({ cvId, locale, version, before, label = 'Exp
       }
       const task = await waitForTask(res.task_id)
       if (task.status === 'done' && task.download_url) download(task.download_url)
-      else toast({ kind: 'error', title: 'Export failed', description: task.error ?? undefined })
+      else toast({ kind: 'error', title: t.exportMenu.failed, description: task.error ?? undefined })
     } catch (err) {
-      toast({ kind: 'error', title: 'Export failed', description: message(err) })
+      toast({ kind: 'error', title: t.exportMenu.failed, description: message(t, err) })
     } finally {
       setBusy(null)
     }
@@ -74,12 +69,12 @@ export default function ExportMenu({ cvId, locale, version, before, label = 'Exp
       trigger={
         <>
           {busy ? <CircleNotch size={16} className="spin" /> : <DownloadSimple size={16} />}
-          {busy ? `Exporting ${LABELS[busy].split(' ')[0]}…` : label}
+          {busy ? t.exportMenu.exporting(t.exportMenu.formats[busy][0]) : (label ?? t.exportMenu.export)}
         </>
       }
       items={[
-        { heading: version === 'draft' ? 'Export draft' : `Export V${version}` },
-        ...EXPORT_FORMATS.map((f) => ({ label: LABELS[f], icon: ICONS[f], onSelect: () => void run(f) })),
+        { heading: version === 'draft' ? t.exportMenu.exportDraft : t.exportMenu.exportVersion(version) },
+        ...EXPORT_FORMATS.map((f) => ({ label: t.exportMenu.formats[f][1], icon: ICONS[f], onSelect: () => void run(f) })),
       ]}
     />
   )

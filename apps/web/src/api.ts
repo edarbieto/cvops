@@ -12,6 +12,8 @@ export type Me = {
   email: string
   display_name: string
   avatar_url: string
+  /** Interface language chosen on the account page; null follows the browser (ADR-012). */
+  ui_locale: string | null
   identities: { provider: string; email?: string }[]
 }
 
@@ -84,6 +86,7 @@ export const logout = () => request<void>('POST', '/auth/logout')
 export const ACCOUNT_EXPORT_URL = '/api/v1/me/export'
 /** Throws CONFIRMATION_INVALID unless `confirm` is the account's email. */
 export const deleteAccount = (confirm: string) => request<void>('DELETE', '/me', { confirm })
+export const updateMe = (patch: { ui_locale: string | null }) => request<Me>('PATCH', '/me', patch)
 
 export const loginUrl = (provider: string, returnTo: string) =>
   `/api/v1/auth/${encodeURIComponent(provider)}/login?return_to=${encodeURIComponent(returnTo)}`

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import type { RenderDiagnostic } from '../api'
+import { useT } from '../i18n/i18n'
 import AutoTextarea from '../ui/AutoTextarea'
 import {
   addItem,
@@ -16,42 +17,44 @@ import {
 } from './yamlEdit'
 
 type FieldKind = 'text' | 'date' | 'long' | 'list'
-type FieldSpec = [key: string, label: string, kind?: FieldKind]
+/** A rendercv key, the key of its label in `t.form.fields` (when not the same), its kind. */
+type FieldSpec = [key: string, kind?: FieldKind, label?: string]
 
 const DATES: FieldSpec[] = [
-  ['start_date', 'Start', 'date'],
-  ['end_date', 'End', 'date'],
-  ['date', 'Date (instead of start/end)', 'date'],
+  ['start_date', 'date'],
+  ['end_date', 'date'],
+  ['date', 'date', 'dateInstead'],
 ]
 const BODY: FieldSpec[] = [
-  ['summary', 'Summary', 'long'],
-  ['highlights', 'Highlights (one per line)', 'list'],
+  ['summary', 'long'],
+  ['highlights', 'list'],
 ]
 
-// rendercv entry types, detected by their identifying key.
+// rendercv entry types, detected by their identifying key; `kind` names them in `t.form.kinds`.
+// Templates are CV content, in English like rendercv's own sample.
 const ENTRY_TYPES: { kind: string; key: string; fields: FieldSpec[]; template: Record<string, unknown> }[] = [
   {
     kind: 'Experience', key: 'company',
-    fields: [['company', 'Company'], ['position', 'Position'], ['location', 'Location'], ...DATES, ...BODY],
+    fields: [['company'], ['position'], ['location'], ...DATES, ...BODY],
     template: { company: 'Company', position: 'Position', start_date: null, end_date: 'present', location: null, highlights: [] },
   },
   {
     kind: 'Education', key: 'institution',
-    fields: [['institution', 'Institution'], ['area', 'Area'], ['degree', 'Degree'], ['location', 'Location'], ...DATES, ...BODY],
+    fields: [['institution'], ['area'], ['degree'], ['location'], ...DATES, ...BODY],
     template: { institution: 'Institution', area: 'Area', degree: null, start_date: null, end_date: null, highlights: [] },
   },
   {
     kind: 'Publication', key: 'authors',
-    fields: [['title', 'Title'], ['authors', 'Authors (one per line)', 'list'], ['journal', 'Journal'], ['doi', 'DOI'], ['url', 'URL'], ['date', 'Date', 'date'], ['summary', 'Summary', 'long']],
+    fields: [['title'], ['authors', 'list'], ['journal'], ['doi'], ['url'], ['date', 'date'], ['summary', 'long']],
     template: { title: 'Title', authors: ['Author'], journal: null, date: null },
   },
   {
     kind: 'Entry', key: 'name',
-    fields: [['name', 'Name'], ['location', 'Location'], ...DATES, ...BODY],
+    fields: [['name'], ['location'], ...DATES, ...BODY],
     template: { name: 'Name', date: null, highlights: [] },
   },
-  { kind: 'One line', key: 'label', fields: [['label', 'Label'], ['details', 'Details', 'long']], template: { label: 'Label', details: 'Details' } },
-  { kind: 'Bullet', key: 'bullet', fields: [['bullet', 'Bullet', 'long']], template: { bullet: 'Bullet point' } },
+  { kind: 'OneLine', key: 'label', fields: [['label'], ['details', 'long']], template: { label: 'Label', details: 'Details' } },
+  { kind: 'Bullet', key: 'bullet', fields: [['bullet', 'long']], template: { bullet: 'Bullet point' } },
 ]
 
 const typeOf = (entry: unknown) =>
@@ -66,6 +69,7 @@ type Props = {
 }
 
 export default function FormView({ text, onChange, diagnostics }: Props) {
+  const t = useT()
   const doc = useMemo(() => parseCv(text), [text])
   const errors = useMemo(() => {
     const m = new Map<string, string[]>()
@@ -74,7 +78,7 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
   }, [diagnostics])
 
   if (!doc) {
-    return <p className="alert form-msg">The YAML has a syntax error. Fix it in the YAML tab to use the form.</p>
+    return <p className="alert form-msg">{t.form.syntaxError}</p>
   }
 
   const field = (path: Path, label: string, kind: FieldKind = 'text') => {
@@ -101,7 +105,7 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
         <input
           aria-invalid={invalid}
           value={readText(doc, path)}
-          placeholder={kind === 'date' ? 'YYYY-MM, YYYY or present' : undefined}
+          placeholder={kind === 'date' ? t.form.datePlaceholder : undefined}
           onChange={(e) => onChange(setScalar(text, path, e.target.value, { year: kind === 'date' }))}
         />
       )
@@ -119,20 +123,20 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
 
   const listControls = (listPath: Path, i: number, length: number) => (
     <span className="item-actions">
-      <button type="button" className="ghost sm icon" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => onChange(moveItem(text, listPath, i, -1))}>
+      <button type="button" className="ghost sm icon" title={t.form.moveUp} aria-label={t.form.moveUp} disabled={i === 0} onClick={() => onChange(moveItem(text, listPath, i, -1))}>
         <ArrowUp size={14} />
       </button>
       <button
         type="button"
         className="ghost sm icon"
-        title="Move down"
-        aria-label="Move down"
+        title={t.form.moveDown}
+        aria-label={t.form.moveDown}
         disabled={i === length - 1}
         onClick={() => onChange(moveItem(text, listPath, i, 1))}
       >
         <ArrowDown size={14} />
       </button>
-      <button type="button" className="ghost sm icon remove" title="Remove" aria-label="Remove" onClick={() => onChange(removeItem(text, listPath, i))}>
+      <button type="button" className="ghost sm icon remove" title={t.form.remove} aria-label={t.form.remove} onClick={() => onChange(removeItem(text, listPath, i))}>
         <Trash size={14} />
       </button>
     </span>
@@ -145,19 +149,19 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
   return (
     <div className="form-view">
       <fieldset>
-        <legend>Header</legend>
+        <legend>{t.form.header}</legend>
         <div className="grid">
-          {field(['cv', 'name'], 'Name')}
-          {field(['cv', 'headline'], 'Headline')}
-          {field(['cv', 'location'], 'Location')}
-          {field(['cv', 'email'], 'Email')}
-          {field(['cv', 'phone'], 'Phone')}
-          {field(['cv', 'website'], 'Website')}
+          {field(['cv', 'name'], t.form.fields.name)}
+          {field(['cv', 'headline'], t.form.fields.headline)}
+          {field(['cv', 'location'], t.form.fields.location)}
+          {field(['cv', 'email'], t.form.fields.email)}
+          {field(['cv', 'phone'], t.form.fields.phone)}
+          {field(['cv', 'website'], t.form.fields.website)}
         </div>
       </fieldset>
 
       <fieldset>
-        <legend>Social networks</legend>
+        <legend>{t.form.socialNetworks}</legend>
         {/* Suggestions come from the CV itself; rendercv's diagnostic lists the accepted names. */}
         <datalist id="networks">
           {[...new Set(networks.map((_, i) => readText(doc, [...networksPath, i, 'network'])).filter(Boolean))].map((n) => (
@@ -168,20 +172,20 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
           networks.map((_, i) => (
             <div key={i} className="row">
               <label className="field">
-                <span>Network</span>
+                <span>{t.form.network}</span>
                 <input
                   list="networks"
                   value={readText(doc, [...networksPath, i, 'network'])}
                   onChange={(e) => onChange(setScalar(text, [...networksPath, i, 'network'], e.target.value))}
                 />
               </label>
-              {field([...networksPath, i, 'username'], 'Username')}
+              {field([...networksPath, i, 'username'], t.form.fields.username)}
               {listControls(networksPath, i, networks.length)}
             </div>
           ))}
         <button type="button" className="sm add" onClick={() => onChange(addItem(text, networksPath, { network: 'GitHub', username: 'username' }))}>
           <Plus size={14} />
-          Add network
+          {t.form.addNetwork}
         </button>
       </fieldset>
 
@@ -189,11 +193,12 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
         const sectionPath: Path = ['cv', 'sections', title]
         if (!Array.isArray(entries)) return null
         const sectionType = typeOf(entries[0])
+        const kind = sectionType && t.form.kinds[sectionType.kind]
         const textSection = entries.length > 0 && entries.every((e) => typeof e === 'string')
         return (
           <fieldset key={title}>
             <legend>
-              {title} <span className="muted">{textSection ? 'Text' : (sectionType?.kind ?? '')}</span>
+              {title} <span className="muted">{textSection ? t.form.textKind : (kind?.[0] ?? '')}</span>
             </legend>
             {entries.map((entry, i) => {
               const entryPath = [...sectionPath, i]
@@ -203,17 +208,19 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
                   <div className="entry-head">
                     <strong>
                       {typeof entry === 'string'
-                        ? `Paragraph ${i + 1}`
-                        : readText(doc, [...entryPath, type?.key ?? 'name']) || `Entry ${i + 1}`}
+                        ? t.form.paragraph(i + 1)
+                        : readText(doc, [...entryPath, type?.key ?? 'name']) || t.form.entry(i + 1)}
                     </strong>
                     {listControls(sectionPath, i, entries.length)}
                   </div>
                   {typeof entry === 'string' ? (
-                    field(entryPath, 'Text', 'long')
+                    field(entryPath, t.form.fields.text, 'long')
                   ) : type ? (
-                    <div className="grid">{type.fields.map(([k, label, kind]) => field([...entryPath, k], label, kind))}</div>
+                    <div className="grid">
+                      {type.fields.map(([k, fieldKind, label]) => field([...entryPath, k], t.form.fields[label ?? k] ?? k, fieldKind))}
+                    </div>
                   ) : (
-                    <p className="muted">This entry type is only editable in the YAML tab.</p>
+                    <p className="muted">{t.form.yamlOnlyEntry}</p>
                   )}
                 </div>
               )
@@ -224,12 +231,12 @@ export default function FormView({ text, onChange, diagnostics }: Props) {
               onClick={() => onChange(addItem(text, sectionPath, textSection ? 'New paragraph' : (sectionType?.template ?? { bullet: 'Bullet point' })))}
             >
               <Plus size={14} />
-              Add {textSection ? 'paragraph' : (sectionType?.kind.toLowerCase() ?? 'entry')}
+              {textSection ? t.form.addParagraph : (kind?.[1] ?? t.form.addEntry)}
             </button>
           </fieldset>
         )
       })}
-      <p className="muted form-msg">New sections, design and locale settings are edited in the YAML tab.</p>
+      <p className="muted form-msg">{t.form.yamlOnlyHint}</p>
     </div>
   )
 }

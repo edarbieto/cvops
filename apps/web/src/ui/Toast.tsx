@@ -1,5 +1,6 @@
 import { CheckCircle, Info, WarningCircle, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useT } from '../i18n/i18n'
 import { ToastContext, type Item, type ToastOptions } from './toasts'
 
 /**
@@ -11,21 +12,22 @@ const LIFETIME_MS = 5000
 const MAX_VISIBLE = 4
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT()
   const [items, setItems] = useState<Item[]>([])
   const next = useRef(0)
 
-  const dismiss = useCallback((id: number) => setItems((all) => all.filter((t) => t.id !== id)), [])
-  const toast = useCallback((t: ToastOptions) => {
+  const dismiss = useCallback((id: number) => setItems((all) => all.filter((item) => item.id !== id)), [])
+  const toast = useCallback((options: ToastOptions) => {
     const id = ++next.current
-    setItems((all) => [...all, { ...t, id }].slice(-MAX_VISIBLE))
+    setItems((all) => [...all, { ...options, id }].slice(-MAX_VISIBLE))
   }, [])
 
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="ink-toasts" role="region" aria-label="Notifications" aria-live="polite">
-        {items.map((t) => (
-          <ToastView key={t.id} item={t} onDismiss={() => dismiss(t.id)} />
+      <div className="ink-toasts" role="region" aria-label={t.toasts.region} aria-live="polite">
+        {items.map((item) => (
+          <ToastView key={item.id} item={item} dismissLabel={t.toasts.dismiss} onDismiss={() => dismiss(item.id)} />
         ))}
       </div>
     </ToastContext.Provider>
@@ -34,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 const ICONS = { success: CheckCircle, error: WarningCircle, info: Info, inverse: Info }
 
-function ToastView({ item, onDismiss }: { item: Item; onDismiss: () => void }) {
+function ToastView({ item, dismissLabel, onDismiss }: { item: Item; dismissLabel: string; onDismiss: () => void }) {
   const kind = item.kind ?? 'success'
   const [paused, setPaused] = useState(false)
 
@@ -78,7 +80,7 @@ function ToastView({ item, onDismiss }: { item: Item; onDismiss: () => void }) {
           </div>
         )}
       </div>
-      <button type="button" className="ghost sm icon ink-toast-close" aria-label="Dismiss" onClick={onDismiss}>
+      <button type="button" className="ghost sm icon ink-toast-close" aria-label={dismissLabel} onClick={onDismiss}>
         <X size={14} />
       </button>
     </div>

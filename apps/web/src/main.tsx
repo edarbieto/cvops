@@ -20,6 +20,8 @@ import './styles/public.css'
 import './styles/translations.css'
 import './styles/account.css'
 import App from './App.tsx'
+import { I18nProvider } from './i18n/I18nProvider'
+import { browserLang, initialLang, loadMessages } from './i18n/i18n'
 import { DialogProvider } from './ui/Dialog'
 import { ToastProvider } from './ui/Toast'
 import { followBrowserScheme } from './ui/favicon'
@@ -28,12 +30,22 @@ import { applyTheme, storedTheme } from './ui/theme'
 applyTheme(storedTheme())
 followBrowserScheme()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ToastProvider>
-      <DialogProvider>
-        <App />
-      </DialogProvider>
-    </ToastProvider>
-  </StrictMode>,
+// The login page and shared CVs follow the browser (no account there); signed-in pages
+// start in the last language used and switch to the account's once /me answers.
+const path = window.location.pathname
+const lang = path === '/login' || path.startsWith('/s/') ? browserLang() : initialLang()
+
+// The catalogue loads before the first paint, so the page never flashes another language.
+loadMessages(lang).then((t) =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <I18nProvider initial={{ lang, t }}>
+        <ToastProvider>
+          <DialogProvider>
+            <App />
+          </DialogProvider>
+        </ToastProvider>
+      </I18nProvider>
+    </StrictMode>,
+  ),
 )

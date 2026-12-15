@@ -13,6 +13,7 @@ import {
   lineNumbers,
 } from '@codemirror/view'
 import { useEffect, useId, useRef } from 'react'
+import { useT } from '../i18n/i18n'
 import type { RenderDiagnostic } from '../api'
 import { toEditorDiagnostics } from './diagnostics'
 import { hangingIndent } from './hangingIndent'
@@ -65,6 +66,7 @@ type Props = {
 export default function YamlEditor({ initial, onChange, diagnostics, label, onReady, wrap = false }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const hintId = useId()
+  const t = useT()
   const view = useRef<EditorView | null>(null)
   const wrapping = useRef(new Compartment())
   const onChangeRef = useRef(onChange)
@@ -131,7 +133,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
       <div className="editor" ref={host} />
       {/* Tab indents inside the editor (CodeMirror's indentWithTab); its built-in way out: */}
       <span id={hintId} className="sr-only">
-        Tab indents. Press Escape, then Tab, to move focus out of the editor.
+        {t.editor.tabHint}
       </span>
     </>
   )

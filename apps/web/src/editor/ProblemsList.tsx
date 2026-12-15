@@ -1,4 +1,5 @@
 import type { RenderDiagnostic } from '../api'
+import { useT } from '../i18n/i18n'
 
 type Props = {
   diagnostics: RenderDiagnostic[]
@@ -13,14 +14,15 @@ function ordered(diagnostics: RenderDiagnostic[]) {
 }
 
 export default function ProblemsList({ diagnostics, onSelect }: Props) {
-  if (diagnostics.length === 0) return <p className="muted problems-empty">No problems found.</p>
+  const t = useT()
+  if (diagnostics.length === 0) return <p className="muted problems-empty">{t.editor.noProblems}</p>
   return (
     <ul className="problems">
       {ordered(diagnostics).map((d, i) => {
-        const where = d.line ? `Ln ${d.line}${d.column ? `, Col ${d.column}` : ''}` : ''
+        const where = d.line ? t.editor.lineCol(d.line, d.column) : ''
         const body = (
           <>
-            <span className={`sev ${d.severity}`}>{d.severity}</span>
+            <span className={`sev ${d.severity}`}>{t.editor.severity[d.severity] ?? d.severity}</span>
             {where && <span className="where">{where}</span>}
             {d.path && <code className="path">{d.path}</code>}
             <span className="msg">{d.message}</span>

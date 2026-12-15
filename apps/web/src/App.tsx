@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getMe, type Me } from './api'
+import { useI18n, userLang } from './i18n/i18n'
 import LoginPage from './LoginPage'
 import PublicViewer from './PublicViewer'
 import Shell from './Shell'
@@ -17,13 +18,19 @@ export default function App() {
 function SignedInApp() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const onLoginPage = window.location.pathname === '/login'
+  const { t, lang, setLang } = useI18n()
 
   useEffect(() => {
     getMe().then(
-      (me) => setState({ status: 'ready', me }),
+      async (me) => {
+        // The account's language (or the browser's) before the first signed-in screen.
+        if (me && lang !== 'xx') await setLang(userLang(me.ui_locale))
+        setState({ status: 'ready', me })
+      },
       () => setState({ status: 'error' }),
     )
-  }, [])
+    // Once, on load: later changes come from the account page.
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (state.status !== 'ready') return
@@ -35,8 +42,8 @@ function SignedInApp() {
     }
   }, [state, onLoginPage])
 
-  if (state.status === 'error') return <p className="app alert">Cannot reach the server.</p>
+  if (state.status === 'error') return <p className="app alert">{t.common.serverUnreachable}</p>
   if (state.status === 'loading') return null
   if (!state.me) return onLoginPage ? <LoginPage /> : null
-  return onLoginPage ? null : <Shell me={state.me} />
+  return onLoginPage ? null : <Shell me={state.me} onMeChange={(me) => setState({ status: 'ready', me })} />
 }

@@ -1,12 +1,34 @@
 import { DownloadSimple, Trash, User } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
-import { ACCOUNT_EXPORT_URL, ApiError, deleteAccount, type Me } from './api'
+import { ACCOUNT_EXPORT_URL, deleteAccount, updateMe, type Me } from './api'
+import { errorText, loadMessages, UI_LANG_NAMES, UI_LANGS, useI18n, userLang } from './i18n/i18n'
+import { useToast } from './ui/toasts'
 
-export default function AccountPage({ me }: { me: Me }) {
+export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => void }) {
+  const { t, setLang } = useI18n()
+  const toast = useToast()
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The account's choice; '' follows the browser.
+  const [uiLocale, setUiLocale] = useState(me.ui_locale ?? '')
   const matches = confirm.trim().toLowerCase() === me.email.toLowerCase()
+
+  async function onLanguage(value: string) {
+    const previous = uiLocale
+    setUiLocale(value)
+    try {
+      const updated = await updateMe({ ui_locale: value || null })
+      onMeChange(updated)
+      const lang = userLang(updated.ui_locale)
+      const next = await loadMessages(lang)
+      await setLang(lang)
+      toast({ title: next.account.languageSaved })
+    } catch (err) {
+      setUiLocale(previous)
+      toast({ kind: 'error', title: errorText(t, err) })
+    }
+  }
 
   async function onDelete(e: FormEvent) {
     e.preventDefault()
@@ -17,15 +39,16 @@ export default function AccountPage({ me }: { me: Me }) {
       await deleteAccount(confirm)
       window.location.assign('/login')
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'CONFIRMATION_INVALID' ? 'That is not your email.' : (err as Error).message)
+      setError(errorText(t, err))
       setBusy(false)
     }
   }
 
+  const [before, email, after] = t.account.typeToConfirm(me.email)
   return (
     <div className="account">
       <div className="page-head">
-        <h1>Account</h1>
+        <h1>{t.account.heading}</h1>
       </div>
 
       <section className="panel profile">
@@ -38,7 +61,7 @@ export default function AccountPage({ me }: { me: Me }) {
         </div>
         <span className="spacer" />
         {me.identities.map((i) => (
-          <span key={i.provider} className="tag" title={`Signed in with ${i.provider}`}>
+          <span key={i.provider} className="tag" title={t.account.signedInWith(i.provider)}>
             {i.provider}
           </span>
         ))}
@@ -46,16 +69,31 @@ export default function AccountPage({ me }: { me: Me }) {
 
       <section className="panel">
         <div className="panel-head">
-          <h2>Your data</h2>
+          <h2>{t.account.languageHeading}</h2>
         </div>
-        <p className="muted">
-          Download everything this account holds: every CV with its draft, versions and translations as rendercv
-          YAML, plus your applications and share links as JSON.
-        </p>
+        <p className="muted">{t.account.languageHint}</p>
+        <label className="field language-pick">
+          <span className="sr-only">{t.account.languageHeading}</span>
+          <select value={uiLocale} onChange={(e) => void onLanguage(e.target.value)}>
+            <option value="">{t.account.languageAuto}</option>
+            {UI_LANGS.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {UI_LANG_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>{t.account.dataHeading}</h2>
+        </div>
+        <p className="muted">{t.account.dataBody}</p>
         <div>
           <a className="button" href={ACCOUNT_EXPORT_URL} download>
             <DownloadSimple size={16} />
-            Download my data
+            {t.account.download}
             <span className="tag">zip</span>
           </a>
         </div>
@@ -63,22 +101,21 @@ export default function AccountPage({ me }: { me: Me }) {
 
       <section className="panel danger-zone">
         <div className="panel-head">
-          <h2>Delete account</h2>
+          <h2>{t.account.deleteHeading}</h2>
         </div>
-        <p className="muted">
-          This deletes your account and everything in it: CVs, versions, translations, applications and share links
-          (they stop working). It cannot be undone, so download your data first.
-        </p>
+        <p className="muted">{t.account.deleteBody}</p>
         <form onSubmit={onDelete}>
           <label className="field grow">
             <span>
-              Type <code>{me.email}</code> to confirm
+              {before}
+              <code>{email}</code>
+              {after}
             </span>
             <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" spellCheck={false} />
           </label>
           <button type="submit" className="danger" disabled={busy || !matches}>
             <Trash size={16} />
-            Delete my account
+            {t.account.deleteConfirm}
           </button>
         </form>
         {error && <p className="alert danger">{error}</p>}

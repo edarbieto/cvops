@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { logout, type Me } from './api'
 import CvList from './CvList'
 import { navigate, usePath } from './router'
+import { useT } from './i18n/i18n'
 import Menu from './ui/Menu'
 import { applyTheme, currentTheme, type Theme } from './ui/theme'
 
@@ -12,14 +13,9 @@ const Applications = lazy(() => import('./Applications'))
 const TranslationPage = lazy(() => import('./TranslationPage'))
 const AccountPage = lazy(() => import('./AccountPage'))
 
-const TITLES: Record<string, string> = { '/': 'CVs', '/applications': 'Applications', '/account': 'Account' }
 
-const NAV = [
-  ['/', 'CVs'],
-  ['/applications', 'Applications'],
-] as const
-
-export default function Shell({ me }: { me: Me }) {
+export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const path = usePath()
@@ -30,14 +26,19 @@ export default function Shell({ me }: { me: Me }) {
 
   useEffect(() => {
     // Pages with a name of their own (a CV, a translation) refine this title once loaded.
-    const page = TITLES[path] ?? (path.includes('/versions/') ? 'Translation' : path.startsWith('/cvs/') ? 'CV' : 'CVs')
+    const page =
+      path === '/applications' ? t.shell.titleApplications
+      : path === '/account' ? t.shell.titleAccount
+      : path.includes('/versions/') ? t.shell.titleTranslation
+      : path.startsWith('/cvs/') ? t.shell.titleCv
+      : t.shell.titleCvs
     document.title = `${page} · CVOps`
     // After an in-app navigation, start screen readers and the Tab order at the new page.
     if (path !== shownPath.current) {
       shownPath.current = path
       main.current?.focus({ preventScroll: true })
     }
-  }, [path])
+  }, [path, t])
 
   async function onLogout() {
     setBusy(true)
@@ -52,7 +53,7 @@ export default function Shell({ me }: { me: Me }) {
   return (
     <>
       <a className="skip-link" href="#main">
-        Skip to content
+        {t.shell.skipToContent}
       </a>
       <header className="topbar">
         <a
@@ -69,7 +70,12 @@ export default function Shell({ me }: { me: Me }) {
           CVOps
         </a>
         <nav className="nav">
-          {NAV.map(([href, label]) => (
+          {(
+            [
+              ['/', t.shell.navCvs],
+              ['/applications', t.shell.navApplications],
+            ] as const
+          ).map(([href, label]) => (
             <a
               key={href}
               href={href}
@@ -87,8 +93,8 @@ export default function Shell({ me }: { me: Me }) {
           <button
             type="button"
             className="ghost icon"
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            aria-label={theme === 'dark' ? t.shell.themeToLight : t.shell.themeToDark}
+            title={theme === 'dark' ? t.shell.themeLight : t.shell.themeDark}
             onClick={() => {
               const next = theme === 'dark' ? 'light' : 'dark'
               applyTheme(next)
@@ -108,9 +114,9 @@ export default function Shell({ me }: { me: Me }) {
             }
             items={[
               { heading: me.email, plain: true },
-              { label: 'Account', icon: <User size={16} />, onSelect: () => navigate('/account') },
+              { label: t.shell.account, icon: <User size={16} />, onSelect: () => navigate('/account') },
               { separator: true },
-              { label: 'Sign out', icon: <SignOut size={16} />, onSelect: onLogout, disabled: busy },
+              { label: t.shell.signOut, icon: <SignOut size={16} />, onSelect: onLogout, disabled: busy },
             ]}
           />
         </div>
@@ -131,7 +137,7 @@ export default function Shell({ me }: { me: Me }) {
           </Suspense>
         ) : path === '/account' ? (
           <Suspense fallback={null}>
-            <AccountPage me={me} />
+            <AccountPage me={me} onMeChange={onMeChange} />
           </Suspense>
         ) : path === '/applications' ? (
           <Suspense fallback={null}>

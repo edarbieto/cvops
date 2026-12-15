@@ -4,6 +4,8 @@ import { ApiError, importCv, validateYaml, type RenderDiagnostic } from './api'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import { formatYaml } from './form/yamlEdit'
+import { errorText, useT } from './i18n/i18n'
+import { CV_LANGUAGES } from './locales'
 import { navigate } from './router'
 
 const MAX_BYTES = 256 * 1024
@@ -14,12 +16,8 @@ function cvName(content: string) {
   return m?.[2].trim() ?? ''
 }
 
-type Props = {
-  locales: readonly (readonly [string, string])[]
-  onClose: () => void
-}
-
-export default function ImportCv({ locales, onClose }: Props) {
+export default function ImportCv({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const [content, setContent] = useState('')
   const [title, setTitle] = useState('')
   const [locale, setLocale] = useState('en')
@@ -38,7 +36,7 @@ export default function ImportCv({ locales, onClose }: Props) {
     if (!file) return
     setError(null)
     if (file.size > MAX_BYTES) {
-      setError('The file is larger than 256 KB.')
+      setError(t.importCv.tooLarge)
       return
     }
     setYaml(await file.text(), file.name.replace(/\.ya?ml$/i, ''))
@@ -50,7 +48,7 @@ export default function ImportCv({ locales, onClose }: Props) {
     try {
       setReport((await validateYaml(content)).diagnostics)
     } catch (err) {
-      setError((err as Error).message)
+      setError(errorText(t, err))
     } finally {
       setBusy(false)
     }
@@ -64,67 +62,67 @@ export default function ImportCv({ locales, onClose }: Props) {
       const res = await importCv(title.trim(), locale, formatYaml(content))
       navigate(`/cvs/${res.cv.id}`)
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'CONTENT_TOO_LARGE' ? 'The YAML is larger than 256 KB.' : (err as Error).message)
+      setError(err instanceof ApiError && err.code === 'CONTENT_TOO_LARGE' ? t.importCv.yamlTooLarge : errorText(t, err))
       setBusy(false)
     }
   }
 
-  const problems = report && countProblems(report)
+  const problems = report && countProblems(t, report)
   return (
-    <form className="panel" onSubmit={onImport} aria-label="Import a rendercv YAML">
+    <form className="panel" onSubmit={onImport} aria-label={t.importCv.heading}>
       <div className="panel-head">
-        <h2>Import a rendercv YAML</h2>
-        <span className="muted small">Up to 256 KB. Errors can be fixed in the editor afterwards.</span>
+        <h2>{t.importCv.heading}</h2>
+        <span className="muted small">{t.importCv.hint}</span>
       </div>
       <label className="file-pick">
         <FileArrowUp size={16} />
-        <span>Choose a .yaml file</span>
+        <span>{t.importCv.chooseFile}</span>
         <input type="file" accept=".yaml,.yml,text/yaml,application/yaml" onChange={onFile} />
       </label>
       <textarea
         className="code-input"
-        aria-label="YAML content"
-        placeholder="…or paste the YAML here"
+        aria-label={t.importCv.content}
+        placeholder={t.importCv.pastePlaceholder}
         value={content}
         onChange={(e) => setYaml(e.target.value)}
         spellCheck={false}
       />
       <div className="panel-row">
         <label className="field grow">
-          <span>Title</span>
-          <input type="text" placeholder="CV title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
+          <span>{t.common.title}</span>
+          <input type="text" placeholder={t.importCv.titlePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
         </label>
         <label className="field">
-          <span>Base language</span>
+          <span>{t.common.baseLanguage}</span>
           <select value={locale} onChange={(e) => setLocale(e.target.value)}>
-            {locales.map(([tag, name]) => (
+            {CV_LANGUAGES.map((tag) => (
               <option key={tag} value={tag}>
-                {name}
+                {t.fmt.language(tag)}
               </option>
             ))}
           </select>
         </label>
       </div>
       {report && (
-        <div className="report" role="region" aria-label="Validation report">
+        <div className="report" role="region" aria-label={t.importCv.report}>
           <ProblemsList diagnostics={report} />
         </div>
       )}
       {problems?.errors ? (
-        <p className="muted small">The CV is imported as a draft; fix the errors in the editor before saving a version.</p>
+        <p className="muted small">{t.importCv.importsAsDraft}</p>
       ) : null}
       {error && <p className="alert danger">{error}</p>}
       <div className="panel-foot">
         <button type="button" onClick={onClose}>
-          Cancel
+          {t.common.cancel}
         </button>
         <button type="button" onClick={check} disabled={busy || !content.trim()}>
           <Checks size={16} />
-          Check
+          {t.importCv.check}
         </button>
         <button type="submit" className="primary" disabled={busy || !content.trim() || !title.trim()}>
           <UploadSimple size={16} />
-          {problems?.errors ? `Import with ${problems.errors} error${problems.errors === 1 ? '' : 's'}` : 'Import'}
+          {problems?.errors ? t.importCv.importWithErrors(problems.errors) : t.importCv.import}
         </button>
       </div>
     </form>

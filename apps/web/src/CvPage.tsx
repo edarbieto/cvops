@@ -37,24 +37,27 @@ import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
-import { EDITOR_TABS } from './editor/tabs'
+import { editorTabs } from './editor/tabs'
+import { errorText, useT } from './i18n/i18n'
 import { useToast } from './ui/toasts'
 
 const AUTOSAVE_MS = 1000
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'conflict' | 'error'
 
-const STATUS: Record<SaveState, [string, string]> = {
-  saved: ['saved', 'Saved'],
-  pending: ['unsaved', 'Unsaved changes'],
-  saving: ['saving', 'Saving…'],
-  conflict: ['conflict', 'Edited elsewhere'],
-  error: ['failed', 'Save failed, retrying on next edit'],
+/** The status dot's class for each save state. */
+const STATUS_CLASS: Record<SaveState, string> = {
+  saved: 'saved',
+  pending: 'unsaved',
+  saving: 'saving',
+  conflict: 'conflict',
+  error: 'failed',
 }
 
 const ms = (n: number) => `${Math.round(n)} ms`
 
 export default function CvPage({ id }: { id: string }) {
+  const t = useT()
   const toast = useToast()
   const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
@@ -115,8 +118,9 @@ export default function CvPage({ id }: { id: string }) {
   useEffect(() => {
     // Data fetch on mount: state is only set after the requests resolve.
     // oxlint-disable-next-line react/set-state-in-effect
-    load().catch((e: Error) => setLoadError(e.message))
-  }, [load])
+    load().catch((e) => setLoadError(errorText(t, e)))
+    // Loaded once per CV; the language only words the error.
+  }, [load]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useCallback(
     async (text: string, ifRevision: number): Promise<boolean> => {
@@ -168,10 +172,10 @@ export default function CvPage({ id }: { id: string }) {
   async function onSaveVersion() {
     if (!cv) return
     const versionMessage = await dialog.prompt({
-      title: `Save version ${(cv.latest_version ?? 0) + 1}`,
-      label: 'What changed?',
-      placeholder: 'e.g. Tailored for backend roles',
-      confirmLabel: 'Save version',
+      title: t.editor.saveVersionTitle((cv.latest_version ?? 0) + 1),
+      label: t.editor.whatChanged,
+      placeholder: t.editor.whatChangedPlaceholder,
+      confirmLabel: t.editor.saveVersion,
       maxLength: 500,
     })
     if (!versionMessage) return
@@ -183,13 +187,10 @@ export default function CvPage({ id }: { id: string }) {
       setBase({ version: v.number, dirty: false })
       setCv({ ...cv, latest_version: v.number })
       setHistoryKey((k) => k + 1)
-      toast({ title: `Version ${v.number} saved`, description: versionMessage })
+      toast({ title: t.editor.versionSaved(v.number), description: versionMessage })
     } catch (err) {
-      const text =
-        err instanceof ApiError && err.code === 'CV_INVALID'
-          ? 'Fix the errors in the YAML before saving a version.'
-          : (err as Error).message
-      toast({ kind: 'error', title: 'Version not saved', description: text })
+      const text = err instanceof ApiError && err.code === 'CV_INVALID' ? t.editor.fixBeforeVersion : errorText(t, err)
+      toast({ kind: 'error', title: t.editor.versionNotSaved, description: text })
     } finally {
       setBusy(false)
     }
@@ -203,7 +204,7 @@ export default function CvPage({ id }: { id: string }) {
       setHistoryKey((k) => k + 1)
       toast({ title: done })
     } catch (err) {
-      toast({ kind: 'error', title: (err as Error).message })
+      toast({ kind: 'error', title: errorText(t, err) })
     } finally {
       setBusy(false)
     }
@@ -212,26 +213,23 @@ export default function CvPage({ id }: { id: string }) {
   async function onRestore(n: number) {
     if (!cv) return
     const ok = await dialog.confirm({
-      title: `Restore V${n} into the draft?`,
-      body: 'The draft is replaced. Unsaved edits are kept only if you saved them as a version.',
-      confirmLabel: `Restore V${n}`,
+      title: t.editor.restoreTitle(n),
+      body: t.editor.restoreBody,
+      confirmLabel: t.editor.restoreConfirm(n),
     })
     if (!ok) return
-    void replaceDraft(
-      () => restoreVersion(cv.id, n, revision.current),
-      `Restored V${n} into the draft. Save a version to keep it.`,
-    )
+    void replaceDraft(() => restoreVersion(cv.id, n, revision.current), t.editor.restored(n))
   }
 
   async function onDiscard() {
     if (!cv || base.version === null) return
     const ok = await dialog.confirm({
-      title: 'Discard changes?',
-      body: `The draft goes back to V${base.version}. Your unsaved edits are lost.`,
-      confirmLabel: 'Discard',
+      title: t.common.discardChanges,
+      body: t.editor.discardBody(base.version),
+      confirmLabel: t.common.discard,
     })
     if (!ok) return
-    void replaceDraft(() => discardDraft(cv.id, revision.current), `Draft reset to V${base.version}.`)
+    void replaceDraft(() => discardDraft(cv.id, revision.current), t.editor.discarded(base.version))
   }
 
   const draftText = useCallback(() => latest.current, [])
@@ -256,37 +254,43 @@ export default function CvPage({ id }: { id: string }) {
 
   async function rename() {
     if (!cv) return
-    const title = await dialog.prompt({ title: 'Rename CV', label: 'Title', initial: cv.title, confirmLabel: 'Rename', maxLength: 200 })
+    const title = await dialog.prompt({
+      title: t.common.renameCv,
+      label: t.common.title,
+      initial: cv.title,
+      confirmLabel: t.common.rename,
+      maxLength: 200,
+    })
     if (title && title !== cv.title) setCv(await updateCv(cv.id, { title }))
   }
 
   if (loadError) return <p className="alert danger">{loadError}</p>
   if (!cv || initial === null) return null
 
-  const problems = countProblems(diagnostics)
+  const problems = countProblems(t, diagnostics)
   // Edits not yet autosaved count as changes too.
   const cleanVersion = base.version !== null && !base.dirty && state === 'saved' ? base.version : null
 
   return (
     <div className="cv-page">
       <div className="cv-head">
-        <button type="button" className="ghost icon" aria-label="Back to your CVs" title="Your CVs" onClick={() => navigate('/')}>
+        <button type="button" className="ghost icon" aria-label={t.editor.back} title={t.editor.backTitle} onClick={() => navigate('/')}>
           <ArrowLeft size={16} />
         </button>
         <h1>{cv.title}</h1>
         {base.version === null ? (
-          <span className="tag dashed lower">no versions</span>
+          <span className="tag dashed lower">{t.editor.noVersionsTag}</span>
         ) : base.dirty ? (
-          <span className="tag dashed" title={`Draft: changed since V${base.version}`}>
-            Draft
+          <span className="tag dashed" title={t.editor.draftTitle(base.version)}>
+            {t.common.draft}
           </span>
         ) : (
-          <span className="tag" title="The draft matches this version">
+          <span className="tag" title={t.editor.matchesVersion}>
             V{base.version}
           </span>
         )}
-        <span className={`status ${STATUS[state][0]}`} role="status">
-          {STATUS[state][1]}
+        <span className={`status ${STATUS_CLASS[state]}`} role="status">
+          {t.editor.status[state]}
         </span>
         <span className="spacer" />
         {/* Without changes since the latest version the draft is that version: export it by number. */}
@@ -301,19 +305,19 @@ export default function CvPage({ id }: { id: string }) {
           className="primary"
           onClick={() => void onSaveVersion()}
           disabled={busy || !base.dirty || problems.errors > 0}
-          title={problems.errors > 0 ? 'Fix the YAML errors first' : base.dirty ? undefined : 'No changes since the last version'}
+          title={problems.errors > 0 ? t.common.fixYamlFirst : base.dirty ? undefined : t.editor.noChanges}
         >
           <Check size={16} />
-          Save version
+          {t.editor.saveVersion}
         </button>
         <Menu
           className="icon"
-          label="More actions"
+          label={t.common.moreActions}
           trigger={<DotsThree size={16} weight="bold" />}
           items={[
-            { label: 'Rename…', icon: <PencilSimple size={16} />, onSelect: () => void rename() },
+            { label: t.common.renameItem, icon: <PencilSimple size={16} />, onSelect: () => void rename() },
             {
-              label: 'Discard changes…',
+              label: t.common.discardChangesItem,
               icon: <ArrowCounterClockwise size={16} />,
               disabled: busy || base.version === null || !base.dirty,
               onSelect: () => void onDiscard(),
@@ -323,18 +327,18 @@ export default function CvPage({ id }: { id: string }) {
       </div>
       {state === 'conflict' && (
         <div className="alert warning">
-          This draft was saved from another tab or device.{' '}
+          {t.editor.conflict}{' '}
           <button type="button" onClick={() => load()}>
-            Load theirs (discard mine)
+            {t.editor.loadTheirs}
           </button>{' '}
           <button type="button" onClick={() => save(latest.current, revision.current)}>
-            Keep mine (overwrite)
+            {t.editor.keepMine}
           </button>
         </div>
       )}
       <div className="workspace">
         <section className="pane">
-          <Tabs idBase={tabsId} label="Editor" tabs={EDITOR_TABS} value={leftTab} onChange={setLeftTab}>
+          <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && <EditorTools wrap={wrap} onWrap={toggleWrap} onFormat={format} />}
           </Tabs>
           {/* The editor stays mounted: it owns the document and its undo history. */}
@@ -345,17 +349,17 @@ export default function CvPage({ id }: { id: string }) {
               wrap={wrap}
               onChange={onChange}
               diagnostics={diagnostics}
-              label={`YAML (${cv.primary_locale})`}
+              label={t.editor.yamlLabel(cv.primary_locale)}
               onReady={(api) => (editorApi.current = api)}
             />
           </div>
           {leftTab === 'form' && (
             <div className="tab-panel" {...tabPanel(tabsId, 'form')}>
-              <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+              <FormView text={content} onChange={(text) => editorApi.current?.replace(text)} diagnostics={diagnostics} />
             </div>
           )}
           {showProblems && diagnostics.length > 0 && (
-            <div className="problems-panel" role="region" aria-label="Problems">
+            <div className="problems-panel" role="region" aria-label={t.editor.problems}>
               <ProblemsList
                 diagnostics={diagnostics}
                 onSelect={(d) => {
@@ -375,7 +379,7 @@ export default function CvPage({ id }: { id: string }) {
                 onClick={() => setShowProblems((v) => !v)}
               >
                 <span aria-hidden>{showProblems ? '▾' : '▸'}</span> {problems.label}
-                {problems.errors > 0 && ' — preview paused'}
+                {problems.errors > 0 && t.editor.previewPaused}
               </button>
             ) : (
               <span className="muted">
@@ -387,14 +391,14 @@ export default function CvPage({ id }: { id: string }) {
         <section className="pane preview">
           <Tabs
             idBase={tabsId}
-            label="Output"
+            label={t.editor.tabsOutput}
             tabs={[
               {
                 id: 'preview',
                 label: (
                   <>
                     <Eye size={16} />
-                    Preview
+                    {t.editor.tabPreview}
                   </>
                 ),
               },
@@ -403,7 +407,7 @@ export default function CvPage({ id }: { id: string }) {
                 label: (
                   <>
                     <ClockCounterClockwise size={16} />
-                    History
+                    {t.editor.tabHistory}
                     {cv.latest_version ? <span className="count">{cv.latest_version}</span> : null}
                   </>
                 ),
@@ -413,7 +417,7 @@ export default function CvPage({ id }: { id: string }) {
                 label: (
                   <>
                     <LinkSimple size={16} />
-                    Share
+                    {t.editor.tabShare}
                   </>
                 ),
               },
@@ -442,19 +446,28 @@ export default function CvPage({ id }: { id: string }) {
             </div>
           )}
           <div className="tab-panel" hidden={tab !== 'preview'} {...tabPanel(tabsId, 'preview')}>
-            <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label="Preview">
+            <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label={t.common.previewRegion}>
               {preview.url ? (
-                <img src={preview.url} alt="CV preview" onLoad={preview.onLoad} />
+                <img src={preview.url} alt={t.common.previewAlt} onLoad={preview.onLoad} />
               ) : (
-                <p className="muted">Preparing preview…</p>
+                <p className="muted">{t.common.preparingPreview}</p>
               )}
             </div>
             {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
           </div>
-          <footer className="pane-foot muted" title="api: YAML→Typst on the server · fonts · compile: Typst in the browser · svg · paint">
+          <footer className="pane-foot muted" title={t.editor.timingsTitle}>
             {timings
-              ? `preview ${ms(timings.last.total)} (api ${ms(timings.last.api)} · fonts ${ms(timings.last.fonts)} · compile ${ms(timings.last.compile)} · svg ${ms(timings.last.svg)} · paint ${ms(timings.last.paint)}) · median ${ms(timings.medianTotal)} over ${timings.n}`
-              : 'preview'}
+              ? t.editor.timings(
+                  ms(timings.last.total),
+                  ms(timings.last.api),
+                  ms(timings.last.fonts),
+                  ms(timings.last.compile),
+                  ms(timings.last.svg),
+                  ms(timings.last.paint),
+                  ms(timings.medianTotal),
+                  timings.n,
+                )
+              : t.editor.timingsIdle}
           </footer>
         </section>
       </div>

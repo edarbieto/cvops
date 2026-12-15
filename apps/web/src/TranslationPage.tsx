@@ -34,14 +34,16 @@ import { useWrap } from './editor/wrap'
 import { formatYaml } from './form/yamlEdit'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
-import { languageName, LANGUAGES } from './locales'
+import type { Messages } from './i18n/en'
+import { errorText, useT } from './i18n/i18n'
+import { CV_LANGUAGES } from './locales'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
-import { EDITOR_TABS } from './editor/tabs'
+import { editorTabs } from './editor/tabs'
 import { useToast } from './ui/toasts'
 
 // How often a pending machine translation is checked (it takes about a minute).
@@ -49,27 +51,13 @@ const PENDING_POLL_MS = 3000
 
 type Props = { cvId: string; number: number; locale: string }
 
-const STATUS_TEXT: Record<Translation['translation_status'], string> = {
-  none: '',
-  pending: 'Translating…',
-  done: '',
-  failed: 'AI translation failed',
+function statusText(t: Messages, status: Translation['translation_status']): string {
+  return status === 'pending' ? t.translation.translatingStatus : status === 'failed' ? t.translation.aiFailed : ''
 }
 
-function errorText(err: unknown): string {
-  if (!(err instanceof ApiError)) return err instanceof Error ? err.message : String(err)
-  switch (err.code) {
-    case 'CV_INVALID':
-      return 'Fix the YAML errors before saving.'
-    case 'TRANSLATION_QUOTA_EXCEEDED':
-      return 'Your monthly AI-translation quota is used up. You can still translate by hand.'
-    case 'TRANSLATION_IN_USE':
-      return 'This translation was sent with a job application or is shared, so it cannot change.'
-    case 'TRANSLATION_DISABLED':
-      return 'AI translation is turned off on this instance.'
-    default:
-      return err.message
-  }
+function translationError(t: Messages, err: unknown): string {
+  if (err instanceof ApiError && err.code === 'CV_INVALID') return t.translation.fixBeforeSave
+  return errorText(t, err)
 }
 
 /**
@@ -77,6 +65,7 @@ function errorText(err: unknown): string {
  * then edited freely. There is no draft: changes stay in this page until "Save".
  */
 export default function TranslationPage({ cvId, number, locale }: Props) {
+  const t = useT()
   const toast = useToast()
   const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
@@ -92,8 +81,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const tabsId = useId()
   const cvTitle = cv?.title
   useEffect(() => {
-    if (cvTitle) document.title = `${cvTitle} (${languageName(locale)}) · CVOps`
-  }, [cvTitle, locale])
+    if (cvTitle) document.title = `${cvTitle} (${t.fmt.language(locale)}) · CVOps`
+  }, [cvTitle, locale, t])
   const [showProblems, setShowProblems] = useState(false)
   const [conflict, setConflict] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -106,15 +95,15 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   /** Shows a translation from the server in the editor (or its status when it has no content). */
   const apply = useCallback(
-    (t: Translation | null) => {
-      setTranslation(t)
+    (next: Translation | null) => {
+      setTranslation(next)
       setConflict(null)
-      if (t?.content === undefined) return
-      setSaved(t.content)
-      setInitial(t.content)
-      setContent(t.content)
+      if (next?.content === undefined) return
+      setSaved(next.content)
+      setInitial(next.content)
+      setContent(next.content)
       setDocKey((k) => k + 1)
-      showPreview(t.content)
+      showPreview(next.content)
     },
     [showPreview],
   )
@@ -145,8 +134,9 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         setMachine(instance.translation.enabled)
         return loadTranslation()
       })
-      .catch((e: Error) => setLoadError(e.message))
-  }, [cvId, number, loadTranslation])
+      .catch((e) => setLoadError(errorText(t, e)))
+    // Loaded once per translation; the language only words the error.
+  }, [cvId, number, loadTranslation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A pending machine translation is polled until it is done or failed.
   const pending = translation?.translation_status === 'pending'
@@ -180,7 +170,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     try {
       await action()
     } catch (err) {
-      toast({ kind: 'error', title: errorText(err) })
+      toast({ kind: 'error', title: translationError(t, err) })
     } finally {
       setBusy(false)
     }
@@ -193,11 +183,11 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     if (text !== content) editorApi.current?.replace(text)
     void act(async () => {
       try {
-        const t = await saveTranslation(cvId, number, locale, text, ifRevision)
+        const next = await saveTranslation(cvId, number, locale, text, ifRevision)
         setSaved(text)
-        setTranslation(t)
+        setTranslation(next)
         setConflict(null)
-        toast({ title: 'Translation saved.' })
+        toast({ title: t.translation.saved })
       } catch (err) {
         if (err instanceof ApiError && err.code === 'TRANSLATION_CONFLICT') {
           setConflict(Number(err.details.revision))
@@ -211,9 +201,9 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   async function onCreate(method: 'machine' | 'copy', replace: boolean) {
     if (replace) {
       const ok = await dialog.confirm({
-        title: method === 'machine' ? 'Translate again with AI?' : 'Start over from a copy?',
-        body: `This replaces the current ${languageName(locale)} translation${dirty ? ' and your unsaved changes' : ''}.`,
-        confirmLabel: method === 'machine' ? 'Translate again' : 'Start over',
+        title: method === 'machine' ? t.translation.againTitle : t.translation.overTitle,
+        body: t.translation.replaceBody(t.fmt.language(locale), dirty),
+        confirmLabel: method === 'machine' ? t.translation.againConfirm : t.translation.overConfirm,
       })
       if (!ok) return
     }
@@ -227,9 +217,9 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   async function onDelete() {
     const ok = await dialog.confirm({
-      title: `Delete the ${languageName(locale)} translation of V${number}?`,
-      body: 'Version v' + number + ' itself stays. This cannot be undone.',
-      confirmLabel: 'Delete translation',
+      title: t.translation.deleteTitle(t.fmt.language(locale), number),
+      body: t.translation.deleteBody(number),
+      confirmLabel: t.translation.deleteConfirm,
       danger: true,
     })
     if (!ok) return
@@ -240,7 +230,11 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   }
 
   async function onDiscard() {
-    const ok = await dialog.confirm({ title: 'Discard changes?', body: 'The translation goes back to its last save.', confirmLabel: 'Discard' })
+    const ok = await dialog.confirm({
+      title: t.common.discardChanges,
+      body: t.translation.discardBody,
+      confirmLabel: t.common.discard,
+    })
     if (!ok) return
     editorApi.current?.replace(saved)
   }
@@ -252,27 +246,27 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     <a
       className="button ghost icon"
       href={`/cvs/${cvId}`}
-      aria-label={`Back to ${cv.title}`}
+      aria-label={t.translation.backTo(cv.title)}
       title={cv.title}
       onClick={async (e) => {
         e.preventDefault()
         const leave =
           !dirty ||
-          (await dialog.confirm({ title: 'Leave without saving?', body: 'Your changes to this translation are lost.', confirmLabel: 'Leave' }))
+          (await dialog.confirm({ title: t.translation.leaveTitle, body: t.translation.leaveBody, confirmLabel: t.translation.leave }))
         if (leave) navigate(`/cvs/${cvId}`)
       }}
     >
       <ArrowLeft size={16} />
     </a>
   )
-  const name = languageName(locale)
+  const name = t.fmt.language(locale)
 
-  if (locale === cv.primary_locale || !(locale in LANGUAGES)) {
+  if (locale === cv.primary_locale || !(CV_LANGUAGES as readonly string[]).includes(locale)) {
     return (
       <div className="cv-page">
         <div className="cv-head">{back}</div>
         <p className="alert danger">
-          {locale === cv.primary_locale ? `${name} is this CV's base language; edit it in the draft.` : `Unsupported language: ${locale}.`}
+          {locale === cv.primary_locale ? t.translation.isBase(name) : t.translation.unsupported(locale)}
         </p>
       </div>
     )
@@ -294,28 +288,24 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           {status === 'pending' ? (
             <>
               <CircleNotch size={20} className="spin muted" />
-              <b role="status">Translating V{number} to {name}…</b>
-              <p className="muted">This usually takes about a minute; you can leave this page.</p>
+              <b role="status">{t.translation.translatingTo(number, name)}</b>
+              <p className="muted">{t.translation.takesAMinute}</p>
             </>
           ) : (
             <>
               {status === 'failed' ? <WarningCircle size={20} className="danger-text" /> : <Translate size={20} className="muted" />}
-              <b>{status === 'failed' ? `The AI translation to ${name} failed` : `V${number} has no ${name} translation yet`}</b>
-              <p className="muted">
-                {status === 'failed'
-                  ? 'The AI service may be busy or out of quota. Try again later, or translate by hand.'
-                  : 'Translations are made from saved versions; afterwards you edit them freely and save.'}
-              </p>
+              <b>{status === 'failed' ? t.translation.failedTitle(name) : t.translation.noneTitle(number, name)}</b>
+              <p className="muted">{status === 'failed' ? t.translation.failedBody : t.translation.noneBody}</p>
               <div className="page-actions">
                 {machine && (
                   <button type="button" className="primary" disabled={busy} onClick={() => onCreate('machine', status === 'failed')}>
                     <Sparkle size={16} />
-                    {status === 'failed' ? 'Try AI translation again' : 'Translate with AI'}
+                    {status === 'failed' ? t.translation.tryAiAgain : t.translation.translateAi}
                   </button>
                 )}
                 <button type="button" disabled={busy} onClick={() => onCreate('copy', status === 'failed')}>
                   <PencilSimple size={16} />
-                  Translate by hand
+                  {t.translation.translateByHand}
                 </button>
               </div>
             </>
@@ -325,7 +315,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
     )
   }
 
-  const problems = countProblems(diagnostics)
+  const problems = countProblems(t, diagnostics)
   return (
     <div className="cv-page">
       <div className="cv-head">
@@ -333,27 +323,26 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         <h1>{cv.title}</h1>
         <span className="tag">v{number}</span>
         <span className="tag solid">{locale}</span>
-        <span className="tag lower" title={translation.provider ? `Provider: ${translation.provider}` : undefined}>
+        <span className="tag lower" title={translation.provider ? t.translation.provider(translation.provider) : undefined}>
           {translation.origin === 'machine' ? (
             <>
               <Sparkle size={10} />
-              ai
+              {t.translation.aiTag}
             </>
           ) : (
-            'by hand'
+            t.translation.byHandTag
           )}
         </span>
         <span className={`status ${dirty ? 'unsaved' : 'saved'}`} role="status">
-          {dirty ? 'Unsaved changes' : 'Saved'}
+          {dirty ? t.common.unsaved : t.common.saved}
         </span>
         <span className="spacer" />
         <ExportMenu
           cvId={cvId}
           locale={locale}
           version={number}
-          label="Export"
           before={async () => {
-            if (dirty) toast({ kind: 'error', title: 'Save the translation before exporting it.' })
+            if (dirty) toast({ kind: 'error', title: t.translation.saveFirst })
             return !dirty
           }}
         />
@@ -361,44 +350,44 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           type="button"
           className="primary"
           disabled={busy || !dirty || problems.errors > 0}
-          title={problems.errors > 0 ? 'Fix the YAML errors first' : undefined}
+          title={problems.errors > 0 ? t.common.fixYamlFirst : undefined}
           onClick={() => onSave()}
         >
           <Check size={16} />
-          Save translation
+          {t.translation.save}
         </button>
         <Menu
           className="icon"
-          label="More actions"
+          label={t.common.moreActions}
           disabled={busy}
           trigger={<DotsThree size={16} weight="bold" />}
           items={[
             ...(machine
-              ? [{ label: 'Translate again with AI…', icon: <Sparkle size={16} />, onSelect: () => void onCreate('machine', true) }]
+              ? [{ label: t.translation.againItem, icon: <Sparkle size={16} />, onSelect: () => void onCreate('machine', true) }]
               : []),
-            { label: 'Start over from a copy…', icon: <Copy size={16} />, onSelect: () => void onCreate('copy', true) },
-            { label: 'Discard changes…', icon: <ArrowCounterClockwise size={16} />, disabled: !dirty, onSelect: () => void onDiscard() },
+            { label: t.translation.overItem, icon: <Copy size={16} />, onSelect: () => void onCreate('copy', true) },
+            { label: t.common.discardChangesItem, icon: <ArrowCounterClockwise size={16} />, disabled: !dirty, onSelect: () => void onDiscard() },
             { separator: true },
-            { label: 'Delete translation…', icon: <Trash size={16} />, danger: true, onSelect: () => void onDelete() },
+            { label: t.translation.deleteItem, icon: <Trash size={16} />, danger: true, onSelect: () => void onDelete() },
           ]}
         />
       </div>
       {conflict !== null && (
         <div className="alert warning">
           <Warning size={16} />
-          <span className="spacer">This translation was saved from another tab or device.</span>
+          <span className="spacer">{t.translation.conflict}</span>
           <button type="button" className="sm" onClick={() => void act(loadTranslation)}>
-            Load theirs
+            {t.translation.loadTheirs}
           </button>
           <button type="button" className="sm" onClick={() => onSave(conflict)}>
-            Keep mine
+            {t.translation.keepMine}
           </button>
         </div>
       )}
       <LanguageBar cvId={cvId} version={version} current={locale} primary={cv.primary_locale} />
       <div className="workspace">
         <section className="pane">
-          <Tabs idBase={tabsId} label="Editor" tabs={EDITOR_TABS} value={leftTab} onChange={setLeftTab}>
+          <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && (
               <EditorTools
                 wrap={wrap}
@@ -417,17 +406,17 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               wrap={wrap}
               onChange={onChange}
               diagnostics={diagnostics}
-              label={`YAML (${locale})`}
+              label={t.editor.yamlLabel(locale)}
               onReady={(api) => (editorApi.current = api)}
             />
           </div>
           {leftTab === 'form' && (
             <div className="tab-panel" {...tabPanel(tabsId, 'form')}>
-              <FormView text={content} onChange={(t) => editorApi.current?.replace(t)} diagnostics={diagnostics} />
+              <FormView text={content} onChange={(text) => editorApi.current?.replace(text)} diagnostics={diagnostics} />
             </div>
           )}
           {showProblems && diagnostics.length > 0 && (
-            <div className="problems-panel" role="region" aria-label="Problems">
+            <div className="problems-panel" role="region" aria-label={t.editor.problems}>
               <ProblemsList
                 diagnostics={diagnostics}
                 onSelect={(d) => {
@@ -449,17 +438,17 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               </button>
             ) : (
               <span className="muted">
-                <b className="mono">{locale.toUpperCase()}</b> · YAML · {STATUS_TEXT[translation.translation_status] || `revision ${translation.revision}`}
+                <b className="mono">{locale.toUpperCase()}</b> · YAML · {statusText(t, translation.translation_status) || t.translation.revision(translation.revision)}
               </span>
             )}
           </footer>
         </section>
         <section className="pane preview">
-          <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label="Preview">
+          <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label={t.common.previewRegion}>
             {preview.url ? (
-              <img src={preview.url} alt={`${name} CV preview`} onLoad={preview.onLoad} />
+              <img src={preview.url} alt={`${t.common.previewAlt} (${name})`} onLoad={preview.onLoad} />
             ) : (
-              <p className="muted">Preparing preview…</p>
+              <p className="muted">{t.common.preparingPreview}</p>
             )}
           </div>
           {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
@@ -481,11 +470,13 @@ export function LanguageBar({
   current?: string
   primary: string
 }) {
+  const t = useT()
   return (
-    <nav className="language-bar" aria-label={`Languages of V${version.number}`}>
+    <nav className="language-bar" aria-label={t.translation.languagesOf(version.number)}>
       {version.locales.map((l) => {
         const href = l.locale === primary ? `/cvs/${cvId}` : `/cvs/${cvId}/versions/${version.number}/${l.locale}`
-        const status = l.translation_status === 'pending' ? ' · translating' : l.translation_status === 'failed' ? ' · failed' : ''
+        const status =
+          l.translation_status === 'pending' ? t.translation.pending : l.translation_status === 'failed' ? t.translation.failed : ''
         return (
           <a
             key={l.locale}
@@ -498,8 +489,8 @@ export function LanguageBar({
             }}
           >
             <b className="mono">{l.locale.toUpperCase()}</b>
-            {languageName(l.locale)}
-            {l.locale === primary ? <span className="muted">base</span> : status && <span className="muted">{status.replace(' · ', '')}</span>}
+            {t.fmt.language(l.locale)}
+            {l.locale === primary ? <span className="muted">{t.translation.base}</span> : status && <span className="muted">{status}</span>}
           </a>
         )
       })}

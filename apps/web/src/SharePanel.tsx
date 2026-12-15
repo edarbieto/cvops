@@ -10,20 +10,20 @@ import {
   type ShareLink,
   type Version,
 } from './api'
-import { languageName } from './locales'
+import type { Messages } from './i18n/en'
+import { errorText, useT } from './i18n/i18n'
 import { useDialog } from './ui/dialogs'
-import { dateTime, timeAgo } from './ui/time'
 import { useToast } from './ui/toasts'
 
-function message(err: unknown) {
-  if (err instanceof ApiError && err.code === 'VERSION_NOT_FOUND') return 'Save a version in that language first.'
-  if (err instanceof ApiError && err.code === 'LOCALE_INVALID') return 'That version has no content in this language.'
-  return err instanceof Error ? err.message : String(err)
+function message(t: Messages, err: unknown) {
+  if (err instanceof ApiError && err.code === 'VERSION_NOT_FOUND') return t.share.versionNotFound
+  return errorText(t, err)
 }
 
 type Props = { cvId: string; locales: string[] }
 
 export default function SharePanel({ cvId, locales }: Props) {
+  const t = useT()
   const dialog = useDialog()
   const toast = useToast()
   const [links, setLinks] = useState<ShareLink[] | null>(null)
@@ -41,12 +41,12 @@ export default function SharePanel({ cvId, locales }: Props) {
         setLinks(l)
         setVersions(v)
       },
-      (e) => live && setError(message(e)),
+      (e) => live && setError(message(t, e)),
     )
     return () => {
       live = false
     }
-  }, [cvId, tick])
+  }, [cvId, tick, t])
 
   async function act(fn: () => Promise<unknown>) {
     setError(null)
@@ -54,16 +54,16 @@ export default function SharePanel({ cvId, locales }: Props) {
       await fn()
       setTick((t) => t + 1)
     } catch (err) {
-      setError(message(err))
+      setError(message(t, err))
     }
   }
 
   async function copy(link: ShareLink) {
     try {
       await navigator.clipboard.writeText(link.url)
-      toast({ title: 'Link copied' })
+      toast({ title: t.share.copied })
     } catch {
-      toast({ kind: 'error', title: 'Couldn’t copy', description: 'Select the link and copy it by hand.' })
+      toast({ kind: 'error', title: t.share.copyFailed, description: t.share.copyByHand })
     }
   }
 
@@ -76,7 +76,7 @@ export default function SharePanel({ cvId, locales }: Props) {
 
   const versionOptions = (current: number | null) => (
     <>
-      <option value="latest">Latest version{versions[0] ? ` (now V${versions[0].number})` : ''}</option>
+      <option value="latest">{versions[0] ? t.share.latestNow(versions[0].number) : t.share.latest}</option>
       {versions.map((v) => (
         <option key={v.number} value={v.number}>
           V{v.number} — {v.message}
@@ -89,10 +89,7 @@ export default function SharePanel({ cvId, locales }: Props) {
 
   return (
     <div className="share-panel">
-      <p className="muted">
-        Anyone with a link can view and download that version of this CV, without signing in. Links are not
-        indexed by search engines, and turning one off stops it at once.
-      </p>
+      <p className="muted">{t.share.intro}</p>
       <form
         className="share-new"
         onSubmit={(e) => {
@@ -100,49 +97,49 @@ export default function SharePanel({ cvId, locales }: Props) {
           act(() => createShareLink(cvId, shareLocale, parse(version)))
         }}
       >
-        <select aria-label="Version to share" value={version} onChange={(e) => setVersion(e.target.value)}>
+        <select aria-label={t.share.versionToShare} value={version} onChange={(e) => setVersion(e.target.value)}>
           {versionOptions(null)}
         </select>
         {available.length > 1 && (
-          <select aria-label="Language to share" value={shareLocale} onChange={(e) => setLocale(e.target.value)}>
+          <select aria-label={t.share.languageToShare} value={shareLocale} onChange={(e) => setLocale(e.target.value)}>
             {available.map((l) => (
               <option key={l} value={l}>
-                {languageName(l)}
+                {t.fmt.language(l)}
               </option>
             ))}
           </select>
         )}
         <button type="submit" className="primary" disabled={versions.length === 0}>
           <LinkSimple size={16} />
-          Create link
+          {t.share.create}
         </button>
       </form>
-      {versions.length === 0 && links !== null && <p className="muted">Save a version to share it.</p>}
+      {versions.length === 0 && links !== null && <p className="muted">{t.share.saveFirst}</p>}
       {error && <p className="alert danger">{error}</p>}
       <ul className="share-links">
         {links?.map((l) => (
           <li key={l.id} className={l.enabled ? undefined : 'disabled'}>
             <div className="share-url">
-              <input readOnly value={l.url} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
+              <input readOnly value={l.url} aria-label={t.share.link} onFocus={(e) => e.currentTarget.select()} />
               <button type="button" onClick={() => void copy(l)} disabled={!l.enabled}>
                 <Copy size={16} />
-                Copy
+                {t.share.copy}
               </button>
-              <a className="button icon" href={l.url} target="_blank" rel="noreferrer" title="Open" aria-label="Open the shared page" aria-disabled={!l.enabled}>
+              <a className="button icon" href={l.url} target="_blank" rel="noreferrer" title={t.share.open} aria-label={t.share.openPage} aria-disabled={!l.enabled}>
                 <ArrowSquareOut size={16} />
               </a>
             </div>
             <div className="share-meta">
               <select
-                aria-label="Shared version"
+                aria-label={t.share.sharedVersion}
                 value={l.version ?? 'latest'}
                 onChange={(e) => act(() => updateShareLink(l.id, { version: parse(e.target.value) }))}
               >
                 {versionOptions(l.version)}
               </select>
               <span className="tag">{l.locale}</span>
-              <span className="muted small" title={dateTime(l.created_at)}>
-                <Eye size={12} /> {l.view_count} view{l.view_count === 1 ? '' : 's'} · created {timeAgo(l.created_at)}
+              <span className="muted small" title={t.fmt.dateTime(l.created_at)}>
+                <Eye size={12} /> {t.share.stats(l.view_count, t.fmt.timeAgo(l.created_at))}
               </span>
               <label className="share-toggle">
                 <input
@@ -150,18 +147,18 @@ export default function SharePanel({ cvId, locales }: Props) {
                   checked={l.enabled}
                   onChange={(e) => act(() => updateShareLink(l.id, { enabled: e.target.checked }))}
                 />
-                {l.enabled ? 'On' : 'Off'}
+                {l.enabled ? t.share.on : t.share.off}
               </label>
               <button
                 type="button"
                 className="ghost sm icon remove"
-                aria-label="Delete link"
-                title="Delete link"
+                aria-label={t.share.delete}
+                title={t.share.delete}
                 onClick={async () => {
                   const ok = await dialog.confirm({
-                    title: 'Delete this link?',
-                    body: 'It stops working for everyone who has it. This cannot be undone.',
-                    confirmLabel: 'Delete link',
+                    title: t.share.deleteTitle,
+                    body: t.share.deleteBody,
+                    confirmLabel: t.share.delete,
                     danger: true,
                   })
                   if (ok) act(() => deleteShareLink(l.id))

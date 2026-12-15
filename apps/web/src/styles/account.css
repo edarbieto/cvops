@@ -1,4 +1,4 @@
-/* Account page: profile, data export and account deletion. */
+/* Account page: profile, interface language, data export and account deletion. */
 .account {
   max-width: 40rem;
   display: grid;
@@ -38,4 +38,7 @@
 .danger-zone code {
   font: var(--text-sm) var(--font-mono);
   color: var(--fg);
+}
+.language-pick {
+  max-width: 16rem;
 }

@@ -12,10 +12,10 @@ import { useEffect, useState } from 'react'
 import { getVersionContent, listVersions, type Version } from './api'
 import DiffView from './editor/DiffView'
 import ExportMenu from './ExportMenu'
-import { languageName, LANGUAGES } from './locales'
+import { errorText, useT } from './i18n/i18n'
+import { CV_LANGUAGES } from './locales'
 import { navigate } from './router'
 import Menu from './ui/Menu'
-import { dateTime, timeAgo } from './ui/time'
 
 type Props = {
   cvId: string
@@ -38,9 +38,10 @@ const go = (path: string) => (e: { preventDefault: () => void }) => {
 
 /** A version's translations, each opening its editor, and a menu to start a new one. */
 function Translations({ cvId, version, base }: { cvId: string; version: Version; base: string }) {
+  const t = useT()
   const path = (locale: string) => `/cvs/${cvId}/versions/${version.number}/${locale}`
   const have = new Set(version.locales.map((l) => l.locale))
-  const missing = Object.keys(LANGUAGES).filter((l) => !have.has(l))
+  const missing = CV_LANGUAGES.filter((l) => !have.has(l))
   return (
     <span className="version-translations">
       {version.locales
@@ -50,14 +51,14 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
             key={l.locale}
             href={path(l.locale)}
             className={`tag language-tag ${l.translation_status}`}
-            title={`${languageName(l.locale)}: ${
+            title={`${t.fmt.language(l.locale)}: ${
               l.translation_status === 'pending'
-                ? 'translating…'
+                ? t.history.translating
                 : l.translation_status === 'failed'
-                  ? 'AI translation failed'
+                  ? t.history.aiFailed
                   : l.origin === 'machine'
-                    ? 'AI translation'
-                    : 'translated by hand'
+                    ? t.history.aiTranslation
+                    : t.history.byHand
             }`}
             onClick={go(path(l.locale))}
           >
@@ -69,16 +70,16 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
       {missing.length > 0 && (
         <Menu
           className="ghost sm"
-          label={`Translate V${version.number}`}
+          label={t.history.translateVersion(version.number)}
           trigger={
             <>
               <Translate size={14} />
-              Translate
+              {t.history.translate}
             </>
           }
           items={[
-            { heading: `Translate V${version.number} to` },
-            ...missing.map((l) => ({ label: languageName(l), hint: l.toUpperCase(), onSelect: () => navigate(path(l)) })),
+            { heading: t.history.translateTo(version.number) },
+            ...missing.map((l) => ({ label: t.fmt.language(l), hint: l.toUpperCase(), onSelect: () => navigate(path(l)) })),
           ]}
         />
       )}
@@ -87,6 +88,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
 }
 
 export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore }: Props) {
+  const t = useT()
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState<Side | null>(null)
@@ -99,10 +101,10 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
         setVersions(items)
         setLeft((l) => l ?? items[0]?.number ?? null)
       },
-      (e: Error) => setError(e.message),
+      (e) => setError(errorText(t, e)),
     )
     // Reloaded after each autosave too, so same_as_draft follows the draft.
-  }, [cvId, refreshKey, draftSaved])
+  }, [cvId, refreshKey, draftSaved, t])
 
   // Machine translations take about a minute: follow them while any is pending.
   const pending = versions?.some((v) => v.locales.some((l) => l.translation_status === 'pending')) ?? false
@@ -117,9 +119,9 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
     const load = (side: Side) => (side === 'draft' ? Promise.resolve(draft()) : getVersionContent(cvId, side, locale))
     Promise.all([load(left), load(right)]).then(
       ([before, after]) => setTexts({ before, after }),
-      (e: Error) => setError(e.message),
+      (e) => setError(errorText(t, e)),
     )
-  }, [cvId, locale, left, right, draft, refreshKey])
+  }, [cvId, locale, left, right, draft, refreshKey, t])
 
   if (error) return <p className="alert danger">{error}</p>
   if (!versions) return null
@@ -127,12 +129,12 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
     return (
       <div className="state history-empty">
         <ClockCounterClockwise size={20} className="muted" />
-        <b>No versions yet</b>
-        <p className="muted">Use “Save version” to keep a snapshot you can compare, translate, send and restore.</p>
+        <b>{t.history.emptyTitle}</b>
+        <p className="muted">{t.history.emptyBody}</p>
       </div>
     )
 
-  const label = (s: Side) => (s === 'draft' ? 'Draft' : `V${s}`)
+  const label = (s: Side) => (s === 'draft' ? t.common.draft : t.common.version(s))
   // Restoring a version identical to the draft would change nothing.
   const sameAsDraft = (v: Version) =>
     draftSaved && v.locales.some((l) => l.locale === locale && l.same_as_draft === true)
@@ -148,8 +150,8 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
               <span className="tag">v{v.number}</span>
               <span className="version-text">
                 <span className="version-message">{v.message}</span>
-                <span className="row-meta" title={dateTime(v.created_at)}>
-                  {timeAgo(v.created_at)} · rendercv {v.engine_version}
+                <span className="row-meta" title={t.fmt.dateTime(v.created_at)}>
+                  {t.history.meta(t.fmt.timeAgo(v.created_at), v.engine_version)}
                 </span>
               </span>
             </button>
@@ -157,6 +159,8 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
             {!!v.applications && (
               <a
                 className="version-apps"
+                title={t.history.applications(v.applications)}
+                aria-label={t.history.applications(v.applications)}
                 href={`/applications?cv_id=${cvId}`}
                 onClick={(e) => {
                     e.preventDefault()
@@ -168,9 +172,9 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
               </a>
             )}
             {!sameAsDraft(v) && (
-              <button type="button" className="ghost sm" onClick={() => onRestore(v.number)} title="Copy this version into the draft">
+              <button type="button" className="ghost sm" onClick={() => onRestore(v.number)} title={t.history.restoreTitle}>
                 <ArrowCounterClockwise size={14} />
-                Restore
+                {t.history.restore}
               </button>
             )}
           </li>
@@ -178,8 +182,8 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
       </ol>
       <div className="diff-bar">
         <GitDiff size={16} className="muted" />
-        Compare
-        <select aria-label="Older side" value={String(left)} onChange={(e) => setLeft(pick(e.target.value))}>
+        {t.history.compare}
+        <select aria-label={t.history.olderSide} value={String(left)} onChange={(e) => setLeft(pick(e.target.value))}>
           {options.map((o) => (
             <option key={String(o)} value={String(o)}>
               {label(o)}
@@ -187,17 +191,17 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
           ))}
         </select>
         <ArrowRight size={14} className="muted" />
-        <select aria-label="Newer side" value={String(right)} onChange={(e) => setRight(pick(e.target.value))}>
+        <select aria-label={t.history.newerSide} value={String(right)} onChange={(e) => setRight(pick(e.target.value))}>
           {options.map((o) => (
             <option key={String(o)} value={String(o)}>
               {label(o)}
             </option>
           ))}
         </select>
-        {texts && texts.before === texts.after && <span className="muted">no differences</span>}
+        {texts && texts.before === texts.after && <span className="muted">{t.history.noDifferences}</span>}
         {typeof left === 'number' && (
           <span className="diff-bar-end">
-            <ExportMenu cvId={cvId} locale={locale} version={left} label={`Export V${left}`} />
+            <ExportMenu cvId={cvId} locale={locale} version={left} label={t.exportMenu.exportVersion(left)} />
           </span>
         )}
       </div>
