@@ -38,7 +38,7 @@ var (
 	errLoginFailed      = errors.New("login_failed")
 )
 
-// Error codes passed to the account page as /account?link_error=<code>.
+// Error codes passed to the account page as /app/account?link_error=<code>.
 var (
 	errIdentityInUse  = errors.New("identity_in_use") // that provider account signs in to another user
 	errProviderLinked = errors.New("provider_linked") // the user already has another account of that provider
@@ -118,7 +118,7 @@ func (s *Service) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("link") == "1" {
 		u, ok := UserFrom(r.Context())
 		if !ok {
-			http.Redirect(w, r, s.publicURL.String()+"/login?return_to=%2Faccount", http.StatusFound)
+			http.Redirect(w, r, s.publicURL.String()+"/login?return_to=%2Fapp%2Faccount", http.StatusFound)
 			return
 		}
 		link = u.ID.String()
@@ -186,7 +186,7 @@ func (s *Service) HandleCallback(w http.ResponseWriter, r *http.Request) {
 			s.redirectLinkError(w, r, err)
 			return
 		}
-		http.Redirect(w, r, s.publicURL.String()+"/account?linked="+url.QueryEscape(name), http.StatusFound)
+		http.Redirect(w, r, s.publicURL.String()+AppPath+"/account?linked="+url.QueryEscape(name), http.StatusFound)
 		return
 	}
 
@@ -232,7 +232,7 @@ func (s *Service) redirectLinkError(w http.ResponseWriter, r *http.Request, err 
 	if errors.Is(err, errLoginFailed) {
 		err = errLinkFailed
 	}
-	http.Redirect(w, r, s.publicURL.String()+"/account?link_error="+url.QueryEscape(err.Error()), http.StatusFound)
+	http.Redirect(w, r, s.publicURL.String()+AppPath+"/account?link_error="+url.QueryEscape(err.Error()), http.StatusFound)
 }
 
 // linkIdentity attaches a provider account to the signed-in user who started the flow.

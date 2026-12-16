@@ -2,7 +2,7 @@ import { CaretDown, Info, Moon, SignOut, Sun, User } from '@phosphor-icons/react
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { logout, type Me } from './api'
 import CvList from './CvList'
-import { navigate, usePath } from './router'
+import { app, navigate, usePath } from './router'
 import { useT } from './i18n/i18n'
 import Menu from './ui/Menu'
 import { useOnline } from './ui/online'
@@ -63,7 +63,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
         <header className="topbar">
           <a
             className="brand"
-            href="/"
+            href={app('/')}
             onClick={(e) => {
               e.preventDefault()
               navigate('/')
@@ -83,7 +83,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
             ).map(([href, label]) => (
               <a
                 key={href}
-                href={href}
+                href={app(href)}
                 aria-current={(href === '/' ? path === '/' || cvMatch !== null || translationMatch !== null : path === href) ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault()

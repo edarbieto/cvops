@@ -39,7 +39,7 @@ import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
 import Paper from './preview/Paper'
 import { usePreview } from './preview/usePreview'
-import { navigate } from './router'
+import { app, navigate } from './router'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
@@ -253,7 +253,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const back = (
     <a
       className="button ghost icon"
-      href={`/cvs/${cvId}`}
+      href={app(`/cvs/${cvId}`)}
       aria-label={t.translation.backTo(cv.title)}
       title={cv.title}
       onClick={async (e) => {
@@ -488,7 +488,7 @@ export function LanguageBar({
         return (
           <a
             key={l.locale}
-            href={href}
+            href={app(href)}
             className={`language-link${l.translation_status === 'failed' ? ' failed' : ''}`}
             aria-current={l.locale === current ? 'page' : undefined}
             onClick={(e) => {

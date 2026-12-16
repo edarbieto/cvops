@@ -107,7 +107,7 @@ export const unlinkIdentity = (provider: string) => request<Me>('DELETE', `/me/i
 
 /** Starts connecting another provider to the signed-in account; it comes back to /account. */
 export const linkUrl = (provider: string) =>
-  `/api/v1/auth/${encodeURIComponent(provider)}/login?link=1&return_to=%2Faccount`
+  `/api/v1/auth/${encodeURIComponent(provider)}/login?link=1&return_to=%2Fapp%2Faccount`
 
 export const loginUrl = (provider: string, returnTo: string) =>
   `/api/v1/auth/${encodeURIComponent(provider)}/login?return_to=${encodeURIComponent(returnTo)}`

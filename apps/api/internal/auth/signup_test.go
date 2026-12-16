@@ -30,14 +30,14 @@ func TestSignupAllowed(t *testing.T) {
 
 func TestSafeReturnTo(t *testing.T) {
 	cases := map[string]string{
-		"":                       "/",
+		"":                       "/app",
 		"/":                      "/",
 		"/cvs/1?tab=diff":        "/cvs/1?tab=diff",
-		"//evil.example":         "/",
-		"https://evil.example/x": "/",
-		"/\\evil.example":        "/",
-		"cvs":                    "/",
-		"/ok\r\nSet-Cookie: x":   "/",
+		"//evil.example":         "/app",
+		"https://evil.example/x": "/app",
+		"/\\evil.example":        "/app",
+		"cvs":                    "/app",
+		"/ok\r\nSet-Cookie: x":   "/app",
 	}
 	for in, want := range cases {
 		if got := safeReturnTo(in); got != want {

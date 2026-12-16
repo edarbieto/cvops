@@ -29,9 +29,12 @@ func signupAllowed(mode config.SignupMode, allowlist []string, email string) boo
 
 // safeReturnTo keeps post-login redirects on our own site: only absolute paths are
 // accepted ("/cvs/1"), never other hosts ("//evil.example", "https://…", "/\evil").
+// AppPath is where the web app lives; the public pages are outside it.
+const AppPath = "/app"
+
 func safeReturnTo(path string) string {
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, "\\\r\n") {
-		return "/"
+		return AppPath
 	}
 	return path
 }

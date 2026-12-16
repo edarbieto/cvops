@@ -4,7 +4,7 @@ import { createCv, deleteCv, listCvs, updateCv, type Cv } from './api'
 import ImportCv from './ImportCv'
 import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
-import { navigate } from './router'
+import { app, navigate } from './router'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import { useToast } from './ui/toasts'
@@ -130,7 +130,7 @@ export default function CvList() {
               <FileText size={16} className="muted" aria-hidden />
               <a
                 className="row-main"
-                href={`/cvs/${cv.id}`}
+                href={app(`/cvs/${cv.id}`)}
                 onClick={(e) => {
                   e.preventDefault()
                   navigate(`/cvs/${cv.id}`)

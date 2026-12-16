@@ -84,6 +84,16 @@ func handler(dist fs.FS, index []byte, opts Options) http.Handler {
 			return
 		}
 
+		// The app moved under /app: old addresses (bookmarks, the installed app) follow it.
+		if clean == "/account" || clean == "/applications" || strings.HasPrefix(clean, "/cvs/") {
+			target := "/app" + clean
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, target, http.StatusMovedPermanently)
+			return
+		}
+
 		if name != "" && name != "index.html" {
 			if data, err := fs.ReadFile(dist, name); err == nil {
 				cache := "no-cache"

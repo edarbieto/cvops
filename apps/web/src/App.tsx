@@ -3,6 +3,7 @@ import { getMe, type Me } from './api'
 import { useI18n, userLang } from './i18n/i18n'
 import LoginPage from './LoginPage'
 import PublicViewer from './PublicViewer'
+import { APP } from './router'
 import Shell from './Shell'
 
 const Landing = lazy(() => import('./site/Landing'))
@@ -23,9 +24,12 @@ function SignedInApp() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const path = window.location.pathname
   const onLoginPage = path === '/login'
-  // Pages anyone can open: the landing (for visitors) and About.
+  // The signed-in app lives under /app; the landing, About and the legal pages are public.
+  const inApp = path === APP || path.startsWith(APP + '/')
   const legal = path === '/privacy' ? 'privacy' : path === '/terms' ? 'terms' : null
   const open = path === '/about' || path === '/' || legal !== null
+  // Addresses from before /app (the server redirects them too).
+  const legacy = /^\/(cvs\/.+|account|applications)$/.test(path)
   const { t, lang, setLang } = useI18n()
 
   useEffect(() => {
@@ -41,14 +45,20 @@ function SignedInApp() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (legacy) {
+      window.location.replace(APP + path + window.location.search)
+      return
+    }
     if (state.status !== 'ready') return
-    if (!state.me && !onLoginPage && !open) {
+    if (!state.me && inApp) {
       const returnTo = window.location.pathname + window.location.search
       window.location.replace(`/login?return_to=${encodeURIComponent(returnTo)}`)
     } else if (state.me && onLoginPage) {
+      window.location.replace(APP)
+    } else if (!inApp && !open && !onLoginPage) {
       window.location.replace('/')
     }
-  }, [state, onLoginPage, open])
+  }, [state, onLoginPage, open, inApp, legacy, path])
 
   if (state.status === 'error') return <p className="app alert">{t.common.serverUnreachable}</p>
   if (state.status === 'loading') return null
@@ -64,13 +74,12 @@ function SignedInApp() {
         <AboutPage signedIn={state.me !== null} />
       </Suspense>
     )
-  if (!state.me)
-    return onLoginPage ? (
-      <LoginPage />
-    ) : path === '/' ? (
+  if (path === '/')
+    return (
       <Suspense fallback={null}>
-        <Landing />
+        <Landing signedIn={state.me !== null} />
       </Suspense>
-    ) : null
-  return onLoginPage ? null : <Shell me={state.me} onMeChange={(me) => setState({ status: 'ready', me })} />
+    )
+  if (!state.me) return onLoginPage ? <LoginPage /> : null
+  return inApp ? <Shell me={state.me} onMeChange={(me) => setState({ status: 'ready', me })} /> : null
 }

@@ -43,6 +43,18 @@ func TestFiles(t *testing.T) {
 			t.Errorf("%s: %d %q %q", c.target, rec.Code, rec.Body, rec.Header().Get("Cache-Control"))
 		}
 	}
+	for from, to := range map[string]string{
+		"/account":                    "/app/account",
+		"/applications?cv_id=1":       "/app/applications?cv_id=1",
+		"/cvs/0190-abc/versions/2/es": "/app/cvs/0190-abc/versions/2/es",
+	} {
+		if rec := get(h, "GET", from); rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != to {
+			t.Errorf("%s: %d → %q", from, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := get(h, "GET", "/app/cvs/0190-abc"); rec.Code != 200 || rec.Header().Get("X-Robots-Tag") != "noindex, nofollow" {
+		t.Errorf("app page: %d %v", rec.Code, rec.Header())
+	}
 	if rec := get(h, "POST", "/"); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST / = %d", rec.Code)
 	}
@@ -71,7 +83,7 @@ func TestPages(t *testing.T) {
 		t.Errorf("terms canonical: %s", b)
 	}
 
-	app := get(h, "GET", "/cvs/0190-abc")
+	app := get(h, "GET", "/app/cvs/0190-abc")
 	if !strings.Contains(app.Body.String(), `content="noindex, nofollow"`) || strings.Contains(app.Body.String(), "og:image") ||
 		app.Header().Get("X-Robots-Tag") != "noindex, nofollow" {
 		t.Errorf("app page: %s %v", app.Body, app.Header())

@@ -14,7 +14,7 @@ import DiffView from './editor/DiffView'
 import ExportMenu from './ExportMenu'
 import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
-import { navigate } from './router'
+import { app, navigate } from './router'
 import Menu from './ui/Menu'
 import { useOnline } from './ui/online'
 
@@ -164,7 +164,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                 className="version-apps"
                 title={t.history.applications(v.applications)}
                 aria-label={t.history.applications(v.applications)}
-                href={`/applications?cv_id=${cvId}`}
+                href={app(`/applications?cv_id=${cvId}`)}
                 onClick={(e) => {
                     e.preventDefault()
                   navigate(`/applications?cv_id=${cvId}`)

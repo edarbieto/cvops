@@ -12,6 +12,7 @@ import {
 import { useEffect } from 'react'
 import type { Messages } from '../i18n/en'
 import { useT } from '../i18n/i18n'
+import { APP } from '../router'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
 
@@ -42,24 +43,30 @@ design:
   theme: classic`
 
 /** The front page for visitors who are not signed in. */
-export default function Landing() {
+export default function Landing({ signedIn }: { signedIn: boolean }) {
   const t = useT()
   useEffect(() => {
     document.title = t.site.landingTitle
   }, [t])
   return (
     <div className="site">
-      <SiteHeader />
+      <SiteHeader signedIn={signedIn} />
       <main className="site-main" id="main">
         <section className="hero">
           <div className="hero-text">
             <h1>{t.site.heroTitle}</h1>
             <p className="lead">{t.site.heroText}</p>
             <div className="hero-actions">
-              <a className="button primary" href="/login">
-                <SignIn size={16} />
-                {t.site.signIn}
-              </a>
+              {signedIn ? (
+                <a className="button primary" href={APP}>
+                  {t.site.yourCvs}
+                </a>
+              ) : (
+                <a className="button primary" href="/login">
+                  <SignIn size={16} />
+                  {t.site.signIn}
+                </a>
+              )}
               <a className="button" href="/about">
                 {t.site.about}
               </a>

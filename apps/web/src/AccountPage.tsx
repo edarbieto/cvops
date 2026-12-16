@@ -6,6 +6,7 @@ import { useDialog } from './ui/dialogs'
 import { providerName, useInstance } from './ui/instance'
 import { usePrefs, type Prefs } from './ui/prefs'
 import ProviderIcon from './ui/ProviderIcon'
+import { app } from './router'
 import { useToast } from './ui/toasts'
 
 export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => void }) {
@@ -33,7 +34,7 @@ export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (m
     const linked = params.get('linked')
     const failed = params.get('link_error')
     if (!linked && !failed) return
-    window.history.replaceState(null, '', '/account')
+    window.history.replaceState(null, '', app('/account'))
     if (linked) toast({ title: t.account.linked(providerName(linked)) })
     else {
       const errors = t.account.linkErrors

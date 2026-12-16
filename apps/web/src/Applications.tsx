@@ -18,7 +18,7 @@ import {
 import ExportMenu from './ExportMenu'
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
-import { navigate } from './router'
+import { app, navigate } from './router'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 
@@ -398,7 +398,7 @@ export default function Applications() {
                 </td>
                 <td>
                   <a
-                    href={`/cvs/${j.cv_id}`}
+                    href={app(`/cvs/${j.cv_id}`)}
                     onClick={(e) => {
                       e.preventDefault()
                       navigate(`/cvs/${j.cv_id}`)

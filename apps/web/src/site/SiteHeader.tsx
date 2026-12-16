@@ -1,5 +1,6 @@
 import { SignIn } from '@phosphor-icons/react'
 import { useT } from '../i18n/i18n'
+import { APP } from '../router'
 import SourceLink from '../ui/SourceLink'
 
 /** Top bar of the pages outside the app: landing, sign-in and About. */
@@ -22,7 +23,7 @@ export default function SiteHeader({ signedIn = false }: { signedIn?: boolean })
       </nav>
       <SourceLink />
       {signedIn ? (
-        <a className="button primary" href="/">
+        <a className="button primary" href={APP}>
           {t.site.yourCvs}
         </a>
       ) : (

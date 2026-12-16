@@ -311,7 +311,7 @@ func TestLinkAndUnlinkProviders(t *testing.T) {
 
 	hs := newHarness(t, config.SignupOpen)
 	// Signed out, link=1 sends to the sign-in page.
-	if rec := hs.do("GET", "/api/v1/auth/google/login?link=1", nil); rec.Header().Get("Location") != publicURL+"/login?return_to=%2Faccount" {
+	if rec := hs.do("GET", "/api/v1/auth/google/login?link=1", nil); rec.Header().Get("Location") != publicURL+"/login?return_to=%2Fapp%2Faccount" {
 		t.Fatalf("signed-out link = %q", rec.Header().Get("Location"))
 	}
 	hs.login("good")
@@ -319,22 +319,22 @@ func TestLinkAndUnlinkProviders(t *testing.T) {
 		t.Fatalf("unlink the only identity = %d", rec.Code)
 	}
 	// Google's email differs from the account's: linking does not need them to match.
-	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?linked=google" {
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/app/account?linked=google" {
 		t.Fatalf("link = %q", loc)
 	}
 	if got := identities(hs); strings.Join(got, ",") != "github,google" {
 		t.Fatalf("identities = %v", got)
 	}
-	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?linked=google" {
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/app/account?linked=google" {
 		t.Fatalf("relink the same account = %q", loc)
 	}
 	// Another Google account while one is connected.
 	hs.google.id.Subject = "g-8"
-	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?link_error=provider_linked" {
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/app/account?link_error=provider_linked" {
 		t.Fatalf("second google account = %q", loc)
 	}
 	hs.google.id.Subject = "g-7"
-	if loc := hs.flow("google", "link=1", "bad"); loc != publicURL+"/account?link_error=link_failed" {
+	if loc := hs.flow("google", "link=1", "bad"); loc != publicURL+"/app/account?link_error=link_failed" {
 		t.Fatalf("failed exchange = %q", loc)
 	}
 
@@ -367,7 +367,7 @@ func TestLinkTakenIdentity(t *testing.T) {
 	// User B, signed in with GitHub, tries to connect that same Google account.
 	hs.cookie = map[string]*http.Cookie{}
 	hs.login("good")
-	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?link_error=identity_in_use" {
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/app/account?link_error=identity_in_use" {
 		t.Fatalf("link a taken identity = %q", loc)
 	}
 }
@@ -386,7 +386,7 @@ func TestOpenRedirectBlocked(t *testing.T) {
 	rec := hs.do("GET", "/api/v1/auth/github/login?return_to=//evil.example", nil)
 	loc, _ := url.Parse(rec.Header().Get("Location"))
 	rec = hs.do("GET", "/api/v1/auth/github/callback?code=good&state="+url.QueryEscape(loc.Query().Get("state")), nil)
-	if got := rec.Header().Get("Location"); got != publicURL+"/" {
+	if got := rec.Header().Get("Location"); got != publicURL+"/app" {
 		t.Fatalf("redirect = %q", got)
 	}
 }

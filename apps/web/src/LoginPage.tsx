@@ -4,6 +4,7 @@ import { useT } from './i18n/i18n'
 import SiteFooter from './site/SiteFooter'
 import SiteHeader from './site/SiteHeader'
 import { providerName } from './ui/instance'
+import { APP } from './router'
 import ProviderIcon from './ui/ProviderIcon'
 
 /** `/login?error=<code>` from the OAuth callback (api.md). */
@@ -17,7 +18,7 @@ export default function LoginPage() {
   const params = new URLSearchParams(window.location.search)
   const code = params.get('error')
   const error: LoginError | null = code === null ? null : LOGIN_ERRORS.includes(code as LoginError) ? (code as LoginError) : 'login_failed'
-  const returnTo = params.get('return_to') ?? '/'
+  const returnTo = params.get('return_to') ?? APP
 
   useEffect(() => {
     getInstance().then(setInstance, () => setLoadError(true))

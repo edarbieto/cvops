@@ -189,6 +189,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] First release: tag `v1.0.0-rc.1`, images published to GHCR (`release.yml`), packages public
 - [x] Main instance on the reference box behind its existing reverse proxy, with swap and a daily database backup kept 14 days
 - [x] Privacy policy (`/privacy`) and terms of use (`/terms`), linked from the footer and the sign-in page; `OPERATOR_CONTACT`
+- [x] The app moves under `/app`: `/` is always the public landing ("Your CVs" when signed in); old addresses redirect (301); share links unchanged
 - [x] Link previews and search: per-page title, description, Open Graph and canonical tags rendered by the server for the public pages, `og-image.png`, `robots.txt` and `sitemap.xml` behind `ALLOW_INDEXING`; the app and share links stay `noindex`; brand PNGs in `docs/design/brand/`
 - [ ] Security pass: engine isolation (non-root, read-only container filesystems, internal-only network and `engine-worker` memory limit ≥ `WORKER_CONCURRENCY` × 1 GiB in the production compose per ADR-011), cookies/CSRF, rate limits, dependency audit 🔒
 - [x] Landing page for visitors (features, sign in, About) and an About page: versions, source code and AGPL-3.0, no-warranty notice, credits, third-party licenses with full texts
