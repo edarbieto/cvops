@@ -1,6 +1,6 @@
 # Dependencies
 
-> Status: v1 — Last updated: 2026-12-16
+> Status: v2 — Last updated: 2026-12-16
 
 ## Routine updates
 
@@ -11,6 +11,17 @@ passes; for a major version, read its changelog first.
 Base images (`python:3.12-slim`, `golang:1.26`, `node:24-slim`, `postgres:17-alpine`)
 name a minor version and get its patches on every build. Moving to a new minor version
 is a deliberate change, made by hand.
+
+## Licenses
+
+The web build (`apps/web/scripts/licenses.ts`) follows the production dependencies of
+`apps/web/package.json` and writes `third-party-licenses.json`, which the About page
+lists with each license text. It fails, and with it CI, when a package's license is not
+in its allowlist (MIT, ISC, Apache-2.0, BSD-2/3-Clause, 0BSD, OFL-1.1) or a package ships
+no license file. A package under a standard license without its own file gets the text
+from `apps/web/scripts/license-texts/`; any other license needs a decision before the
+dependency comes in. Typst packages and fonts reach the About page through the asset
+manifest; server components are listed in `THIRD_PARTY_LICENSES.md`.
 
 ## Rendering stack, by hand
 

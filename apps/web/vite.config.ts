@@ -1,11 +1,12 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { thirdPartyLicenses } from './scripts/licenses.ts'
 
 // API_PROXY_TARGET: where the Go API listens (compose sets http://api:8080).
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:18080'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), thirdPartyLicenses()],
   // The Typst compiler worker imports its WASM glue dynamically; ES workers keep that working.
   worker: { format: 'es' },
   server: {

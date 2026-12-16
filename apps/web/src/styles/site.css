@@ -1,0 +1,215 @@
+/* Pages outside the app: landing, sign-in and About. They scroll as a whole page. */
+.site {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.site-bar {
+  gap: var(--space-3);
+}
+.site-nav {
+  display: flex;
+  align-self: stretch;
+}
+.site-nav a {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  color: var(--fg-muted);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.site-nav a:hover {
+  color: var(--fg);
+}
+.site-nav a[aria-current='page'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+.site-main {
+  flex: 1;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-5);
+}
+.site-main:focus {
+  outline: none;
+}
+.lead {
+  font-size: var(--text-lg);
+  color: var(--fg-muted);
+  max-width: 38rem;
+}
+.site-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-5);
+  padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.site-foot a {
+  color: inherit;
+}
+.site-foot a:hover {
+  color: var(--fg);
+}
+
+/* Landing */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-7);
+  align-items: center;
+  margin-bottom: var(--space-7);
+}
+.hero h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.hero .lead {
+  margin: var(--space-4) 0 var(--space-5);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hero-actions .button {
+  height: 40px;
+  padding: 0 var(--space-4);
+}
+.hero-sample {
+  margin: 0;
+  padding: var(--space-5);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  overflow: auto;
+}
+.site-main h2 {
+  margin-bottom: var(--space-4);
+}
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Hairlines between the cards: the gap shows the border colour behind them. */
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+.features li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  background: var(--bg);
+}
+.features h3 {
+  font-size: var(--text-base);
+}
+.features p {
+  margin: 0;
+}
+.feature-icon {
+  display: flex;
+}
+
+/* Sign-in: the form stays narrow inside the page frame. */
+.site-main.login {
+  max-width: 22rem;
+  margin-top: 10vh;
+  padding-top: 0;
+}
+
+/* About */
+.about {
+  max-width: 48rem;
+}
+.about h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.03em;
+}
+.about section {
+  margin-top: var(--space-6);
+}
+.about h3 {
+  margin: var(--space-5) 0 var(--space-1);
+  font-size: var(--text-base);
+}
+.about h3 + p {
+  margin-top: 0;
+}
+.about-versions {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+}
+.about-versions dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+.about-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.about-credits {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.licenses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.license {
+  border-bottom: 1px solid var(--border);
+}
+.license-plain {
+  padding-left: var(--space-3);
+}
+.license summary,
+.license-plain {
+  display: inline-block;
+  padding: var(--space-2) 0;
+}
+.license summary {
+  display: list-item;
+  cursor: pointer;
+}
+.license pre {
+  max-height: 20rem;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--bg-subtle);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+  .site-main {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+@media (max-width: 480px) {
+  .site-bar .button.primary {
+    padding: 0 var(--space-3);
+  }
+}

@@ -16,4 +16,8 @@ export type AssetManifest = {
   fonts: Record<string, string[]>
   icon_family: string
   base_url: string
+  /** JSON schema of rendercv for the YAML editor, a file under base_url. */
+  schema?: string
+  /** Licenses of the packages and fonts above: notice files under base_url. */
+  licenses?: { kind: 'typst-package' | 'font'; name: string; version?: string; files: string[] }[]
 }

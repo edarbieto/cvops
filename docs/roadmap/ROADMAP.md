@@ -187,7 +187,10 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [ ] Verify Google sign-in live over HTTPS 🔒
 - [ ] Self-host package: images on GHCR, SPA served with `X-Robots-Tag: noindex` on `/s/*`, `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup, backup/restore guide verified once 🔒
 - [ ] Security pass: engine isolation (non-root, read-only container filesystems, internal-only network and `engine-worker` memory limit ≥ `WORKER_CONCURRENCY` × 1 GiB in the production compose per ADR-011), cookies/CSRF, rate limits, dependency audit 🔒
-- [ ] License compliance: license check in CI, footer "Source code" link (AGPL §13), `THIRD_PARTY_LICENSES.md` audit
+- [x] Landing page for visitors (features, sign in, About) and an About page: versions, source code and AGPL-3.0, no-warranty notice, credits, third-party licenses with full texts
+- [x] "Source code" link on every page (AGPL §13), configurable with `SOURCE_URL` for modified instances
+- [x] Web license check: the build lists the browser bundle's dependencies with their license texts and fails on a license outside the allowlist or a missing license file
+- [ ] License compliance, server side: license check for the Go and Python dependencies in CI, `THIRD_PARTY_LICENSES.md` audit
 - [ ] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY`
 - [ ] Maintainer's real CV in EN + ES; README with screenshots
 

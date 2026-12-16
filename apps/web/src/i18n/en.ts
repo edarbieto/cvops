@@ -104,6 +104,63 @@ const en = {
     login_failed: 'Sign-in failed. Please try again.',
   },
 
+  site: {
+    sourceCode: 'Source code',
+    about: 'About',
+    signIn: 'Sign in',
+    yourCvs: 'Your CVs',
+    footerLicense: 'Free software under the AGPL-3.0',
+    builtOn: 'Built on the open-source rendercv engine (MIT)',
+    landingTitle: 'CVOps: your CV, versioned',
+    heroTitle: 'Your CV, versioned.',
+    heroText:
+      'Write your CV once as plain text, keep every version you send, translate it, and know which one went to which job. Free software you can run yourself.',
+    featuresHeading: 'What you can do',
+    features: {
+      editor: ['Live preview', 'Write in YAML or fill in a form; the page redraws as you type, in your browser.'],
+      history: ['Versions and diffs', 'Save versions with a message, compare any two line by line, restore an old one. Drafts save themselves.'],
+      translations: ['Translations', 'Translate a saved version into six languages, by hand or by machine when this instance allows it.'],
+      applications: ['Applications', 'Keep each job description next to the exact version and language you sent.'],
+      exports: ['Export', 'PDF, PNG, Typst, Markdown and HTML from the same source, with the layouts of rendercv.'],
+      share: ['Share links', 'A public link to one version, with its PDF. Turn it off any time.'],
+      data: ['Your data', 'Download everything you stored, or delete your account, whenever you want.'],
+      selfHost: ['Self-hosted', 'Free software under the AGPL. Run your own instance with docker compose.'],
+    },
+    aboutTitle: 'About CVOps',
+    aboutIntro:
+      'CVOps is a self-hosted CV editor with version history, translations of each version and job-application tracking.',
+    versionsHeading: 'Versions',
+    rendercv: 'rendercv engine',
+    sourceHeading: 'Source code and license',
+    sourceText: 'CVOps is free software: you can use, study, share and change it under the terms of the',
+    licenseName: 'GNU Affero General Public License, version 3',
+    sourceInstance: 'The source code of this instance is available at',
+    warrantyHeading: 'No warranty',
+    warrantyText:
+      'CVOps is provided as is, without warranty of any kind, to the extent permitted by applicable law (sections 15 and 16 of the license). Keep your own copies of what matters to you: you can download all your data from your account.',
+    operatorText:
+      'This instance is run by its operator, who decides who can sign up and is responsible for the data stored on it.',
+    creditsHeading: 'Built with',
+    credits: {
+      rendercv: 'the open-source rendercv engine (MIT), for the CV layouts, themes and rendering;',
+      typst: 'Typst and typst.ts (Apache-2.0), which typeset the pages, also in your browser;',
+      fonts: 'the fonts bundled with rendercv, mostly under the SIL Open Font License.',
+    },
+    licensesHeading: 'Third-party licenses',
+    browserHeading: 'Sent to your browser',
+    browserText: 'Libraries in the web app, with their full license texts.',
+    typstHeading: 'Typst packages and fonts',
+    typstText: 'Used to typeset CVs, on the server and in your browser.',
+    serverHeading: 'On the server',
+    serverText: 'The server components and their notices are listed in',
+    loadingLicenses: 'Loading the licenses…',
+    licensesUnavailable: 'The licenses could not be loaded.',
+    noNotice: 'No license file ships with this font.',
+    projectPage: 'Project page',
+    typstPackage: 'Typst package',
+    font: 'font',
+  },
+
   cvList: {
     heading: 'Your CVs',
     summary: (cvs: number, versions: number) =>

@@ -5,6 +5,8 @@ export type Instance = {
   providers: string[]
   signup_mode: 'open' | 'allowlist' | 'closed'
   version: string
+  /** This instance's source code (AGPL-3.0 §13). */
+  source_url: string
 }
 
 export type Me = {
@@ -73,7 +75,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return res.status === 204 ? (undefined as T) : res.json()
 }
 
-export const getInstance = () => request<Instance>('GET', '/instance')
+// The instance's settings do not change while the page is open: one request serves every caller.
+let instance: Promise<Instance> | undefined
+export const getInstance = () =>
+  (instance ??= request<Instance>('GET', '/instance').catch((err: unknown) => {
+    instance = undefined
+    throw err
+  }))
 
 /** Returns the signed-in user, or null when there is no session. */
 export async function getMe(): Promise<Me | null> {

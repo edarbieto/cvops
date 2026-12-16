@@ -1,4 +1,4 @@
-import { CaretDown, Moon, SignOut, Sun, User } from '@phosphor-icons/react'
+import { CaretDown, Info, Moon, SignOut, Sun, User } from '@phosphor-icons/react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { logout, type Me } from './api'
 import CvList from './CvList'
@@ -7,6 +7,7 @@ import { useT } from './i18n/i18n'
 import Menu from './ui/Menu'
 import { useOnline } from './ui/online'
 import { PrefsProvider } from './ui/PrefsProvider'
+import SourceLink from './ui/SourceLink'
 import { applyTheme, currentTheme, type Theme } from './ui/theme'
 
 // The editor pulls in CodeMirror and typst.ts; load it only when a CV is opened.
@@ -94,6 +95,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
             ))}
           </nav>
           <div className="user">
+            <SourceLink />
             <button
               type="button"
               className="ghost icon"
@@ -119,6 +121,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
               items={[
                 { heading: me.email, plain: true },
                 { label: t.shell.account, icon: <User size={16} />, onSelect: () => navigate('/account') },
+                { label: t.site.about, icon: <Info size={16} />, onSelect: () => window.location.assign('/about') },
                 { separator: true },
                 { label: t.shell.signOut, icon: <SignOut size={16} />, onSelect: onLogout, disabled: busy },
               ]}

@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { getMe, type Me } from './api'
 import { useI18n, userLang } from './i18n/i18n'
 import LoginPage from './LoginPage'
 import PublicViewer from './PublicViewer'
 import Shell from './Shell'
+
+const Landing = lazy(() => import('./site/Landing'))
+const AboutPage = lazy(() => import('./site/AboutPage'))
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; me: Me | null }
 
@@ -17,7 +20,10 @@ export default function App() {
 
 function SignedInApp() {
   const [state, setState] = useState<State>({ status: 'loading' })
-  const onLoginPage = window.location.pathname === '/login'
+  const path = window.location.pathname
+  const onLoginPage = path === '/login'
+  // Pages anyone can open: the landing (for visitors) and About.
+  const open = path === '/about' || path === '/'
   const { t, lang, setLang } = useI18n()
 
   useEffect(() => {
@@ -34,16 +40,29 @@ function SignedInApp() {
 
   useEffect(() => {
     if (state.status !== 'ready') return
-    if (!state.me && !onLoginPage) {
+    if (!state.me && !onLoginPage && !open) {
       const returnTo = window.location.pathname + window.location.search
       window.location.replace(`/login?return_to=${encodeURIComponent(returnTo)}`)
     } else if (state.me && onLoginPage) {
       window.location.replace('/')
     }
-  }, [state, onLoginPage])
+  }, [state, onLoginPage, open])
 
   if (state.status === 'error') return <p className="app alert">{t.common.serverUnreachable}</p>
   if (state.status === 'loading') return null
-  if (!state.me) return onLoginPage ? <LoginPage /> : null
+  if (path === '/about')
+    return (
+      <Suspense fallback={null}>
+        <AboutPage signedIn={state.me !== null} />
+      </Suspense>
+    )
+  if (!state.me)
+    return onLoginPage ? (
+      <LoginPage />
+    ) : path === '/' ? (
+      <Suspense fallback={null}>
+        <Landing />
+      </Suspense>
+    ) : null
   return onLoginPage ? null : <Shell me={state.me} onMeChange={(me) => setState({ status: 'ready', me })} />
 }

@@ -2,6 +2,8 @@ import { GithubLogo, GoogleLogo, SignIn } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getInstance, loginUrl, type Instance } from './api'
 import { useT } from './i18n/i18n'
+import SiteFooter from './site/SiteFooter'
+import SiteHeader from './site/SiteHeader'
 
 const providers: Record<string, { name: string; icon: ReactNode }> = {
   google: { name: 'Google', icon: <GoogleLogo size={16} /> },
@@ -26,38 +28,36 @@ export default function LoginPage() {
   }, [])
 
   return (
-    <main className="login">
-      <div className="brand login-brand">
-        <span className="logo" aria-hidden="true">
-          cv
-        </span>
-        CVOps
-      </div>
-      <h1>{t.login.heading}</h1>
-      <p className="muted">{t.login.tagline}</p>
+    <div className="site">
+      <SiteHeader />
+      <main className="login site-main" id="main">
+        <h1>{t.login.heading}</h1>
+        <p className="muted">{t.login.tagline}</p>
 
-      {error && (
-        <p role="alert" className="alert danger">
-          {t.login[error]}
-        </p>
-      )}
-      {loadError && (
-        <p role="alert" className="alert danger">
-          {t.common.serverUnreachable}
-        </p>
-      )}
+        {error && (
+          <p role="alert" className="alert danger">
+            {t.login[error]}
+          </p>
+        )}
+        {loadError && (
+          <p role="alert" className="alert danger">
+            {t.common.serverUnreachable}
+          </p>
+        )}
 
-      {instance && instance.providers.length === 0 && (
-        <p className="alert danger">{t.login.noProviders}</p>
-      )}
-      <div className="providers">
-        {instance?.providers.map((p) => (
-          <a key={p} className="button" href={loginUrl(p, returnTo)}>
-            {providers[p]?.icon ?? <SignIn size={16} />}
-            {t.login.continueWith(providers[p]?.name ?? p)}
-          </a>
-        ))}
-      </div>
-    </main>
+        {instance && instance.providers.length === 0 && (
+          <p className="alert danger">{t.login.noProviders}</p>
+        )}
+        <div className="providers">
+          {instance?.providers.map((p) => (
+            <a key={p} className="button" href={loginUrl(p, returnTo)}>
+              {providers[p]?.icon ?? <SignIn size={16} />}
+              {t.login.continueWith(providers[p]?.name ?? p)}
+            </a>
+          ))}
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
   )
 }

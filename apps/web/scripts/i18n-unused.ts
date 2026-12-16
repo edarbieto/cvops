@@ -14,6 +14,7 @@ const DYNAMIC = [
   'form.kinds',
   'applications.statuses',
   'exportMenu.formats',
+  'site.features',
   'editor.status',
   'editor.severity',
   'login.signup_not_allowed',

@@ -2,6 +2,7 @@ import { CircleNotch, DownloadSimple, LinkBreak } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { ApiError, getPublicShare, publicPageUrl, publicPdfUrl, type PublicShare } from './api'
 import { useT } from './i18n/i18n'
+import SourceLink from './ui/SourceLink'
 
 const POLL_MS = 3000
 
@@ -70,12 +71,15 @@ export default function PublicViewer({ token }: { token: string }) {
             <span className="muted small public-label">{t.viewer.sharedCv}</span>
             <span className="tag">v{share.version}</span>
             <span className="tag">{share.locale}</span>
-            <span className="spacer" />
-            <a className="button primary" href={publicPdfUrl(token)} download aria-label={t.viewer.download}>
-              <DownloadSimple size={16} />
-              <span className="public-download-verb">{t.viewer.downloadVerb}</span> {t.viewer.pdf}
-            </a>
           </>
+        )}
+        <span className="spacer" />
+        <SourceLink />
+        {share?.status === 'ready' && (
+          <a className="button primary" href={publicPdfUrl(token)} download aria-label={t.viewer.download}>
+            <DownloadSimple size={16} />
+            <span className="public-download-verb">{t.viewer.downloadVerb}</span> {t.viewer.pdf}
+          </a>
         )}
       </header>
       <main className="public-pages">

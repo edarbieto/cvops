@@ -56,9 +56,13 @@ SOFTWARE.
 ## Fonts (`rendercv_fonts` Python package)
 
 - Used by: `apps/engine` (PDF/PNG rendering) and served to browsers for the live preview
-- License: SIL Open Font License 1.1 for every bundled family; each family folder in the
-  installed package carries its own `OFL.txt` (Font Awesome Free: `LICENSE.txt`) with the
-  copyright notices of its authors
+- License: SIL Open Font License 1.1 for most bundled families; each family folder in the
+  installed package carries its own `OFL.txt` with the copyright notices of its authors.
+  Exceptions: Font Awesome Free (`LICENSE.txt`: icons
+  CC BY 4.0, fonts OFL 1.1), Roboto (Apache-2.0, `LICENSE.txt`), Ubuntu (Ubuntu Font
+  Licence, `UFL.txt`), XCharter (notice in `README`), and Fontin, which the package ships
+  without a license file. The web app serves these files next to the fonts and lists
+  them on its About page
 
 ## Interface fonts: IBM Plex Sans and JetBrains Mono (`@fontsource/ibm-plex-sans`, `@fontsource/jetbrains-mono`)
 
