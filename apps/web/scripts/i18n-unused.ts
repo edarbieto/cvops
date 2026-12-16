@@ -23,6 +23,7 @@ const DYNAMIC = [
   'viewer.notFound',
   'viewer.unavailable',
   'viewer.loadFailed',
+  'editorPhrases',
 ]
 
 const CATALOGUES = ['en.ts', 'es.ts', 'pseudo.ts']

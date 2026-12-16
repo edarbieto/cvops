@@ -28,7 +28,10 @@ const readOnly = [
   }),
 ]
 
-const side = (label: string) => EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': label })
+const side = (label: string, phrases: Record<string, string>) => [
+  EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': label }),
+  EditorState.phrases.of(phrases),
+]
 
 /**
  * Read-only YAML diff; unchanged stretches are collapsed like `git diff`. Side by side,
@@ -47,7 +50,7 @@ export default function DiffView({ before, after }: { before: string; after: str
         doc: after,
         extensions: [
           readOnly,
-          side(diffLabel),
+          side(diffLabel, t.editorPhrases),
           unifiedMergeView({ original: before, mergeControls: false, collapseUnchanged, syntaxHighlightDeletions: true }),
         ],
       })
@@ -57,13 +60,13 @@ export default function DiffView({ before, after }: { before: string; after: str
       parent: host.current!,
       // Read-only sides are not editable, so give each a Tab stop and a name: keyboard
       // users can then scroll them.
-      a: { doc: before, extensions: [readOnly, side(beforeLabel)] },
-      b: { doc: after, extensions: [readOnly, side(afterLabel)] },
+      a: { doc: before, extensions: [readOnly, side(beforeLabel, t.editorPhrases)] },
+      b: { doc: after, extensions: [readOnly, side(afterLabel, t.editorPhrases)] },
       collapseUnchanged,
       gutter: true,
       highlightChanges: true,
     })
     return () => view.destroy()
-  }, [before, after, beforeLabel, afterLabel, diffLabel, narrow])
+  }, [before, after, beforeLabel, afterLabel, diffLabel, narrow, t.editorPhrases])
   return <div className="diff" ref={host} />
 }

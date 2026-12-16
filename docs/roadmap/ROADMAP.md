@@ -167,10 +167,11 @@ launch work freezes what ships. No new screens.
 
 - [x] YAML editor in dark mode: caret, error tooltips and search panel
 - [x] YAML editor suggestions: field completion and hover descriptions from the JSON schema of the engine's rendercv, served by the engine for its installed version; a `# yaml-language-server` comment is kept when present, never added; Enter after a key with no value indents its block
-- [ ] CodeMirror's own texts (search panel and others) in the catalogues
+- [x] CodeMirror's own texts (search panel, diff, problems) in the catalogues
 - [x] Editor preferences on the account page, kept per account: default view (YAML or Form) and YAML word wrap
 - [x] Dependency updates: Dependabot weekly, grouped per ecosystem; rendercv and Typst pinned and upgraded by hand with a checklist (`docs/DEPENDENCIES.md`)
 - [x] Phone: history diff in one column on narrow screens, compact translation header, version rows on one line with icon actions
+- [ ] Preview zoom: buttons (zoom in, zoom out, fit to width), + / - / 0, pinch on touch screens and trackpads
 
 ## M4.3 — Locales & launch
 

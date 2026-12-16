@@ -126,6 +126,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
           lintGutter(),
           schemaSupport({ examples: t.editor.schemaExamples }),
           EditorState.tabSize.of(2),
+          EditorState.phrases.of(t.editorPhrases),
           keymap.of([{ key: 'Enter', run: indentAfterKey }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': hintId, tabindex: '0', spellcheck: 'false' }),
           EditorView.updateListener.of((u) => {
