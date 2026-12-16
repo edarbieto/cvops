@@ -1,7 +1,7 @@
 # Risk Register — CVOps
 
 > Identified risks, impact, likelihood, mitigations.
-> Status: v5 — Last updated: 2026-12-16 (M4.1 closed; M4 split into M4.0–M4.3; milestones as in ROADMAP.md v7)
+> Status: v6 — Last updated: 2026-12-16 (M4.1 and M4.2 closed; M4 split into M4.0–M4.3; milestones as in ROADMAP.md v8)
 
 ## Register
 
@@ -46,11 +46,11 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Done:** every interface string in typed `en`/`es` catalogues, the language kept per user; an unused-message check in CI.
 - **Action:** extract strings only after the M4.0 screens are approved; no new features entered with i18n. Closed 2026-12-16.
 
-### M4.2 — Mobile & PWA (next)
+### M4.2 — Mobile & PWA ✅
 - **Critical:** R1
-- **Action:** reuse the M4.0 components, no new features on mobile only; online only, no service worker, so nothing on the device holds user data (ADR-013).
+- **Action:** reuse the M4.0 components, no new features on mobile only; online only, no service worker, so nothing on the device holds user data (ADR-013). Closed 2026-12-16.
 
-### M4.3 — Locales & launch (in progress)
+### M4.3 — Locales & launch (next)
 - **Critical:** R1, R3, R4, R7, R8, R10, R12
 - **Done:** markup-protection tests; translation only on request, quota on by default; account export and deletion.
 - **Action:** restore drill; read-only containers and security pass; operator-guide dry run on a clean VPS; license audit.

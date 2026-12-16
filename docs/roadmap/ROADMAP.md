@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v7 — Last updated: 2026-12-16
+> Status: v8 — Last updated: 2026-12-16
 
 ## Working agreement
 
@@ -28,8 +28,8 @@ UI decisions.
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
 | **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | ✅ Done |
 | **M4.1** | Web app i18n: the interface in English and Spanish, switchable | ✅ Done |
-| **M4.2** | Mobile & PWA: the signed-in app usable on phones, on the home screen, online only | Next |
-| **M4.3** | Locales & launch: translations of saved versions, self-host package | In progress |
+| **M4.2** | Mobile & PWA: the signed-in app usable on phones, on the home screen, online only | ✅ Done |
+| **M4.3** | Locales & launch: translations of saved versions, self-host package | Next |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
 status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
@@ -138,7 +138,7 @@ Spanish interface, the language switches without a reload, and the maintainer ap
 screen, the public viewer included; the account page switches the language without a reload.
 The other CV languages as interface languages stay for later.
 
-## M4.2 — Mobile & PWA
+## M4.2 — Mobile & PWA ✅
 
 Below 900 px the app only stacks the editor panes; controls are sized for a mouse and
 it cannot be added to a home screen. It comes after M4.1 so the mobile screens reuse the
@@ -150,10 +150,15 @@ online only: installable, but no service worker and no offline start (ADR-013).
 - [x] Touch: targets of 44 px on coarse pointers, no hover-only actions, safe-area insets (`viewport-fit=cover`)
 - [x] Web app manifest: name, icons 192/512 and maskable, `display: standalone`, theme colour per scheme; every screen has its own way back in the standalone window
 - [x] Lost connection: an offline banner, autosave keeps edits in the page and saves them when the connection returns, server actions disabled while offline
-- [ ] Checked on a real Android phone (Chrome) and iPhone (Safari), added to the home screen and in the browser
+- [x] Checked on a real iPhone, added to the home screen and in the browser (Android not checked on a device)
 
 **Done when:** the maintainer adds CVOps to a phone's home screen, edits a CV, saves a
 version and shares it from there, and approves the screens in a demo.
+
+✅ Closed 2026-12-16: approved by the maintainer after installing CVOps on an iPhone over
+the tailnet. Also landed: the signed-in app fills the window (fixed top bar, no page
+scroll, panes scroll on their own), the one-pane switch below 900 px, and the YAML editor
+at its normal size on touch screens. Android was checked in emulation only.
 
 ## M4.3 — Locales & launch
 
