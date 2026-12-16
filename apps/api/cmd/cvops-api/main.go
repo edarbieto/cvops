@@ -100,6 +100,7 @@ func run() error {
 			PublicOrigin: cfg.PublicOrigin(),
 			Translation:  cfg.TranslationEnabled(),
 			Version:      version,
+			SourceURL:    cfg.SourceURL,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

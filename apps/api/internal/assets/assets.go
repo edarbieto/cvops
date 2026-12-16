@@ -30,7 +30,14 @@ type Manifest struct {
 	Fonts         map[string][]string `json:"fonts"`
 	IconFamily    string              `json:"icon_family"`
 	Schema        string              `json:"schema"` // JSON schema of the engine's rendercv, a file under BaseURL
-	BaseURL       string              `json:"base_url"`
+	// Licenses of the packages and fonts sent to the browser: a name and its notice files under BaseURL.
+	Licenses []struct {
+		Kind    string   `json:"kind"` // "typst-package" or "font"
+		Name    string   `json:"name"`
+		Version string   `json:"version,omitempty"`
+		Files   []string `json:"files"`
+	} `json:"licenses"`
+	BaseURL string `json:"base_url"`
 }
 
 // Handlers proxy /api/v1/assets/typst/… to the engine.

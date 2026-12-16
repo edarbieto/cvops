@@ -77,6 +77,6 @@ def _media_type(path: str) -> str:
         return "application/json"
     if path.endswith((".ttf", ".otf")):
         return "font/ttf" if path.endswith(".ttf") else "font/otf"
-    if path.endswith((".typ", ".toml", ".txt")) or path.endswith("LICENSE"):
+    if path.endswith((".typ", ".toml", ".txt")) or path.endswith(("LICENSE", "README")):
         return "text/plain; charset=utf-8"
     return "application/octet-stream"

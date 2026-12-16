@@ -31,6 +31,9 @@ type OAuthClient struct {
 // Enabled reports whether both credentials are set.
 func (c OAuthClient) Enabled() bool { return c.ID != "" && c.Secret != "" }
 
+// DefaultSourceURL is the upstream repository, linked from every page of the web app.
+const DefaultSourceURL = "https://github.com/edarbieto/cvops"
+
 // Config holds runtime settings. Every field maps to one environment variable.
 type Config struct {
 	Addr            string        // CVOPS_ADDR, default ":8080"
@@ -40,6 +43,10 @@ type Config struct {
 	DatabaseURL string   // DATABASE_URL, required
 	EngineURL   string   // ENGINE_URL, required: internal engine-http base URL
 	PublicURL   *url.URL // PUBLIC_URL, required: the URL users open in the browser
+
+	// SOURCE_URL, default DefaultSourceURL: where users get this instance's source code
+	// (AGPL-3.0 §13). An instance running modified code must point at that code.
+	SourceURL string
 
 	SignupMode      SignupMode // SIGNUP_MODE, default "allowlist"
 	SignupAllowlist []string   // SIGNUP_ALLOWLIST: comma-separated emails and/or "@domain" entries
@@ -86,6 +93,7 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		ArtifactTTL:             7 * 24 * time.Hour,
 		TranslationProvider:     "none",
 		TranslationMonthlyChars: 50000,
+		SourceURL:               DefaultSourceURL,
 		DatabaseURL:             get("DATABASE_URL"),
 		EngineURL:               strings.TrimSuffix(get("ENGINE_URL"), "/"),
 		Google:                  OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
@@ -164,6 +172,14 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	} else {
 		u.Path = strings.TrimSuffix(u.Path, "/")
 		cfg.PublicURL = u
+	}
+
+	if v := get("SOURCE_URL"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, fmt.Errorf("SOURCE_URL must be an absolute http(s) URL, got %q", v))
+		} else {
+			cfg.SourceURL = strings.TrimSuffix(v, "/")
+		}
 	}
 
 	if v := get("SIGNUP_MODE"); v != "" {

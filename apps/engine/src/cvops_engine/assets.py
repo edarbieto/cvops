@@ -1,5 +1,6 @@
 """Files the browser needs: Typst packages and fonts to compile rendercv's output
-(ADR-004), and the JSON schema of the installed rendercv for the YAML editor.
+(ADR-004), the JSON schema of the installed rendercv for the YAML editor, and the
+license texts of the packages and fonts it receives (shown on the About page).
 
 Only files listed in the manifest are served, so request paths never touch the
 filesystem directly.
@@ -41,11 +42,22 @@ def _index() -> tuple[dict, dict[str, pathlib.Path | bytes]]:
 
     packages_root = package_path()
     packages = []
+    licenses: list[dict] = []
     for f in sorted(packages_root.rglob("*")):
         rel = f.relative_to(packages_root).as_posix()
         if f.is_file() and rel.startswith("preview/") and not f.name.startswith("."):
             files[f"packages/{rel}"] = f
             packages.append(rel)
+            if f.name.upper().startswith("LICENSE"):
+                _, name, version = f.parent.relative_to(packages_root).parts
+                licenses.append(
+                    {
+                        "kind": "typst-package",
+                        "name": f"@preview/{name}",
+                        "version": version,
+                        "files": [f"packages/{rel}"],
+                    }
+                )
 
     fonts: dict[str, list[str]] = {}
     for folder in sorted(pathlib.Path(p) for p in rendercv_fonts.paths_to_font_folders):
@@ -54,6 +66,23 @@ def _index() -> tuple[dict, dict[str, pathlib.Path | bytes]]:
             fonts[folder.name] = names
             for name in names:
                 files[f"fonts/{folder.name}/{name}"] = folder / name
+            # Every other file in a family's folder is its license or notice.
+            notices = sorted(
+                f.name
+                for f in folder.iterdir()
+                if f.is_file()
+                and f.suffix.lower() not in FONT_SUFFIXES
+                and not f.name.startswith(("_", "."))
+            )
+            for notice in notices:
+                files[f"fonts/{folder.name}/{notice}"] = folder / notice
+            licenses.append(
+                {
+                    "kind": "font",
+                    "name": folder.name,
+                    "files": [f"fonts/{folder.name}/{n}" for n in notices],
+                }
+            )
 
     manifest = {
         "engine_version": engine_version(),
@@ -61,6 +90,7 @@ def _index() -> tuple[dict, dict[str, pathlib.Path | bytes]]:
         "fonts": fonts,
         "icon_family": ICON_FAMILY,
         "schema": schema_path,
+        "licenses": licenses,
     }
     return manifest, files
 

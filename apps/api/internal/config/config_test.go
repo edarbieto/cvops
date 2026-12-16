@@ -50,6 +50,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ArtifactsDir != "/data/artifacts" || cfg.ArtifactTTL != 168*time.Hour {
 		t.Fatalf("artifacts: %q %v", cfg.ArtifactsDir, cfg.ArtifactTTL)
 	}
+	if cfg.SourceURL != DefaultSourceURL {
+		t.Fatalf("source url = %q", cfg.SourceURL)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -65,6 +68,7 @@ func TestLoadOverrides(t *testing.T) {
 		"ARTIFACTS_DIR":          "/tmp/a",
 		"ARTIFACT_TTL":           "24h",
 		"TRUSTED_PROXIES":        " 172.16.0.0/12, 10.0.0.7 ,::1",
+		"SOURCE_URL":             "https://git.example.org/me/cvops-fork/",
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +84,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if fmt.Sprint(cfg.TrustedProxies) != "[172.16.0.0/12 10.0.0.7/32 ::1/128]" {
 		t.Fatalf("trusted proxies: %v", cfg.TrustedProxies)
+	}
+	if cfg.SourceURL != "https://git.example.org/me/cvops-fork" {
+		t.Fatalf("source url = %q", cfg.SourceURL)
 	}
 	if !cfg.SecureCookies() || !cfg.GitHub.Enabled() || cfg.Google.Enabled() {
 		t.Fatalf("secure=%v github=%v google=%v", cfg.SecureCookies(), cfg.GitHub.Enabled(), cfg.Google.Enabled())
@@ -99,6 +106,7 @@ func TestLoadInvalid(t *testing.T) {
 		"artifact ttl":    required(map[string]string{"ARTIFACT_TTL": "7d"}),
 		"zero ttl":        required(map[string]string{"ARTIFACT_TTL": "0s"}),
 		"trusted proxies": required(map[string]string{"TRUSTED_PROXIES": "10.0.0.0/8,proxy.local"}),
+		"source url":      required(map[string]string{"SOURCE_URL": "github.com/me/fork"}),
 	}
 	for name, env := range cases {
 		if _, err := Load(lookupFrom(env)); err == nil {

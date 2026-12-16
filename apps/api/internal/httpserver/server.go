@@ -30,6 +30,7 @@ type Deps struct {
 	PublicOrigin string // scheme://host[:port] browsers send as Origin
 	Translation  bool   // machine translation of saved versions is enabled
 	Version      string
+	SourceURL    string // this instance's source code (AGPL-3.0 §13)
 }
 
 // NewHandler returns the root HTTP handler.
@@ -46,6 +47,7 @@ func NewHandler(d Deps) http.Handler {
 			"signup_mode": d.Auth.SignupMode(),
 			"translation": map[string]bool{"enabled": d.Translation},
 			"version":     d.Version,
+			"source_url":  d.SourceURL,
 		})
 	})
 

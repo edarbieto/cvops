@@ -11,6 +11,18 @@ def test_manifest_lists_packages_and_font_families():
     assert "SourceSans3-Regular.ttf" in m["fonts"]["Source Sans 3"]
     assert m["icon_family"] in m["fonts"]
     assert m["schema"].startswith("schema/rendercv-") and m["schema"].endswith(".json")
+    licenses = {entry["name"]: entry for entry in m["licenses"]}
+    assert licenses["@preview/rendercv"] == {
+        "kind": "typst-package",
+        "name": "@preview/rendercv",
+        "version": "0.3.0",
+        "files": ["packages/preview/rendercv/0.3.0/LICENSE"],
+    }
+    assert licenses["Source Sans 3"] == {
+        "kind": "font",
+        "name": "Source Sans 3",
+        "files": ["fonts/Source Sans 3/OFL.txt"],
+    }
 
 
 def test_only_listed_files_are_served():
@@ -18,8 +30,10 @@ def test_only_listed_files_are_served():
     ok = client.get("/internal/assets/fonts/Source Sans 3/SourceSans3-Regular.ttf")
     assert ok.status_code == 200 and ok.headers["content-type"] == "font/ttf"
     assert client.get("/internal/assets/packages/preview/rendercv/0.3.0/lib.typ").status_code == 200
+    notice = client.get("/internal/assets/fonts/Source Sans 3/OFL.txt")
+    assert notice.status_code == 200 and "Open Font License" in notice.text
     for bad in [
-        "fonts/Source Sans 3/OFL.txt",
+        "fonts/Source Sans 3/__init__.py",
         "packages/../../pyproject.toml",
         "packages/preview/../README.md",
         "/etc/passwd",
