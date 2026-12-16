@@ -7,6 +7,8 @@ const MIN = 0.25
 const MAX = 4
 const STEP = 1.25
 const clamp = (z: number) => Math.min(MAX, Math.max(MIN, z))
+/** The zoom tools fade after this long without the pointer, a touch or a key in the preview. */
+const IDLE_MS = 2000
 
 type Props = {
   url: string | null
@@ -35,6 +37,31 @@ export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
   // point in place, applied once the new size is laid out.
   const current = useRef(1)
   const anchor = useRef<{ left: number; top: number } | null>(null)
+
+  const hide = () => {
+    hidden.current = true
+    setToolsShown(false)
+  }
+  // The zoom tools show while the preview is being used and fade when it is left alone;
+  // kept while the pointer is over them (keyboard focus keeps them in the stylesheet).
+  const [toolsShown, setToolsShown] = useState(true)
+  const idle = useRef<number | undefined>(undefined)
+  const overTools = useRef(false)
+  // When hidden tools were brought back: a tap that reveals them must not also press one.
+  const revealedAt = useRef(0)
+  const hidden = useRef(false)
+  const reveal = useCallback(() => {
+    if (hidden.current) revealedAt.current = performance.now()
+    hidden.current = false
+    setToolsShown(true)
+    window.clearTimeout(idle.current)
+    if (!overTools.current) idle.current = window.setTimeout(hide, IDLE_MS)
+  }, [])
+  useEffect(() => {
+    // Shown a moment on arrival (the initial state), so it is known to be there.
+    idle.current = window.setTimeout(hide, IDLE_MS)
+    return () => window.clearTimeout(idle.current)
+  }, [])
   const [fit, setFit] = useState<Fit>('width')
   const fitRef = useRef<Fit>('width')
   const ratio = useRef(pageRatio)
@@ -122,6 +149,7 @@ export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
     const spread = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)
 
     const onTouchStart = (e: TouchEvent) => {
+      reveal()
       if (e.touches.length !== 2) return
       const mid = local((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2)
       pinch = { distance: spread(e), ...mid, scale: 1 }
@@ -158,6 +186,7 @@ export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
     el.addEventListener('touchend', onTouchEnd)
     el.addEventListener('touchcancel', onTouchEnd)
     el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('scroll', reveal, { passive: true })
     el.addEventListener('gesturestart', stop)
     el.addEventListener('gesturechange', stop)
     return () => {
@@ -166,12 +195,14 @@ export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
       el.removeEventListener('touchend', onTouchEnd)
       el.removeEventListener('touchcancel', onTouchEnd)
       el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('scroll', reveal)
       el.removeEventListener('gesturestart', stop)
       el.removeEventListener('gesturechange', stop)
     }
-  }, [zoomBy])
+  }, [zoomBy, reveal])
 
   function onKeyDown(e: KeyboardEvent) {
+    reveal()
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === '+' || e.key === '=') zoomBy(current.current * STEP)
     else if (e.key === '-') zoomBy(current.current / STEP)
@@ -187,7 +218,7 @@ export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
 
   const percent = `${Math.round(zoom * 100)}%`
   return (
-    <div className="paper-view">
+    <div className="paper-view" onPointerMove={reveal} onPointerDown={reveal}>
       <div
         ref={scroller}
         className={`paper-scroll${stale ? ' stale' : ''}`}
@@ -205,7 +236,24 @@ export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
         )}
       </div>
       {url && (
-        <div className="zoom-tools" role="group" aria-label={t.editor.zoom}>
+        <div
+          className={toolsShown ? 'zoom-tools' : 'zoom-tools faded'}
+          onClickCapture={(e) => {
+            if (performance.now() - revealedAt.current < 300) e.stopPropagation()
+          }}
+          role="group"
+          aria-label={t.editor.zoom}
+          onPointerEnter={(e) => {
+            if (e.pointerType !== 'mouse') return
+            overTools.current = true
+            reveal()
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType !== 'mouse') return
+            overTools.current = false
+            reveal()
+          }}
+        >
           <button
             type="button"
             className="ghost sm icon"

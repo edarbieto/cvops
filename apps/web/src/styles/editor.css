@@ -156,6 +156,7 @@
   margin: 0 auto;
 }
 .zoom-tools {
+  transition: opacity 0.3s;
   position: absolute;
   right: var(--space-3);
   bottom: var(--space-3);
@@ -164,6 +165,20 @@
   background: var(--bg);
   border: 1px solid var(--border-strong);
   box-shadow: var(--overlay-shadow);
+}
+.zoom-tools.faded {
+  opacity: 0;
+  /* A tap where the tools were reaches the preview, which brings them back. */
+  pointer-events: none;
+}
+.zoom-tools.faded:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoom-tools {
+    transition: none;
+  }
 }
 .zoom-sep {
   align-self: stretch;
