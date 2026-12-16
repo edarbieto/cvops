@@ -27,9 +27,11 @@ import { DialogProvider } from './ui/Dialog'
 import { ToastProvider } from './ui/Toast'
 import { followBrowserScheme } from './ui/favicon'
 import { applyTheme, storedTheme } from './ui/theme'
+import { preventIosFocusZoom } from './ui/viewport'
 
 applyTheme(storedTheme())
 followBrowserScheme()
+preventIosFocusZoom()
 
 // The login page and shared CVs follow the browser (no account there); signed-in pages
 // start in the last language used and switch to the account's once /me answers.
