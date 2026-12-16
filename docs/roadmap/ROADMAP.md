@@ -196,7 +196,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] "Source code" link on every page (AGPL §13), configurable with `SOURCE_URL` for modified instances
 - [x] Web license check: the build lists the browser bundle's dependencies with their license texts and fails on a license outside the allowlist or a missing license file
 - [ ] License compliance, server side: license check for the Go and Python dependencies in CI, `THIRD_PARTY_LICENSES.md` audit
-- [ ] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY`
+- [ ] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY` (scripts: `deploy/load/`)
 - [ ] Maintainer's real CV in EN + ES; README with screenshots
 
 **Done when:** a clean VPS runs CVOps from the guide in under 10 minutes, and the
