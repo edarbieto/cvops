@@ -28,7 +28,7 @@ UI decisions.
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
 | **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | ✅ Done |
 | **M4.1** | Web app i18n: the interface in English and Spanish, switchable | ✅ Done |
-| **M4.2** | Mobile & PWA: the signed-in app usable on phones, installable | Next |
+| **M4.2** | Mobile & PWA: the signed-in app usable on phones, on the home screen, online only | Next |
 | **M4.3** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
@@ -141,18 +141,19 @@ The other CV languages as interface languages stay for later.
 ## M4.2 — Mobile & PWA
 
 Below 900 px the app only stacks the editor panes; controls are sized for a mouse and
-nothing makes it installable. It comes after M4.1 so the mobile screens reuse the
-extracted strings, and before launch so the self-host package ships it.
+it cannot be added to a home screen. It comes after M4.1 so the mobile screens reuse the
+extracted strings, and before launch so the self-host package ships it. The app stays
+online only: installable, but no service worker and no offline start (ADR-013).
 
+- [x] ADR-013: installable web app, online only (manifest, no service worker, lost-connection handling)
 - [ ] Phone layout (≥ 360 px): compact top bar, editor header actions in the overflow menu, one editor pane at a time (YAML, Form, Preview), applications as cards, panels and dialogs full width
 - [ ] Touch: targets of 44 px on coarse pointers, no hover-only actions, safe-area insets (`viewport-fit=cover`)
-- [ ] Web app manifest: name, icons 192/512 and maskable, `display: standalone`, theme colour per scheme
-- [ ] Service worker: app shell and versioned Typst assets cached (compiler WASM ~10.8 MB gzipped); API, session and `/s/*` never cached; update prompt when a new version is live 🔒
-- [ ] Offline: a clear "you are offline" state, no silent loss of drafts
-- [ ] Checked on a real Android phone (Chrome) and iPhone (Safari), installed and in the browser
+- [ ] Web app manifest: name, icons 192/512 and maskable, `display: standalone`, theme colour per scheme; every screen has its own way back in the standalone window
+- [ ] Lost connection: an offline banner, autosave keeps edits in the page and saves them when the connection returns, server actions disabled while offline
+- [ ] Checked on a real Android phone (Chrome) and iPhone (Safari), added to the home screen and in the browser
 
-**Done when:** the maintainer installs CVOps on a phone, edits a CV, saves a version and
-shares it from there, and approves the screens in a demo.
+**Done when:** the maintainer adds CVOps to a phone's home screen, edits a CV, saves a
+version and shares it from there, and approves the screens in a demo.
 
 ## M4.3 — Locales & launch
 

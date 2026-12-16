@@ -47,8 +47,8 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Action:** extract strings only after the M4.0 screens are approved; no new features entered with i18n. Closed 2026-12-16.
 
 ### M4.2 — Mobile & PWA (next)
-- **Critical:** R1, R11
-- **Action:** reuse the M4.0 components, no new features on mobile only; the service worker never caches API responses, the session or share links.
+- **Critical:** R1
+- **Action:** reuse the M4.0 components, no new features on mobile only; online only, no service worker, so nothing on the device holds user data (ADR-013).
 
 ### M4.3 — Locales & launch (in progress)
 - **Critical:** R1, R3, R4, R7, R8, R10, R12
