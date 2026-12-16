@@ -30,6 +30,26 @@ const theme = EditorView.theme({
   },
   '.cm-content ::selection': { backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
+  // CodeMirror's defaults are light-only: a black caret and pale tooltips and panels.
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--fg)' },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--bg)',
+    color: 'var(--fg)',
+    border: '1px solid var(--border-strong)',
+    boxShadow: 'var(--overlay-shadow)',
+    fontFamily: 'var(--font-sans)',
+  },
+  '.cm-diagnostic': { padding: '6px 10px' },
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--danger)' },
+  '.cm-diagnostic-warning': { borderLeftColor: 'var(--warning)' },
+  '.cm-tooltip-autocomplete > ul > li': { padding: '2px 8px' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--bg-inverse)', color: 'var(--fg-inverse)' },
+  '.cm-panels': { backgroundColor: 'var(--bg-subtle)', color: 'var(--fg)' },
+  '.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  '.cm-panels-bottom': { borderTop: '1px solid var(--border)' },
+  '.cm-panel input, .cm-panel button': { color: 'var(--fg)', backgroundColor: 'var(--bg)', backgroundImage: 'none', border: '1px solid var(--border-control)' },
+  '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--warning) 30%, transparent)' },
+  '.cm-searchMatch-selected': { backgroundColor: 'color-mix(in srgb, var(--warning) 55%, transparent)' },
 })
 
 /** Imperative handle for changes made outside the editor (the form view). */
