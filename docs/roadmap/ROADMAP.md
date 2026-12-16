@@ -160,6 +160,18 @@ the tailnet. Also landed: the signed-in app fills the window (fixed top bar, no 
 scroll, panes scroll on their own), the one-pane switch below 900 px, and the YAML editor
 at its normal size on touch screens. Android was checked in emulation only.
 
+## Adjustments round (before M4.3)
+
+Fixes and small improvements found by the maintainer using the app daily, before the
+launch work freezes what ships. No new screens.
+
+- [x] YAML editor in dark mode: caret, error tooltips and search panel
+- [ ] YAML editor suggestions: field completion and hover descriptions from the JSON schema of the engine's rendercv, served by the engine for its installed version; a `# yaml-language-server` comment is kept when present, never added
+- [ ] CodeMirror's own texts (search panel and others) in the catalogues
+- [ ] Editor preferences on the account page, kept per account: default view (YAML or Form) and YAML word wrap
+- [ ] Dependency updates: Dependabot weekly, grouped per ecosystem; rendercv and Typst pinned and upgraded by hand with a checklist
+- [ ] Phone: history diff in one column on narrow screens, compact translation header, taller version list
+
 ## M4.3 — Locales & launch
 
 - [x] Translations of saved versions (ADR-007): one draft in the CV's base language (en, es, de, fr, pt, it); per version, translations made on request by machine or as a copy, edited freely and saved explicitly; translatable-leaf map
