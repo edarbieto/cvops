@@ -44,6 +44,7 @@ services:
     command: ["http"]
     environment:
       ENGINE_LOG_LEVEL: ${ENGINE_LOG_LEVEL:-info}
+      ENGINE_HTTP_WORKERS: ${ENGINE_HTTP_WORKERS:-2}
       HOME: /tmp
     tmpfs: ["/tmp:size=256m"]
     mem_limit: ${ENGINE_HTTP_MEMORY:-1g}

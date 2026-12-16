@@ -16,6 +16,10 @@ def main(argv: list[str] | None = None) -> None:
     http = sub.add_parser("http", help="run the internal HTTP service")
     http.add_argument("--host", default=os.environ.get("ENGINE_HOST", "0.0.0.0"))
     http.add_argument("--port", type=int, default=int(os.environ.get("ENGINE_PORT", "8000")))
+    # Rendering is CPU-bound Python: one process uses one core at most.
+    http.add_argument(
+        "--workers", type=int, default=int(os.environ.get("ENGINE_HTTP_WORKERS", "2"))
+    )
 
     worker = sub.add_parser("worker", help="run queued tasks from PostgreSQL")
     worker.add_argument(
@@ -31,6 +35,7 @@ def main(argv: list[str] | None = None) -> None:
             factory=True,
             host=args.host,
             port=args.port,
+            workers=max(1, args.workers),
             log_level=log_level.lower(),
         )
     elif args.command == "worker":

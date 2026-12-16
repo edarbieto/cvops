@@ -115,6 +115,7 @@ Everything is set in `.env`; `docker compose up -d` applies changes.
 | `OPERATOR_CONTACT` | empty | An email address or URL people can reach you at, shown on the privacy and terms pages |
 | `ALLOW_INDEXING` | `false` | `true` lets search engines index the landing, About, privacy and terms pages (`robots.txt`, `sitemap.xml`); the app and share links are never indexed. Link previews (WhatsApp, Telegram…) work either way |
 | `SOURCE_URL` | upstream repository | Linked on every page (AGPL-3.0 §13): if you run modified code, point it at your source |
+| `ENGINE_HTTP_WORKERS` | `2` | Engine processes serving live previews; each uses up to one CPU core and ~70 MB |
 | `WORKER_CONCURRENCY` | `2` | Exports rendered at the same time |
 | `ENGINE_WORKER_MEMORY` | `2560m` | Memory cap of the export worker: at least `WORKER_CONCURRENCY` × 1 GiB + 512 MiB |
 | `ENGINE_HTTP_MEMORY`, `API_MEMORY` | `1g`, `512m` | Memory caps of the other services |
