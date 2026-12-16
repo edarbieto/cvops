@@ -311,6 +311,15 @@ const es: Messages = {
     yamlTooLarge: 'El YAML pesa más de 256 KB.',
   },
 
+  themes: {
+    view: (name: string) => `Ver ${name} a pantalla completa`,
+    sample: (name: string) => `El CV de ejemplo en el tema ${name}`,
+    use: 'Usar este tema',
+    chosen: 'Elegido',
+    close: 'Cerrar',
+    fitWidth: 'Ajustar al ancho',
+    fitPage: 'Ver la página completa',
+  },
   editor: {
     themeItem: 'Cambiar tema…',
     themeTitle: 'Tema',

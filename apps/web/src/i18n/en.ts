@@ -316,6 +316,15 @@ const en = {
     yamlTooLarge: 'The YAML is larger than 256 KB.',
   },
 
+  themes: {
+    view: (name: string) => `View ${name} full screen`,
+    sample: (name: string) => `The sample CV in the ${name} theme`,
+    use: 'Use this theme',
+    chosen: 'Chosen',
+    close: 'Close',
+    fitWidth: 'Fit the width',
+    fitPage: 'Show the whole page',
+  },
   editor: {
     themeItem: 'Change theme…',
     themeTitle: 'Theme',

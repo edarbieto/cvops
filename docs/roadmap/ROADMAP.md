@@ -202,3 +202,18 @@ landscape included). Dependabot's first pull requests merged the same day.
 
 **Done when:** a clean VPS runs CVOps from the guide in under 10 minutes, and the
 maintainer's EN/ES CV and applications live in it.
+
+## After the MVP — AI assistance (to be planned in its own session)
+
+Ideas agreed with the maintainer, not designed yet. They share one decision: which model
+serves them and who pays for it.
+
+- [ ] Model and provider: a cheap model for the main instance (where the data is processed
+      matters: CVs are personal data, to be stated in the privacy policy), still any
+      OpenAI-compatible endpoint for self-hosters
+- [ ] Bring your own key (optional): the instance pays within a per-user quota; users who
+      want more add their own key, stored encrypted, used only by the server, deletable
+- [ ] Import an existing CV from a PDF or an image into rendercv YAML (text extraction for
+      PDFs with text, a vision model for scans; validated by the engine, reviewed by the user)
+- [ ] Tailor a CV with a model: edit the YAML to fit a job description or the user's
+      prompt, shown as a reviewable change before it reaches the draft

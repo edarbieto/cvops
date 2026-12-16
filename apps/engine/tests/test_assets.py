@@ -67,4 +67,5 @@ def test_every_theme_has_a_picture() -> None:
     if not pictures.is_dir():
         pytest.skip("web app not checked out")
     assert assets.manifest()["themes"] == sample.THEMES
-    assert sorted(p.stem for p in pictures.glob("*.png")) == sorted(sample.THEMES)
+    for folder in (pictures, pictures / "large"):
+        assert sorted(p.stem for p in folder.glob("*.png")) == sorted(sample.THEMES)
