@@ -2,10 +2,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"math"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -32,6 +34,10 @@ import (
 var version = "dev"
 
 func main() {
+	// `cvops-api healthcheck`: the container's health check (the image has no shell or curl).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	if err := run(); err != nil {
 		slog.Error("fatal", slog.Any("error", err))
 		os.Exit(1)
@@ -142,4 +148,23 @@ func purgeSessions(ctx context.Context, svc *auth.Service, logger *slog.Logger) 
 			}
 		}
 	}
+}
+
+// healthcheck asks the running server's /healthz on its own port: 0 when it answers 200.
+func healthcheck() int {
+	addr := cmp.Or(os.Getenv("CVOPS_ADDR"), ":8080")
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return 1
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return 1
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }

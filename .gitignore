@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.dev.example
 
 # Editors / OS
 .idea/
@@ -23,6 +24,9 @@ __pycache__/
 # Web
 node_modules/
 apps/web/dist/
+# The web build copied into the API for embedding (only its README is committed).
+apps/api/internal/web/dist/*
+!apps/api/internal/web/dist/README.md
 *.tsbuildinfo
 
 # Runtime data

@@ -20,7 +20,9 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 COPY typst-packages ./typst-packages
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev \
-    && useradd --system --uid 10001 cvops
+    && useradd --system --uid 10001 cvops \
+    && install -d -o cvops /data/artifacts
+# A new named volume mounted here starts with this owner, so the worker can write to it.
 USER cvops
 # rendercv looks for template overrides in the working directory: keep it empty.
 WORKDIR /var/empty

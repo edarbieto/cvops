@@ -15,6 +15,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/preview"
 	"github.com/edarbieto/cvops/apps/api/internal/shares"
+	"github.com/edarbieto/cvops/apps/api/internal/web"
 )
 
 // Deps are the collaborators the HTTP layer needs.
@@ -71,6 +72,8 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "no such endpoint")
 	})
+	// Everything else is the web app (embedded in release builds).
+	mux.Handle("/", web.Handler())
 
 	var h http.Handler = mux
 	h = d.Auth.Authenticate(h)

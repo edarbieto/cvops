@@ -1,0 +1,9 @@
+# Build context of the API image (the repository root).
+.git
+**/node_modules
+apps/web/dist
+apps/api/bin
+apps/engine
+deploy/.env
+**/.env
+**/.env.*
