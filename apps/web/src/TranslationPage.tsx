@@ -333,8 +333,12 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             t.translation.byHandTag
           )}
         </span>
-        <span className={`status ${dirty ? 'unsaved' : 'saved'}`} role="status">
+        <span className={`status ${dirty ? 'unsaved' : 'saved'}`}>
           {dirty ? t.common.unsaved : t.common.saved}
+        </span>
+        {/* Saving is announced by its toast; screen readers hear only a conflict here. */}
+        <span className="sr-only" role="status">
+          {conflict !== null ? t.translation.conflict : ''}
         </span>
         <span className="spacer" />
         <ExportMenu

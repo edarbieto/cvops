@@ -289,8 +289,11 @@ export default function CvPage({ id }: { id: string }) {
             V{base.version}
           </span>
         )}
-        <span className={`status ${STATUS_CLASS[state]}`} role="status">
-          {t.editor.status[state]}
+        <span className={`status ${STATUS_CLASS[state]}`}>{t.editor.status[state]}</span>
+        {/* Autosave runs on every pause in typing: screen readers hear only what needs the
+            user, a conflict or a failed save. The region stays mounted so changes are read. */}
+        <span className="sr-only" role="status">
+          {state === 'conflict' ? t.editor.conflict : state === 'error' ? t.editor.status.error : ''}
         </span>
         <span className="spacer" />
         {/* Without changes since the latest version the draft is that version: export it by number. */}
