@@ -42,12 +42,13 @@ Chosen option: **A**.
 - Configuration exclusively via environment (`deploy/.env.example`): `PUBLIC_URL`,
   `DATABASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
   `SIGNUP_MODE`, `SIGNUP_ALLOWLIST`, `TRANSLATION_PROVIDER`, `TRANSLATION_API_URL/KEY`, `TRANSLATION_MODEL`,
-  `ARTIFACTS_DIR`, `ARTIFACT_TTL`, `WORKER_CONCURRENCY`, `SOURCE_CODE_URL`,
+  `ARTIFACTS_DIR`, `ARTIFACT_TTL`, `WORKER_CONCURRENCY`, `SOURCE_URL`,
   `TRUSTED_PROXIES` (the reverse proxy's address, so per-IP limits on public share links
   see visitors instead of the proxy).
 - Migrations run automatically on `api` start (goose, advisory-locked).
 - Images published to GHCR with semver tags; upgrade = bump tag + `docker compose up -d`.
-- Backups: documented `pg_dump` cron example; artifacts excluded.
+- Backups: documented `pg_dump` cron example; artifacts excluded. Operator guide:
+  [OPERATING.md](../OPERATING.md).
 - Containers run as non-root with read-only root filesystems where possible.
 - `engine-http` and `engine-worker` sit only on an `internal: true` network with
   `postgres` and `api`; no route to the internet ([ADR-011](011-sandboxed-typst-compilation.md)).

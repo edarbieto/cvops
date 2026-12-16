@@ -1,0 +1,123 @@
+# CVOps, production stack (ADR-010). Copy this file and .env.example (as .env) to a
+# folder on the server, fill in .env, then: docker compose up -d
+# Guide: docs/OPERATING.md. One port is published, on localhost: put your reverse proxy
+# (TLS) in front of it.
+#
+# Networks (ADR-011): engine-http and engine-worker reach only `engine`, which has no
+# route out; the worker also joins `egress` for the machine-translation provider.
+name: cvops
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: cvops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: cvops
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cvops -d cvops"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    shm_size: 128m
+    networks: [engine]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  engine-http:
+    <<: *hardening
+    image: ghcr.io/edarbieto/cvops-engine:${CVOPS_VERSION:-latest}
+    command: ["http"]
+    environment:
+      ENGINE_LOG_LEVEL: ${ENGINE_LOG_LEVEL:-info}
+      HOME: /tmp
+    tmpfs: ["/tmp:size=256m"]
+    mem_limit: ${ENGINE_HTTP_MEMORY:-1g}
+    pids_limit: 256
+    networks: [engine]
+
+  engine-worker:
+    <<: *hardening
+    image: ghcr.io/edarbieto/cvops-engine:${CVOPS_VERSION:-latest}
+    command: ["worker"]
+    environment:
+      DATABASE_URL: postgres://cvops:${POSTGRES_PASSWORD}@postgres:5432/cvops?sslmode=disable
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      ARTIFACTS_DIR: /data/artifacts
+      ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}
+      ENGINE_LOG_LEVEL: ${ENGINE_LOG_LEVEL:-info}
+      HOME: /tmp
+      TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-none}
+      TRANSLATION_API_URL: ${TRANSLATION_API_URL:-}
+      TRANSLATION_API_KEY: ${TRANSLATION_API_KEY:-}
+      TRANSLATION_MODEL: ${TRANSLATION_MODEL:-}
+      TRANSLATION_BATCH_SIZE: ${TRANSLATION_BATCH_SIZE:-10}
+      TRANSLATION_TIMEOUT_SECONDS: ${TRANSLATION_TIMEOUT_SECONDS:-300}
+      TRANSLATION_MONTHLY_CHARS_PER_USER: ${TRANSLATION_MONTHLY_CHARS_PER_USER:-50000}
+    volumes:
+      - artifacts:/data/artifacts
+    tmpfs: ["/tmp:size=512m"]
+    # Each export's Typst compiler may use up to 1 GiB (ADR-011): keep this at least
+    # WORKER_CONCURRENCY × 1 GiB plus ~512 MiB for the worker itself.
+    mem_limit: ${ENGINE_WORKER_MEMORY:-2560m}
+    pids_limit: 512
+    networks: [engine, egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *hardening
+    image: ghcr.io/edarbieto/cvops-api:${CVOPS_VERSION:-latest}
+    environment:
+      CVOPS_ADDR: ":8080"
+      CVOPS_LOG_LEVEL: ${CVOPS_LOG_LEVEL:-info}
+      DATABASE_URL: postgres://cvops:${POSTGRES_PASSWORD}@postgres:5432/cvops?sslmode=disable
+      ENGINE_URL: http://engine-http:8000
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      SOURCE_URL: ${SOURCE_URL:-}
+      SIGNUP_MODE: ${SIGNUP_MODE:-allowlist}
+      SIGNUP_ALLOWLIST: ${SIGNUP_ALLOWLIST:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ARTIFACTS_DIR: /data/artifacts
+      ARTIFACT_TTL: ${ARTIFACT_TTL:-168h}
+      TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-none}
+      TRANSLATION_MONTHLY_CHARS_PER_USER: ${TRANSLATION_MONTHLY_CHARS_PER_USER:-50000}
+    volumes:
+      - artifacts:/data/artifacts:ro
+    mem_limit: ${API_MEMORY:-512m}
+    ports:
+      - "${CVOPS_BIND:-127.0.0.1}:${CVOPS_PORT:-8080}:8080"
+    networks: [engine, egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      engine-http:
+        condition: service_started
+
+networks:
+  engine:
+    internal: true
+  egress: {}
+
+volumes:
+  postgres-data:
+  artifacts:

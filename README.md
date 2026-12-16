@@ -16,6 +16,11 @@ job-application tracking. Built on the open-source [rendercv](https://github.com
 - Download all your data, or delete your account
 - One-command self-hosting with docker compose
 
+## Running an instance
+
+Docker compose with two images from GHCR, behind your reverse proxy: see
+[docs/OPERATING.md](docs/OPERATING.md).
+
 ## Repository layout
 
 ```

@@ -1,0 +1,11 @@
+# Caddy in front of CVOps: HTTPS certificates are automatic. Replace the host name.
+# Caddy on the same machine, outside Docker: the API listens on 127.0.0.1:8080
+# (CVOPS_BIND / CVOPS_PORT in .env).
+cv.example.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}
+
+# Caddy in a Docker container: publish the API on the Docker bridge instead
+# (CVOPS_BIND=172.17.0.1 in .env) and proxy to that address, or attach Caddy's
+# container to the `cvops_egress` network and proxy to api:8080.

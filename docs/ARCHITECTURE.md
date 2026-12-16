@@ -137,7 +137,7 @@ cvops/
 │   ├── api/        Go module (cmd/, internal/; migrations in internal/db/migrations)
 │   ├── web/        React + Vite SPA
 │   └── engine/     Python package (http + worker entrypoints)
-├── deploy/         compose.yaml, .env.example, reverse-proxy examples
+├── deploy/         compose.yaml + .env.example (production), compose.dev.yaml + .env.dev.example, Caddyfile.example
 ├── docs/           architecture, ADRs, contracts, roadmap
 ├── Makefile
 ├── LICENSE         AGPL-3.0

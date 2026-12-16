@@ -49,6 +49,11 @@ build-web:
 build-api:
 	cd $(API_DIR) && go build -o bin/cvops-api ./cmd/cvops-api
 
+.PHONY: images
+images: ## Build the release images locally (cvops-api:local, cvops-engine:local)
+	docker build -f $(API_DIR)/Dockerfile -t cvops-api:local .
+	docker build -f $(ENGINE_DIR)/Dockerfile --target prod -t cvops-engine:local $(ENGINE_DIR)
+
 .PHONY: sqlc
 sqlc: ## Regenerate Go database code from SQL queries
 	docker run --rm --user "$(shell id -u):$(shell id -g)" --volume "$(CURDIR)/$(API_DIR):/src" --workdir /src sqlc/sqlc:1.29.0 generate

@@ -70,3 +70,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: apps/web
       - run: make lint-web build-web
+
+  # The release images still build (not pushed: see release.yml).
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { image: cvops-api, context: ., file: apps/api/Dockerfile, target: "" }
+          - { image: cvops-engine, context: apps/engine, file: apps/engine/Dockerfile, target: prod }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
