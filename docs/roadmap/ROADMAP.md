@@ -146,10 +146,10 @@ extracted strings, and before launch so the self-host package ships it. The app 
 online only: installable, but no service worker and no offline start (ADR-013).
 
 - [x] ADR-013: installable web app, online only (manifest, no service worker, lost-connection handling)
-- [ ] Phone layout (≥ 360 px): compact top bar, editor header actions in the overflow menu, one editor pane at a time (YAML, Form, Preview), applications as cards, panels and dialogs full width
-- [ ] Touch: targets of 44 px on coarse pointers, no hover-only actions, safe-area insets (`viewport-fit=cover`)
-- [ ] Web app manifest: name, icons 192/512 and maskable, `display: standalone`, theme colour per scheme; every screen has its own way back in the standalone window
-- [ ] Lost connection: an offline banner, autosave keeps edits in the page and saves them when the connection returns, server actions disabled while offline
+- [x] Phone layout (≥ 360 px): compact top bar, editor header actions on their own line, one editor pane at a time (an Editor / Preview switch), applications as cards, panels and dialogs full width
+- [x] Touch: targets of 44 px on coarse pointers, no hover-only actions, safe-area insets (`viewport-fit=cover`)
+- [x] Web app manifest: name, icons 192/512 and maskable, `display: standalone`, theme colour per scheme; every screen has its own way back in the standalone window
+- [x] Lost connection: an offline banner, autosave keeps edits in the page and saves them when the connection returns, server actions disabled while offline
 - [ ] Checked on a real Android phone (Chrome) and iPhone (Safari), added to the home screen and in the browser
 
 **Done when:** the maintainer adds CVOps to a phone's home screen, edits a CV, saves a
