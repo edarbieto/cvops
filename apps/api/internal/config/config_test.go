@@ -53,6 +53,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.SourceURL != DefaultSourceURL {
 		t.Fatalf("source url = %q", cfg.SourceURL)
 	}
+	if cfg.AllowIndexing || cfg.OperatorContact != "" {
+		t.Fatalf("indexing %v contact %q", cfg.AllowIndexing, cfg.OperatorContact)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -69,6 +72,8 @@ func TestLoadOverrides(t *testing.T) {
 		"ARTIFACT_TTL":           "24h",
 		"TRUSTED_PROXIES":        " 172.16.0.0/12, 10.0.0.7 ,::1",
 		"SOURCE_URL":             "https://git.example.org/me/cvops-fork/",
+		"ALLOW_INDEXING":         "true",
+		"OPERATOR_CONTACT":       " admin@example.org ",
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +92,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.SourceURL != "https://git.example.org/me/cvops-fork" {
 		t.Fatalf("source url = %q", cfg.SourceURL)
+	}
+	if !cfg.AllowIndexing || cfg.OperatorContact != "admin@example.org" {
+		t.Fatalf("indexing %v contact %q", cfg.AllowIndexing, cfg.OperatorContact)
 	}
 	if !cfg.SecureCookies() || !cfg.GitHub.Enabled() || cfg.Google.Enabled() {
 		t.Fatalf("secure=%v github=%v google=%v", cfg.SecureCookies(), cfg.GitHub.Enabled(), cfg.Google.Enabled())
@@ -107,6 +115,7 @@ func TestLoadInvalid(t *testing.T) {
 		"zero ttl":        required(map[string]string{"ARTIFACT_TTL": "0s"}),
 		"trusted proxies": required(map[string]string{"TRUSTED_PROXIES": "10.0.0.0/8,proxy.local"}),
 		"source url":      required(map[string]string{"SOURCE_URL": "github.com/me/fork"}),
+		"allow indexing":  required(map[string]string{"ALLOW_INDEXING": "sometimes"}),
 	}
 	for name, env := range cases {
 		if _, err := Load(lookupFrom(env)); err == nil {

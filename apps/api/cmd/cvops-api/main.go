@@ -28,6 +28,7 @@ import (
 	"github.com/edarbieto/cvops/apps/api/internal/ratelimit"
 	"github.com/edarbieto/cvops/apps/api/internal/shares"
 	"github.com/edarbieto/cvops/apps/api/internal/tasks"
+	"github.com/edarbieto/cvops/apps/api/internal/web"
 )
 
 // version is set at build time with -ldflags "-X main.version=…".
@@ -107,6 +108,8 @@ func run() error {
 			Translation:  cfg.TranslationEnabled(),
 			Version:      version,
 			SourceURL:    cfg.SourceURL,
+			Contact:      cfg.OperatorContact,
+			Web:          web.Options{PublicURL: cfg.PublicURL.String(), AllowIndexing: cfg.AllowIndexing},
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

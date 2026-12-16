@@ -7,6 +7,7 @@ import Shell from './Shell'
 
 const Landing = lazy(() => import('./site/Landing'))
 const AboutPage = lazy(() => import('./site/AboutPage'))
+const LegalPage = lazy(() => import('./site/LegalPage'))
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; me: Me | null }
 
@@ -23,7 +24,8 @@ function SignedInApp() {
   const path = window.location.pathname
   const onLoginPage = path === '/login'
   // Pages anyone can open: the landing (for visitors) and About.
-  const open = path === '/about' || path === '/'
+  const legal = path === '/privacy' ? 'privacy' : path === '/terms' ? 'terms' : null
+  const open = path === '/about' || path === '/' || legal !== null
   const { t, lang, setLang } = useI18n()
 
   useEffect(() => {
@@ -50,6 +52,12 @@ function SignedInApp() {
 
   if (state.status === 'error') return <p className="app alert">{t.common.serverUnreachable}</p>
   if (state.status === 'loading') return null
+  if (legal)
+    return (
+      <Suspense fallback={null}>
+        <LegalPage kind={legal} signedIn={state.me !== null} />
+      </Suspense>
+    )
   if (path === '/about')
     return (
       <Suspense fallback={null}>

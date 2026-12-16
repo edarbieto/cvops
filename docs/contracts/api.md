@@ -25,7 +25,7 @@
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/instance | `{locales[], providers[], signup_mode, version, source_url, translation: {enabled}}`; `locales`: the supported languages; `source_url`: this instance's source code (`SOURCE_URL`, AGPL-3.0 §13) | public |
+| GET | /api/v1/instance | `{locales[], providers[], signup_mode, version, source_url, contact, translation: {enabled}}`; `locales`: the supported languages; `source_url`: this instance's source code (`SOURCE_URL`, AGPL-3.0 §13); `contact`: how to reach the operator (`OPERATOR_CONTACT`), may be empty | public |
 | GET | /api/v1/schema | rendercv JSON schema (proxied from engine, cached) | user |
 | GET | /healthz | Liveness/readiness | public |
 

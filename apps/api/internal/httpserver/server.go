@@ -32,6 +32,8 @@ type Deps struct {
 	Translation  bool   // machine translation of saved versions is enabled
 	Version      string
 	SourceURL    string // this instance's source code (AGPL-3.0 §13)
+	Contact      string // how to reach the operator; may be empty
+	Web          web.Options
 }
 
 // NewHandler returns the root HTTP handler.
@@ -49,6 +51,7 @@ func NewHandler(d Deps) http.Handler {
 			"translation": map[string]bool{"enabled": d.Translation},
 			"version":     d.Version,
 			"source_url":  d.SourceURL,
+			"contact":     d.Contact,
 		})
 	})
 
@@ -73,7 +76,7 @@ func NewHandler(d Deps) http.Handler {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "no such endpoint")
 	})
 	// Everything else is the web app (embedded in release builds).
-	mux.Handle("/", web.Handler())
+	mux.Handle("/", web.Handler(d.Web))
 
 	var h http.Handler = mux
 	h = d.Auth.Authenticate(h)

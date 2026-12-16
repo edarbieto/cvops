@@ -213,3 +213,20 @@
     padding: 0 var(--space-3);
   }
 }
+
+/* Privacy policy and terms of use */
+.legal h1 + p {
+  margin-top: var(--space-1);
+}
+.legal section {
+  margin-top: var(--space-5);
+}
+.legal ul {
+  padding-left: var(--space-5);
+}
+.legal li + li {
+  margin-top: var(--space-2);
+}
+.login-consent {
+  margin-top: var(--space-5);
+}

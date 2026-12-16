@@ -9,6 +9,8 @@ export default function SiteFooter() {
     <footer className="site-foot small muted">
       <span>CVOps · {t.site.footerLicense}</span>
       <a href="/about">{t.site.about}</a>
+      <a href="/privacy">{t.legal.privacyLink}</a>
+      <a href="/terms">{t.legal.termsLink}</a>
       {source && (
         <a href={source} target="_blank" rel="noopener noreferrer">
           {t.site.sourceCode}

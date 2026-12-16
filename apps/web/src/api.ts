@@ -7,6 +7,8 @@ export type Instance = {
   version: string
   /** This instance's source code (AGPL-3.0 §13). */
   source_url: string
+  /** How to reach the operator (an email address or a URL); empty when not set. */
+  contact: string
 }
 
 export type Me = {

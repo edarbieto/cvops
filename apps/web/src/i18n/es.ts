@@ -159,6 +159,111 @@ const es: Messages = {
     font: 'fuente',
   },
 
+  legal: {
+    updated: (date: string) => `Última actualización: ${date}`,
+    operator: 'Esta instancia de CVOps la administra su operador.',
+    operatorContact: 'Esta instancia de CVOps la administra su operador, a quien puedes escribir a',
+    privacyLink: 'Privacidad',
+    termsLink: 'Términos',
+    consent: ['Al continuar aceptas los ', 'términos de uso', ' y la ', 'política de privacidad', '.'],
+    privacyTitle: 'Política de privacidad',
+    privacyIntro:
+      'Esta página explica qué guarda esta instancia de CVOps sobre ti, para qué, quién más lo recibe y cómo descargarlo o borrarlo.',
+    privacy: [
+      {
+        heading: 'Qué se guarda',
+        body: [
+          [
+            'Tu cuenta: el correo, el nombre y la foto de perfil que comparte tu proveedor de inicio de sesión (Google o GitHub), y el identificador que ese proveedor te asigna. No hay contraseñas.',
+            'Tu contenido: los CVs que escribes, con sus borradores, versiones y traducciones, las postulaciones que registras y los enlaces para compartir que creas.',
+            'Una cookie, que mantiene tu sesión iniciada. No hay cookies de analítica, publicidad ni seguimiento.',
+            'Registros del servidor: la hora, la dirección y la ruta de cada petición, guardados por poco tiempo para operar el servicio y protegerlo de abusos.',
+          ],
+        ],
+      },
+      {
+        heading: 'Para qué se usa',
+        body: [
+          'Solo para prestar el servicio: iniciar tu sesión, guardar y componer tus CVs, y mantener el servicio funcionando y seguro. Nada se usa para publicidad ni para perfilarte, y nada se vende.',
+        ],
+      },
+      {
+        heading: 'Quién más lo recibe',
+        body: [
+          [
+            'Google o GitHub, cuando inicias sesión con ellos. Se aplican sus propias políticas de privacidad.',
+            'El proveedor de traducción automática, solo cuando pides una traducción automática y esta instancia la ofrece: se le envía el texto de esa versión del CV.',
+            'Cualquiera que tenga un enlace para compartir que creaste: la versión compartida es pública hasta que desactives el enlace.',
+            'La empresa que aloja el servidor, que guarda los datos por cuenta del operador.',
+          ],
+        ],
+      },
+      {
+        heading: 'Cuánto tiempo se guarda',
+        body: [
+          'Tu contenido se guarda hasta que lo borras o borras tu cuenta. Los archivos exportados se eliminan tras un tiempo sin uso. Las copias de seguridad de la base de datos pueden conservar datos borrados por un tiempo limitado; después desaparecen también de ellas.',
+        ],
+      },
+      {
+        heading: 'Tus opciones',
+        body: [
+          'Desde la página de tu cuenta puedes descargar todo lo que se guarda sobre ti y eliminar tu cuenta, lo que borra en el acto tu contenido y tus enlaces. Puedes corregir tu contenido en cualquier momento editándolo. Para cualquier otra cosa, contacta al operador.',
+        ],
+      },
+      {
+        heading: 'Cambios',
+        body: ['Si esta política cambia, esta página lo indicará, con la fecha del cambio.'],
+      },
+    ],
+    termsTitle: 'Términos de uso',
+    termsIntro: 'Al usar esta instancia de CVOps aceptas estos términos. Si no los aceptas, por favor no la uses.',
+    terms: [
+      {
+        heading: 'El servicio',
+        body: [
+          'Esta instancia se ofrece gratis, tal cual, sin garantía de ningún tipo. Puede cambiar, detenerse por un tiempo o cerrar. Guarda tus propias copias de lo que te importa: puedes descargar todos tus datos desde la página de tu cuenta cuando quieras.',
+        ],
+      },
+      {
+        heading: 'Tu cuenta',
+        body: [
+          'Inicias sesión con una cuenta de Google o GitHub, y respondes por lo que se haga con ella. Mantén esa cuenta segura.',
+        ],
+      },
+      {
+        heading: 'Tu contenido',
+        body: [
+          'Lo que escribes sigue siendo tuyo. Al operador le permites solo lo que el servicio necesita: guardar tu contenido, componerlo y mostrarlo a quien tenga un enlace para compartir que creaste.',
+          'Respondes por tu contenido: agrega solo información que tengas derecho a usar, no incluyas datos personales de otras personas sin su permiso, y nada ilegal.',
+        ],
+      },
+      {
+        heading: 'Uso justo',
+        body: [
+          'No intentes romper, sobrecargar ni abusar del servicio, por ejemplo con peticiones automáticas masivas, ataques a su seguridad o enlaces para compartir usados como spam. El operador puede limitar, suspender o eliminar las cuentas que incumplan estos términos.',
+        ],
+      },
+      {
+        heading: 'Responsabilidad',
+        body: [
+          'En la medida que la ley lo permita, el operador no responde por datos perdidos ni por otros daños derivados del uso de esta instancia.',
+        ],
+      },
+      {
+        heading: 'El software',
+        body: [
+          'CVOps es software libre bajo la Licencia Pública General Affero de GNU, versión 3. Estos términos cubren el uso de esta instancia; la licencia cubre el software, que puedes ejecutar tú mismo.',
+        ],
+      },
+      {
+        heading: 'Cambios',
+        body: [
+          'Estos términos pueden cambiar; esta página mostrará la fecha de la última versión. Usar la instancia después de un cambio significa que aceptas los nuevos términos.',
+        ],
+      },
+    ],
+  },
+
   cvList: {
     heading: 'Tus CVs',
     summary: (cvs: number, versions: number) =>

@@ -90,6 +90,8 @@ services:
       ENGINE_URL: http://engine-http:8000
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
       SOURCE_URL: ${SOURCE_URL:-}
+      OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
       SIGNUP_MODE: ${SIGNUP_MODE:-allowlist}
       SIGNUP_ALLOWLIST: ${SIGNUP_ALLOWLIST:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

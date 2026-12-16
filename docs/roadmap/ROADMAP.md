@@ -186,8 +186,10 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] `GET /me/export` and `DELETE /me` 🔒 (account page in the web app)
 - [x] Self-host package: API image with the SPA embedded (`X-Robots-Tag: noindex` on `/s/*`, hashed assets cached for a year), production `compose.yaml` (non-root, read-only, no capabilities, memory limits, internal engine network), `.env.example` (default `SIGNUP_MODE=allowlist`), Caddy example, operator guide with OAuth app setup (`docs/OPERATING.md`), backup/restore verified once, image builds in CI 🔒
 - [x] Verify Google sign-in live over HTTPS 🔒 — also: the provider asks which account to use; Google profile photos for Workspace accounts; connect several sign-in methods to one account
-- [ ] First release: tag `v1.0.0-rc.1`, images published to GHCR (`release.yml`), packages made public
-- [ ] Main instance on the reference box behind its existing reverse proxy
+- [x] First release: tag `v1.0.0-rc.1`, images published to GHCR (`release.yml`), packages public
+- [x] Main instance on the reference box behind its existing reverse proxy, with swap and a daily database backup kept 14 days
+- [x] Privacy policy (`/privacy`) and terms of use (`/terms`), linked from the footer and the sign-in page; `OPERATOR_CONTACT`
+- [x] Link previews and search: per-page title, description, Open Graph and canonical tags rendered by the server for the public pages, `og-image.png`, `robots.txt` and `sitemap.xml` behind `ALLOW_INDEXING`; the app and share links stay `noindex`; brand PNGs in `docs/design/brand/`
 - [ ] Security pass: engine isolation (non-root, read-only container filesystems, internal-only network and `engine-worker` memory limit ≥ `WORKER_CONCURRENCY` × 1 GiB in the production compose per ADR-011), cookies/CSRF, rate limits, dependency audit 🔒
 - [x] Landing page for visitors (features, sign in, About) and an About page: versions, source code and AGPL-3.0, no-warranty notice, credits, third-party licenses with full texts
 - [x] "Source code" link on every page (AGPL §13), configurable with `SOURCE_URL` for modified instances

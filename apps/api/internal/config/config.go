@@ -58,6 +58,13 @@ type Config struct {
 	// X-Forwarded-For is believed when telling visitors apart (per-IP rate limits).
 	TrustedProxies []netip.Prefix
 
+	// ALLOW_INDEXING, default false: let search engines index the public pages (landing,
+	// About, privacy, terms). Off, robots.txt and every page ask them to stay away.
+	AllowIndexing bool
+	// OPERATOR_CONTACT, optional: how to reach whoever runs the instance (an email address
+	// or a URL), shown on the privacy and terms pages.
+	OperatorContact string
+
 	Google OAuthClient // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 	GitHub OAuthClient // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 
@@ -173,6 +180,15 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		u.Path = strings.TrimSuffix(u.Path, "/")
 		cfg.PublicURL = u
 	}
+
+	if v := get("ALLOW_INDEXING"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("ALLOW_INDEXING must be true or false, got %q", v))
+		}
+		cfg.AllowIndexing = b
+	}
+	cfg.OperatorContact = strings.TrimSpace(get("OPERATOR_CONTACT"))
 
 	if v := get("SOURCE_URL"); v != "" {
 		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

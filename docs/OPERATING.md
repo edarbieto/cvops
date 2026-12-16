@@ -112,6 +112,8 @@ Everything is set in `.env`; `docker compose up -d` applies changes.
 | `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` | empty | OAuth apps; empty disables a provider |
 | `CVOPS_BIND`, `CVOPS_PORT` | `127.0.0.1`, `8080` | Where the API listens on the server |
 | `TRUSTED_PROXIES` | `172.16.0.0/12` | Proxies whose `X-Forwarded-For` is believed |
+| `OPERATOR_CONTACT` | empty | An email address or URL people can reach you at, shown on the privacy and terms pages |
+| `ALLOW_INDEXING` | `false` | `true` lets search engines index the landing, About, privacy and terms pages (`robots.txt`, `sitemap.xml`); the app and share links are never indexed. Link previews (WhatsApp, Telegram…) work either way |
 | `SOURCE_URL` | upstream repository | Linked on every page (AGPL-3.0 §13): if you run modified code, point it at your source |
 | `WORKER_CONCURRENCY` | `2` | Exports rendered at the same time |
 | `ENGINE_WORKER_MEMORY` | `2560m` | Memory cap of the export worker: at least `WORKER_CONCURRENCY` × 1 GiB + 512 MiB |
@@ -166,6 +168,9 @@ To move to another server, install there, restore the latest backup, then switch
 - Health: `docker compose ps`; the API answers `GET /healthz`.
 - Resource use: `docker stats`.
 - People can download all their data or delete their account from their account page.
+- The privacy policy (`/privacy`) and terms of use (`/terms`) are generic texts for an
+  instance run as CVOps ships; set `OPERATOR_CONTACT` so they say how to reach you. If you
+  run the instance differently (other data, other providers), adapt them in your fork.
 
 ## Security notes
 

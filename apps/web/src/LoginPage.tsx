@@ -52,6 +52,13 @@ export default function LoginPage() {
             </a>
           ))}
         </div>
+        <p className="muted small login-consent">
+          {t.legal.consent[0]}
+          <a href="/terms">{t.legal.consent[1]}</a>
+          {t.legal.consent[2]}
+          <a href="/privacy">{t.legal.consent[3]}</a>
+          {t.legal.consent[4]}
+        </p>
       </main>
       <SiteFooter />
     </div>

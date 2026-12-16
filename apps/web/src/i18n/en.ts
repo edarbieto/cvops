@@ -164,6 +164,112 @@ const en = {
     font: 'font',
   },
 
+  legal: {
+    updated: (date: string) => `Last updated: ${date}`,
+    operator: 'This CVOps instance is run by its operator.',
+    operatorContact: 'This CVOps instance is run by its operator, whom you can reach at',
+    privacyLink: 'Privacy',
+    termsLink: 'Terms',
+    /** Sign-in page: before, the terms link, between, the privacy link, after. */
+    consent: ['By continuing you accept the ', 'terms of use', ' and the ', 'privacy policy', '.'],
+    privacyTitle: 'Privacy policy',
+    privacyIntro:
+      'This page explains what this CVOps instance stores about you, why, who else receives it, and how to download or delete it.',
+    privacy: [
+      {
+        heading: 'What is stored',
+        body: [
+          [
+            'Your account: the email address, name and profile photo that your sign-in provider (Google or GitHub) shares, and that provider’s identifier for you. There are no passwords.',
+            'Your content: the CVs you write, with their drafts, versions and translations, the job applications you record and the share links you create.',
+            'One cookie, which keeps you signed in. There are no analytics, advertising or tracking cookies.',
+            'Server logs: the time, address and path of each request, kept for a short time to run the service and protect it from abuse.',
+          ],
+        ],
+      },
+      {
+        heading: 'How it is used',
+        body: [
+          'Only to provide the service: to sign you in, store and render your CVs, and keep the service working and secure. Nothing is used for advertising or profiling, and nothing is sold.',
+        ],
+      },
+      {
+        heading: 'Who else receives it',
+        body: [
+          [
+            'Google or GitHub, when you sign in with them. Their own privacy policies apply.',
+            'The machine-translation provider, only when you ask for a machine translation and this instance offers one: the text of that CV version is sent to it.',
+            'Anyone who has a share link you created: the shared version is public until you turn the link off.',
+            'The company that hosts the server, which stores the data on the operator’s behalf.',
+          ],
+        ],
+      },
+      {
+        heading: 'How long it is kept',
+        body: [
+          'Your content stays until you delete it or your account. Exported files are deleted after a period without use. Database backups may hold deleted data for a limited time, after which it is gone from them too.',
+        ],
+      },
+      {
+        heading: 'Your choices',
+        body: [
+          'From your account page you can download everything stored about you, and delete your account, which deletes your content and share links at once. You can correct your content at any time by editing it. For anything else, contact the operator.',
+        ],
+      },
+      {
+        heading: 'Changes',
+        body: ['If this policy changes, this page will say so, with the date of the change.'],
+      },
+    ] as { heading: string; body: (string | string[])[] }[],
+    termsTitle: 'Terms of use',
+    termsIntro: 'By using this CVOps instance you accept these terms. If you do not, please do not use it.',
+    terms: [
+      {
+        heading: 'The service',
+        body: [
+          'This instance is offered free of charge, as is, without warranty of any kind. It may change, stop for a while or close. Keep your own copies of what matters to you: you can download all your data from your account page at any time.',
+        ],
+      },
+      {
+        heading: 'Your account',
+        body: [
+          'You sign in with a Google or GitHub account, and you are responsible for what is done through it. Keep that account secure.',
+        ],
+      },
+      {
+        heading: 'Your content',
+        body: [
+          'What you write stays yours. You allow the operator only what the service needs: to store your content, render it, and show it to whoever has a share link you created.',
+          'You are responsible for your content: only add information you have the right to use, do not include other people’s personal data without their permission, and nothing unlawful.',
+        ],
+      },
+      {
+        heading: 'Fair use',
+        body: [
+          'Do not try to break, overload or misuse the service, for example with automated mass requests, attacks on its security, or share links used for spam. The operator may limit, suspend or delete accounts that break these terms.',
+        ],
+      },
+      {
+        heading: 'Liability',
+        body: [
+          'To the extent the law allows, the operator is not liable for lost data or for any other damage arising from the use of this instance.',
+        ],
+      },
+      {
+        heading: 'The software',
+        body: [
+          'CVOps is free software under the GNU Affero General Public License, version 3. These terms cover the use of this instance; the license covers the software, which you may run yourself.',
+        ],
+      },
+      {
+        heading: 'Changes',
+        body: [
+          'These terms may change; this page will show the date of the latest version. Using the instance after a change means you accept the new terms.',
+        ],
+      },
+    ] as { heading: string; body: (string | string[])[] }[],
+  },
+
   cvList: {
     heading: 'Your CVs',
     summary: (cvs: number, versions: number) =>
