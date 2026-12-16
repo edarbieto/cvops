@@ -36,9 +36,12 @@ Chosen option: **A**.
 - Providers are enabled per instance by the presence of their env vars.
 - **Signup modes** (`SIGNUP_MODE`): `open`, `allowlist` (emails/domains in
   `SIGNUP_ALLOWLIST`), `closed` (existing users only).
-- **Account linking**: identities are keyed by `(provider, subject)`. A new identity with
-  a verified email equal to an existing user's email is linked only from an
-  authenticated session (no automatic linking by email on login).
+- **Account linking**: identities are keyed by `(provider, subject)`. Another provider
+  account is connected only from an authenticated session (the account page); its email
+  need not match the account's. No automatic linking by email on sign-in: a sign-in
+  whose verified email belongs to an existing user is refused (`email_in_use`) and points
+  to the account page. One account per provider per user; the last sign-in method cannot
+  be disconnected.
 - **Sessions**: random 256-bit token in an `HttpOnly; Secure; SameSite=Lax` cookie; only
   its SHA-256 is stored in `sessions`. 30-day sliding expiry. Logout deletes the row.
 - **CSRF**: `SameSite=Lax` plus `Origin` header check on unsafe methods.

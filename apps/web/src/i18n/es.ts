@@ -36,6 +36,8 @@ const es: Messages = {
   },
 
   errors: {
+    LAST_IDENTITY: 'Es tu única forma de iniciar sesión: conecta otra primero.',
+    IDENTITY_NOT_FOUND: 'Ese método de inicio de sesión no está conectado.',
     AUTH_REQUIRED: 'Tu sesión terminó. Vuelve a iniciar sesión.',
     FORBIDDEN: 'Esa acción no está permitida.',
     REQUEST_INVALID: 'La solicitud no es válida.',
@@ -95,7 +97,8 @@ const es: Messages = {
     noProviders: 'Esta instancia no tiene ningún proveedor de inicio de sesión configurado.',
     signup_not_allowed: 'Esta instancia no acepta cuentas nuevas para ese correo.',
     email_unverified: 'Tu cuenta en ese proveedor no tiene un correo verificado.',
-    email_in_use: 'Ya existe una cuenta con ese correo. Inicia sesión con el proveedor que usaste antes.',
+    email_in_use:
+      'Ya existe una cuenta con ese correo. Inicia sesión con el proveedor que usaste antes; luego podrás conectar este desde tu cuenta.',
     login_failed: 'No se pudo iniciar sesión. Inténtalo de nuevo.',
   },
 
@@ -496,7 +499,22 @@ const es: Messages = {
 
   account: {
     heading: 'Cuenta',
-    signedInWith: (provider: string) => `Sesión iniciada con ${provider}`,
+    signInHeading: 'Métodos de inicio de sesión',
+    signInHint: 'Cuentas con las que puedes iniciar sesión. Pueden usar correos distintos.',
+    connect: 'Conectar',
+    disconnect: 'Desconectar',
+    notConnected: 'No conectado',
+    onlyMethod: 'Conecta otro método antes de desconectar este.',
+    disconnectTitle: (provider: string) => `¿Desconectar ${provider}?`,
+    disconnectBody: (provider: string) => `Ya no podrás iniciar sesión con esta cuenta de ${provider}.`,
+    linked: (provider: string) => `${provider} conectado`,
+    unlinked: (provider: string) => `${provider} desconectado`,
+    linkErrors: {
+      identity_in_use: 'Esa cuenta ya inicia sesión en otra cuenta de CVOps.',
+      provider_linked: 'Ya hay otra cuenta de ese proveedor conectada. Desconéctala primero.',
+      link_signed_out: 'Tu sesión terminó antes de conectar la cuenta. Inicia sesión e inténtalo de nuevo.',
+      link_failed: 'No se pudo conectar la cuenta. Inténtalo de nuevo.',
+    },
     languageHeading: 'Idioma',
     languageHint: 'El idioma de esta interfaz. Tus CVs conservan sus propios idiomas.',
     languageAuto: 'Automático (idioma del navegador)',

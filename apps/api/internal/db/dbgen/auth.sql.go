@@ -106,6 +106,26 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteIdentity = `-- name: DeleteIdentity :execrows
+DELETE FROM identities AS i
+WHERE i.user_id = $1 AND i.provider = $2
+  AND (SELECT count(*) FROM identities AS o WHERE o.user_id = $1) > 1
+`
+
+type DeleteIdentityParams struct {
+	UserID   uuid.UUID
+	Provider string
+}
+
+// Never the last one: a user keeps at least one way to sign in.
+func (q *Queries) DeleteIdentity(ctx context.Context, arg DeleteIdentityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIdentity, arg.UserID, arg.Provider)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = $1
 `
@@ -113,6 +133,22 @@ DELETE FROM sessions WHERE token_hash = $1
 func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
 	return err
+}
+
+const getIdentityOwner = `-- name: GetIdentityOwner :one
+SELECT user_id FROM identities WHERE provider = $1 AND subject = $2
+`
+
+type GetIdentityOwnerParams struct {
+	Provider string
+	Subject  string
+}
+
+func (q *Queries) GetIdentityOwner(ctx context.Context, arg GetIdentityOwnerParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getIdentityOwner, arg.Provider, arg.Subject)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
@@ -185,7 +221,7 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 }
 
 const listIdentitiesByUser = `-- name: ListIdentitiesByUser :many
-SELECT provider, email
+SELECT provider, subject, email
 FROM identities
 WHERE user_id = $1
 ORDER BY created_at
@@ -193,6 +229,7 @@ ORDER BY created_at
 
 type ListIdentitiesByUserRow struct {
 	Provider string
+	Subject  string
 	Email    pgtype.Text
 }
 
@@ -205,7 +242,7 @@ func (q *Queries) ListIdentitiesByUser(ctx context.Context, userID uuid.UUID) ([
 	items := []ListIdentitiesByUserRow{}
 	for rows.Next() {
 		var i ListIdentitiesByUserRow
-		if err := rows.Scan(&i.Provider, &i.Email); err != nil {
+		if err := rows.Scan(&i.Provider, &i.Subject, &i.Email); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -214,6 +251,16 @@ func (q *Queries) ListIdentitiesByUser(ctx context.Context, userID uuid.UUID) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockUser = `-- name: LockUser :exec
+SELECT id FROM users WHERE id = $1 FOR UPDATE
+`
+
+// Serialises changes to one user's identities (link, unlink).
+func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockUser, id)
+	return err
 }
 
 const setUserSettings = `-- name: SetUserSettings :exec
@@ -250,6 +297,21 @@ type TouchSessionParams struct {
 
 func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
 	_, err := q.db.Exec(ctx, touchSession, arg.TokenHash, arg.ExpiresAt)
+	return err
+}
+
+const updateIdentityEmail = `-- name: UpdateIdentityEmail :exec
+UPDATE identities SET email = $3, updated_at = now() WHERE provider = $1 AND subject = $2
+`
+
+type UpdateIdentityEmailParams struct {
+	Provider string
+	Subject  string
+	Email    pgtype.Text
+}
+
+func (q *Queries) UpdateIdentityEmail(ctx context.Context, arg UpdateIdentityEmailParams) error {
+	_, err := q.db.Exec(ctx, updateIdentityEmail, arg.Provider, arg.Subject, arg.Email)
 	return err
 }
 

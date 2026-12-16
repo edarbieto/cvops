@@ -23,10 +23,26 @@ INSERT INTO identities (id, user_id, provider, subject, email)
 VALUES ($1, $2, $3, $4, $5);
 
 -- name: ListIdentitiesByUser :many
-SELECT provider, email
+SELECT provider, subject, email
 FROM identities
 WHERE user_id = $1
 ORDER BY created_at;
+
+-- name: GetIdentityOwner :one
+SELECT user_id FROM identities WHERE provider = $1 AND subject = $2;
+
+-- name: UpdateIdentityEmail :exec
+UPDATE identities SET email = $3, updated_at = now() WHERE provider = $1 AND subject = $2;
+
+-- name: LockUser :exec
+-- Serialises changes to one user's identities (link, unlink).
+SELECT id FROM users WHERE id = $1 FOR UPDATE;
+
+-- name: DeleteIdentity :execrows
+-- Never the last one: a user keeps at least one way to sign in.
+DELETE FROM identities AS i
+WHERE i.user_id = @user_id AND i.provider = @provider
+  AND (SELECT count(*) FROM identities AS o WHERE o.user_id = @user_id) > 1;
 
 -- name: CreateSession :exec
 INSERT INTO sessions (token_hash, user_id, expires_at, user_agent)

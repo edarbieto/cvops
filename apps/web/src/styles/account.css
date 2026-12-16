@@ -51,3 +51,22 @@
   font-size: var(--text-md);
   cursor: pointer;
 }
+
+/* Sign-in methods: one row per provider. */
+.sign-ins {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.sign-ins li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.sign-ins .row-meta {
+  overflow-wrap: anywhere;
+}

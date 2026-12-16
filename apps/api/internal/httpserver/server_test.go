@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -35,11 +36,12 @@ const publicURL = "http://cvops.test"
 
 // fakeProvider accepts code "good" and returns a fixed identity.
 type fakeProvider struct {
+	name      string // "github" when empty
 	id        auth.Identity
 	lastNonce string
 }
 
-func (f *fakeProvider) Name() string { return "github" }
+func (f *fakeProvider) Name() string { return cmp.Or(f.name, "github") }
 
 func (f *fakeProvider) AuthURL(state, _, nonce string) string {
 	f.lastNonce = nonce
@@ -57,6 +59,7 @@ type harness struct {
 	t           *testing.T
 	h           http.Handler
 	idp         *fakeProvider
+	google      *fakeProvider // a second provider, to connect to an account
 	cookie      map[string]*http.Cookie
 	engineCalls atomic.Int32
 	engineDown  atomic.Bool
@@ -114,7 +117,8 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	cfg := config.Config{PublicURL: pub, SignupMode: mode, SignupAllowlist: allowlist}
 	idp := &fakeProvider{id: auth.Identity{Subject: "42", Email: "octo@example.org", EmailVerified: true, Name: "Octo"}}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	hs := &harness{t: t, idp: idp, cookie: map[string]*http.Cookie{}, pool: pool, artifactsDir: t.TempDir(), shareLimiter: newShareLimiter()}
+	google := &fakeProvider{name: "google", id: auth.Identity{Subject: "g-7", Email: "octo@gmail.example", EmailVerified: true, Name: "Octo G"}}
+	hs := &harness{t: t, idp: idp, google: google, cookie: map[string]*http.Cookie{}, pool: pool, artifactsDir: t.TempDir(), shareLimiter: newShareLimiter()}
 	eng := engine.New(hs.fakeEngine().URL)
 	translation := newTranslation()
 	hs.events = tasks.NewEvents(pool, logger)
@@ -123,7 +127,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 	go hs.events.Run(ctx)
 	hs.h = NewHandler(Deps{
 		Logger:       logger,
-		Auth:         auth.NewService(pool, cfg, logger, idp),
+		Auth:         auth.NewService(pool, cfg, logger, idp, google),
 		Preview:      preview.New(eng, ratelimit.New(1, 3), logger),
 		CVs:          cvs.New(pool, eng, translation, logger),
 		Exports:      exports.New(pool, eng, hs.events, hs.artifactsDir, 24*time.Hour, logger),
@@ -168,13 +172,18 @@ func (hs *harness) doBody(method, target, body string, header map[string]string)
 
 // login runs the full redirect dance and returns the final redirect location.
 func (hs *harness) login(code string) string {
-	rec := hs.do("GET", "/api/v1/auth/github/login?return_to=/cvs", nil)
+	return hs.flow("github", "return_to=/cvs", code)
+}
+
+// flow runs a provider round trip: login with the query, then the callback with code.
+func (hs *harness) flow(provider, query, code string) string {
+	rec := hs.do("GET", "/api/v1/auth/"+provider+"/login?"+query, nil)
 	if rec.Code != http.StatusFound {
 		hs.t.Fatalf("login status = %d", rec.Code)
 	}
 	loc, _ := url.Parse(rec.Header().Get("Location"))
 	state := loc.Query().Get("state")
-	rec = hs.do("GET", "/api/v1/auth/github/callback?code="+code+"&state="+url.QueryEscape(state), nil)
+	rec = hs.do("GET", "/api/v1/auth/"+provider+"/callback?code="+code+"&state="+url.QueryEscape(state), nil)
 	if rec.Code != http.StatusFound {
 		hs.t.Fatalf("callback status = %d", rec.Code)
 	}
@@ -285,6 +294,83 @@ func TestLoginRejections(t *testing.T) {
 	}
 }
 
+func TestLinkAndUnlinkProviders(t *testing.T) {
+	origin := map[string]string{"Origin": publicURL}
+	identities := func(hs *harness) []string {
+		var me struct {
+			Identities []struct{ Provider string } `json:"identities"`
+		}
+		_ = json.Unmarshal(hs.do("GET", "/api/v1/me", nil).Body.Bytes(), &me)
+		var out []string
+		for _, i := range me.Identities {
+			out = append(out, i.Provider)
+		}
+		return out
+	}
+
+	hs := newHarness(t, config.SignupOpen)
+	// Signed out, link=1 sends to the sign-in page.
+	if rec := hs.do("GET", "/api/v1/auth/google/login?link=1", nil); rec.Header().Get("Location") != publicURL+"/login?return_to=%2Faccount" {
+		t.Fatalf("signed-out link = %q", rec.Header().Get("Location"))
+	}
+	hs.login("good")
+	if rec := hs.do("DELETE", "/api/v1/me/identities/github", origin); rec.Code != http.StatusConflict {
+		t.Fatalf("unlink the only identity = %d", rec.Code)
+	}
+	// Google's email differs from the account's: linking does not need them to match.
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?linked=google" {
+		t.Fatalf("link = %q", loc)
+	}
+	if got := identities(hs); strings.Join(got, ",") != "github,google" {
+		t.Fatalf("identities = %v", got)
+	}
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?linked=google" {
+		t.Fatalf("relink the same account = %q", loc)
+	}
+	// Another Google account while one is connected.
+	hs.google.id.Subject = "g-8"
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?link_error=provider_linked" {
+		t.Fatalf("second google account = %q", loc)
+	}
+	hs.google.id.Subject = "g-7"
+	if loc := hs.flow("google", "link=1", "bad"); loc != publicURL+"/account?link_error=link_failed" {
+		t.Fatalf("failed exchange = %q", loc)
+	}
+
+	// Signing in with the connected Google account reaches the same user.
+	hs.cookie = map[string]*http.Cookie{}
+	if loc := hs.flow("google", "return_to=/", "good"); loc != publicURL+"/" {
+		t.Fatalf("google sign-in = %q", loc)
+	}
+	if rec := hs.do("DELETE", "/api/v1/me/identities/github", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("unlink without Origin = %d", rec.Code)
+	}
+	if rec := hs.do("DELETE", "/api/v1/me/identities/github", origin); rec.Code != http.StatusOK {
+		t.Fatalf("unlink github = %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.do("DELETE", "/api/v1/me/identities/github", origin); rec.Code != http.StatusNotFound {
+		t.Fatalf("unlink twice = %d", rec.Code)
+	}
+	if got := identities(hs); strings.Join(got, ",") != "google" {
+		t.Fatalf("identities after unlink = %v", got)
+	}
+
+}
+
+func TestLinkTakenIdentity(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	// User A signs in with Google.
+	if loc := hs.flow("google", "return_to=/", "good"); loc != publicURL+"/" {
+		t.Fatalf("google sign-in = %q", loc)
+	}
+	// User B, signed in with GitHub, tries to connect that same Google account.
+	hs.cookie = map[string]*http.Cookie{}
+	hs.login("good")
+	if loc := hs.flow("google", "link=1", "good"); loc != publicURL+"/account?link_error=identity_in_use" {
+		t.Fatalf("link a taken identity = %q", loc)
+	}
+}
+
 func TestCallbackStateMismatch(t *testing.T) {
 	hs := newHarness(t, config.SignupOpen)
 	hs.do("GET", "/api/v1/auth/github/login", nil)
@@ -307,7 +393,7 @@ func TestOpenRedirectBlocked(t *testing.T) {
 func TestInstance(t *testing.T) {
 	hs := newHarness(t, config.SignupAllowlist)
 	rec := hs.do("GET", "/api/v1/instance", nil)
-	if strings.TrimSpace(rec.Body.String()) != `{"locales":["en","es","de","fr","pt","it"],"providers":["github"],"signup_mode":"allowlist","source_url":"https://example.org/cvops","translation":{"enabled":true},"version":"test"}` {
+	if strings.TrimSpace(rec.Body.String()) != `{"locales":["en","es","de","fr","pt","it"],"providers":["github","google"],"signup_mode":"allowlist","source_url":"https://example.org/cvops","translation":{"enabled":true},"version":"test"}` {
 		t.Fatalf("instance = %s", rec.Body)
 	}
 }

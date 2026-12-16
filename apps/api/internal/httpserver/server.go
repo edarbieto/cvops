@@ -58,6 +58,7 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/me", auth.RequireUser(d.Auth.HandleUpdateMe))
 	mux.HandleFunc("DELETE /api/v1/me", auth.RequireUser(d.Auth.HandleDeleteAccount))
 	mux.HandleFunc("GET /api/v1/me/export", auth.RequireUser(d.Auth.HandleExport))
+	mux.HandleFunc("DELETE /api/v1/me/identities/{provider}", auth.RequireUser(d.Auth.HandleUnlink))
 
 	mux.HandleFunc("POST /api/v1/render/typst", auth.RequireUser(d.Preview.HandleTypst))
 	mux.HandleFunc("POST /api/v1/render/validate", auth.RequireUser(d.Preview.HandleValidate))

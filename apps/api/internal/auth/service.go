@@ -38,6 +38,14 @@ var (
 	errLoginFailed      = errors.New("login_failed")
 )
 
+// Error codes passed to the account page as /account?link_error=<code>.
+var (
+	errIdentityInUse  = errors.New("identity_in_use") // that provider account signs in to another user
+	errProviderLinked = errors.New("provider_linked") // the user already has another account of that provider
+	errLinkFailed     = errors.New("link_failed")
+	errLinkSignedOut  = errors.New("link_signed_out") // the session ended during the flow
+)
+
 // Service owns providers, the signup policy and sessions.
 type Service struct {
 	pool          *pgxpool.Pool
@@ -93,14 +101,27 @@ type flowState struct {
 	Verifier string `json:"v"`
 	Nonce    string `json:"n"`
 	ReturnTo string `json:"r"`
+	// Link is set when a signed-in user connects another provider from the account page:
+	// the ID of that user, who must still be signed in when the provider sends them back.
+	Link string `json:"l,omitempty"`
 }
 
-// HandleLogin: GET /api/v1/auth/{provider}/login?return_to=/path
+// HandleLogin: GET /api/v1/auth/{provider}/login?return_to=/path[&link=1]. With link=1 a
+// signed-in user connects this provider to their account instead of signing in.
 func (s *Service) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.providers[r.PathValue("provider")]
 	if !ok {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "unknown provider")
 		return
+	}
+	var link string
+	if r.URL.Query().Get("link") == "1" {
+		u, ok := UserFrom(r.Context())
+		if !ok {
+			http.Redirect(w, r, s.publicURL.String()+"/login?return_to=%2Faccount", http.StatusFound)
+			return
+		}
+		link = u.ID.String()
 	}
 	st := flowState{
 		Provider: p.Name(),
@@ -108,6 +129,7 @@ func (s *Service) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		Verifier: oauth2.GenerateVerifier(),
 		Nonce:    randomToken(24),
 		ReturnTo: safeReturnTo(r.URL.Query().Get("return_to")),
+		Link:     link,
 	}
 	raw, _ := json.Marshal(st)
 	http.SetCookie(w, &http.Cookie{
@@ -132,6 +154,10 @@ func (s *Service) HandleCallback(w http.ResponseWriter, r *http.Request) {
 	st, err := readFlow(r)
 	p, known := s.providers[name]
 	q := r.URL.Query()
+	fail := s.redirectError
+	if st.Link != "" {
+		fail = s.redirectLinkError
+	}
 	if err != nil || !known || st.Provider != name || q.Get("state") == "" ||
 		subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(st.State)) != 1 {
 		s.logger.WarnContext(ctx, "oauth callback rejected", "provider", name, "reason", "state")
@@ -140,14 +166,27 @@ func (s *Service) HandleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if q.Get("error") != "" || q.Get("code") == "" {
 		s.logger.InfoContext(ctx, "oauth callback without code", "provider", name, "error", q.Get("error"))
-		s.redirectError(w, r, errLoginFailed)
+		fail(w, r, errLoginFailed)
 		return
 	}
 
 	id, err := p.Exchange(ctx, q.Get("code"), st.Verifier, st.Nonce)
 	if err != nil {
 		s.logger.WarnContext(ctx, "oauth exchange failed", "provider", name, "error", err)
-		s.redirectError(w, r, errLoginFailed)
+		fail(w, r, errLoginFailed)
+		return
+	}
+
+	if st.Link != "" {
+		if err := s.linkIdentity(ctx, st.Link, name, id); err != nil {
+			if !errors.Is(err, errIdentityInUse) && !errors.Is(err, errProviderLinked) && !errors.Is(err, errLinkSignedOut) {
+				s.logger.ErrorContext(ctx, "link identity", "provider", name, "error", err)
+				err = errLinkFailed
+			}
+			s.redirectLinkError(w, r, err)
+			return
+		}
+		http.Redirect(w, r, s.publicURL.String()+"/account?linked="+url.QueryEscape(name), http.StatusFound)
 		return
 	}
 
@@ -187,6 +226,112 @@ func readFlow(r *http.Request) (flowState, error) {
 
 func (s *Service) redirectError(w http.ResponseWriter, r *http.Request, err error) {
 	http.Redirect(w, r, s.publicURL.String()+"/login?error="+url.QueryEscape(err.Error()), http.StatusFound)
+}
+
+func (s *Service) redirectLinkError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, errLoginFailed) {
+		err = errLinkFailed
+	}
+	http.Redirect(w, r, s.publicURL.String()+"/account?link_error="+url.QueryEscape(err.Error()), http.StatusFound)
+}
+
+// linkIdentity attaches a provider account to the signed-in user who started the flow.
+// The provider's email need not match the account's: both sign-ins happened in this
+// browser, by the same person.
+func (s *Service) linkIdentity(ctx context.Context, userID, provider string, id Identity) error {
+	u, ok := UserFrom(ctx)
+	if !ok || u.ID.String() != userID {
+		return errLinkSignedOut
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+
+	owner, err := q.GetIdentityOwner(ctx, dbgen.GetIdentityOwnerParams{Provider: provider, Subject: id.Subject})
+	switch {
+	case err == nil && owner == u.ID:
+		// Already connected: refresh the email the provider has now.
+		if err := q.UpdateIdentityEmail(ctx, dbgen.UpdateIdentityEmailParams{Provider: provider, Subject: id.Subject, Email: text(id.Email)}); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	case err == nil:
+		return errIdentityInUse
+	case !errors.Is(err, pgx.ErrNoRows):
+		return err
+	}
+	if err := q.LockUser(ctx, u.ID); err != nil {
+		return err
+	}
+	ids, err := q.ListIdentitiesByUser(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(ids, func(i dbgen.ListIdentitiesByUserRow) bool { return i.Provider == provider }) {
+		return errProviderLinked
+	}
+	if err := q.CreateIdentity(ctx, dbgen.CreateIdentityParams{
+		ID: uuid.Must(uuid.NewV7()), UserID: u.ID, Provider: provider, Subject: id.Subject, Email: text(id.Email),
+	}); err != nil {
+		return err
+	}
+	s.logger.InfoContext(ctx, "identity linked", "provider", provider)
+	return tx.Commit(ctx)
+}
+
+// HandleUnlink: DELETE /api/v1/me/identities/{provider}. 409 LAST_IDENTITY for the only
+// way the user can sign in; 404 when that provider is not connected.
+func (s *Service) HandleUnlink(w http.ResponseWriter, r *http.Request) {
+	u, _ := UserFrom(r.Context())
+	provider := r.PathValue("provider")
+	err := s.unlink(r.Context(), u.ID, provider)
+	switch {
+	case errors.Is(err, errIdentityNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "IDENTITY_NOT_FOUND", "that provider is not connected")
+	case errors.Is(err, errLastIdentity):
+		httpx.WriteError(w, http.StatusConflict, "LAST_IDENTITY", "the only way to sign in cannot be removed")
+	case err != nil:
+		s.logger.ErrorContext(r.Context(), "unlink identity", "error", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "internal error")
+	default:
+		s.logger.InfoContext(r.Context(), "identity unlinked", "provider", provider)
+		s.HandleMe(w, r)
+	}
+}
+
+var (
+	errIdentityNotFound = errors.New("identity not found")
+	errLastIdentity     = errors.New("last identity")
+)
+
+func (s *Service) unlink(ctx context.Context, userID uuid.UUID, provider string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if err := q.LockUser(ctx, userID); err != nil {
+		return err
+	}
+	ids, err := q.ListIdentitiesByUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(ids, func(i dbgen.ListIdentitiesByUserRow) bool { return i.Provider == provider }) {
+		return errIdentityNotFound
+	}
+	n, err := q.DeleteIdentity(ctx, dbgen.DeleteIdentityParams{UserID: userID, Provider: provider})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errLastIdentity
+	}
+	return tx.Commit(ctx)
 }
 
 // resolveUser finds the user for a provider identity or creates one if the signup

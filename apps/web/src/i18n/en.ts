@@ -41,6 +41,8 @@ const en = {
 
   /** API error codes (docs/contracts/api.md), shown by errorText(). */
   errors: {
+    LAST_IDENTITY: 'That is your only way to sign in: connect another one first.',
+    IDENTITY_NOT_FOUND: 'That sign-in method is not connected.',
     AUTH_REQUIRED: 'Your session has ended. Sign in again.',
     FORBIDDEN: 'That action is not allowed.',
     REQUEST_INVALID: 'The request was not valid.',
@@ -100,7 +102,8 @@ const en = {
     noProviders: 'No sign-in provider is configured on this instance.',
     signup_not_allowed: 'This instance does not accept new accounts for that email.',
     email_unverified: 'Your account at that provider has no verified email address.',
-    email_in_use: 'An account with that email already exists. Sign in with the provider you used before.',
+    email_in_use:
+      'An account with that email already exists. Sign in with the provider you used before; you can then connect this one from your account.',
     login_failed: 'Sign-in failed. Please try again.',
   },
 
@@ -502,7 +505,22 @@ const en = {
 
   account: {
     heading: 'Account',
-    signedInWith: (provider: string) => `Signed in with ${provider}`,
+    signInHeading: 'Sign-in methods',
+    signInHint: 'Accounts you can sign in with. They may use different email addresses.',
+    connect: 'Connect',
+    disconnect: 'Disconnect',
+    notConnected: 'Not connected',
+    onlyMethod: 'Connect another method before you disconnect this one.',
+    disconnectTitle: (provider: string) => `Disconnect ${provider}?`,
+    disconnectBody: (provider: string) => `You will no longer be able to sign in with this ${provider} account.`,
+    linked: (provider: string) => `${provider} connected`,
+    unlinked: (provider: string) => `${provider} disconnected`,
+    linkErrors: {
+      identity_in_use: 'That account already signs in to another CVOps account.',
+      provider_linked: 'Another account of that provider is already connected. Disconnect it first.',
+      link_signed_out: 'Your session ended before the account was connected. Sign in and try again.',
+      link_failed: 'The account could not be connected. Please try again.',
+    },
     languageHeading: 'Language',
     languageHint: 'The language of this interface. Your CVs keep their own languages.',
     languageAuto: 'Automatic (browser language)',

@@ -1,14 +1,10 @@
-import { GithubLogo, GoogleLogo, SignIn } from '@phosphor-icons/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { getInstance, loginUrl, type Instance } from './api'
 import { useT } from './i18n/i18n'
 import SiteFooter from './site/SiteFooter'
 import SiteHeader from './site/SiteHeader'
-
-const providers: Record<string, { name: string; icon: ReactNode }> = {
-  google: { name: 'Google', icon: <GoogleLogo size={16} /> },
-  github: { name: 'GitHub', icon: <GithubLogo size={16} /> },
-}
+import { providerName } from './ui/instance'
+import ProviderIcon from './ui/ProviderIcon'
 
 /** `/login?error=<code>` from the OAuth callback (api.md). */
 const LOGIN_ERRORS = ['signup_not_allowed', 'email_unverified', 'email_in_use', 'login_failed'] as const
@@ -51,8 +47,8 @@ export default function LoginPage() {
         <div className="providers">
           {instance?.providers.map((p) => (
             <a key={p} className="button" href={loginUrl(p, returnTo)}>
-              {providers[p]?.icon ?? <SignIn size={16} />}
-              {t.login.continueWith(providers[p]?.name ?? p)}
+              <ProviderIcon provider={p} />
+              {t.login.continueWith(providerName(p))}
             </a>
           ))}
         </div>

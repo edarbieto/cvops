@@ -1,8 +1,11 @@
 import { DownloadSimple, Trash, User } from '@phosphor-icons/react'
-import { useState, type FormEvent } from 'react'
-import { ACCOUNT_EXPORT_URL, deleteAccount, updateMe, type Me } from './api'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ACCOUNT_EXPORT_URL, deleteAccount, linkUrl, unlinkIdentity, updateMe, type Me } from './api'
 import { errorText, loadMessages, UI_LANG_NAMES, UI_LANGS, useI18n, userLang } from './i18n/i18n'
+import { useDialog } from './ui/dialogs'
+import { providerName, useInstance } from './ui/instance'
 import { usePrefs, type Prefs } from './ui/prefs'
+import ProviderIcon from './ui/ProviderIcon'
 import { useToast } from './ui/toasts'
 
 export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => void }) {
@@ -15,6 +18,48 @@ export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (m
   const [uiLocale, setUiLocale] = useState(me.ui_locale ?? '')
   const matches = confirm.trim().toLowerCase() === me.email.toLowerCase()
   const { prefs, setPrefs } = usePrefs()
+  const dialog = useDialog()
+  const instance = useInstance()
+  const [unlinking, setUnlinking] = useState<string | null>(null)
+  // Providers this instance offers, plus any connected one it no longer offers.
+  const providers = [...new Set([...(instance?.providers ?? []), ...me.identities.map((i) => i.provider)])]
+
+  // Back from connecting a provider: /account?linked=<provider> or ?link_error=<code>.
+  const reported = useRef(false)
+  useEffect(() => {
+    if (reported.current) return
+    reported.current = true
+    const params = new URLSearchParams(window.location.search)
+    const linked = params.get('linked')
+    const failed = params.get('link_error')
+    if (!linked && !failed) return
+    window.history.replaceState(null, '', '/account')
+    if (linked) toast({ title: t.account.linked(providerName(linked)) })
+    else {
+      const errors = t.account.linkErrors
+      toast({ kind: 'error', title: errors[failed as keyof typeof errors] ?? errors.link_failed })
+    }
+  }, [t, toast])
+
+  async function onUnlink(provider: string) {
+    const name = providerName(provider)
+    const ok = await dialog.confirm({
+      title: t.account.disconnectTitle(name),
+      body: t.account.disconnectBody(name),
+      confirmLabel: t.account.disconnect,
+      danger: true,
+    })
+    if (!ok) return
+    setUnlinking(provider)
+    try {
+      onMeChange(await unlinkIdentity(provider))
+      toast({ title: t.account.unlinked(name) })
+    } catch (err) {
+      toast({ kind: 'error', title: errorText(t, err) })
+    } finally {
+      setUnlinking(null)
+    }
+  }
 
   async function onPrefs(patch: Partial<Prefs>) {
     try {
@@ -70,12 +115,40 @@ export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (m
           <div className="row-title">{me.display_name || me.email}</div>
           {me.display_name && <div className="row-meta">{me.email}</div>}
         </div>
-        <span className="spacer" />
-        {me.identities.map((i) => (
-          <span key={i.provider} className="tag" title={t.account.signedInWith(i.provider)}>
-            {i.provider}
-          </span>
-        ))}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>{t.account.signInHeading}</h2>
+        </div>
+        <p className="muted">{t.account.signInHint}</p>
+        <ul className="sign-ins">
+          {providers.map((p) => {
+            const identity = me.identities.find((i) => i.provider === p)
+            return (
+              <li key={p}>
+                <ProviderIcon provider={p} size={20} />
+                <div>
+                  <div className="row-title">{providerName(p)}</div>
+                  <div className="row-meta">{identity ? identity.email : t.account.notConnected}</div>
+                </div>
+                <span className="spacer" />
+                {!identity ? (
+                  <a className="button sm" href={linkUrl(p)}>
+                    {t.account.connect}
+                  </a>
+                ) : (
+                  me.identities.length > 1 && (
+                    <button type="button" className="sm" disabled={unlinking !== null} onClick={() => void onUnlink(p)}>
+                      {t.account.disconnect}
+                    </button>
+                  )
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        {me.identities.length === 1 && providers.length > 1 && <p className="muted small">{t.account.onlyMethod}</p>}
       </section>
 
       <section className="panel">

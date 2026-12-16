@@ -101,6 +101,12 @@ export const deleteAccount = (confirm: string) => request<void>('DELETE', '/me',
 export const updateMe = (patch: Partial<Pick<Me, 'ui_locale' | 'editor_view' | 'yaml_wrap'>>) =>
   request<Me>('PATCH', '/me', patch)
 
+export const unlinkIdentity = (provider: string) => request<Me>('DELETE', `/me/identities/${encodeURIComponent(provider)}`)
+
+/** Starts connecting another provider to the signed-in account; it comes back to /account. */
+export const linkUrl = (provider: string) =>
+  `/api/v1/auth/${encodeURIComponent(provider)}/login?link=1&return_to=%2Faccount`
+
 export const loginUrl = (provider: string, returnTo: string) =>
   `/api/v1/auth/${encodeURIComponent(provider)}/login?return_to=${encodeURIComponent(returnTo)}`
 
