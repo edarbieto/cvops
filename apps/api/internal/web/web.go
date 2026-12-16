@@ -3,7 +3,9 @@ package web
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"html"
 	"io/fs"
@@ -97,8 +99,12 @@ func handler(dist fs.FS, index []byte, opts Options) http.Handler {
 		if name != "" && name != "index.html" {
 			if data, err := fs.ReadFile(dist, name); err == nil {
 				cache := "no-cache"
-				if strings.HasPrefix(name, "assets/") {
-					cache = "public, max-age=31536000, immutable"
+				switch {
+				case strings.HasPrefix(name, "assets/"):
+					cache = "public, max-age=31536000, immutable" // content-hashed names
+				case strings.HasPrefix(name, "themes/"):
+					// Pictures of rendercv's themes: they change only with an engine upgrade.
+					cache = "public, max-age=86400"
 				}
 				serve(w, r, name, "", cache, data)
 				return
@@ -130,6 +136,10 @@ func serve(w http.ResponseWriter, r *http.Request, name, contentType, cache stri
 		w.Header().Set("Content-Type", contentType)
 	}
 	w.Header().Set("Cache-Control", cache)
+	// Embedded files have no modification time: the ETag is what lets a browser revalidate
+	// a file it already has (304) instead of downloading it again.
+	sum := sha256.Sum256(data)
+	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
 

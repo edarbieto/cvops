@@ -16,6 +16,7 @@ func newTestHandler(indexing bool) http.Handler {
 		"assets/main-abc123.js": {Data: []byte("js")},
 		"manifest.webmanifest":  {Data: []byte("{}")},
 		"og-image.png":          {Data: []byte("png")},
+		"themes/classic.png":    {Data: []byte("theme")},
 	}
 	return handler(dist, []byte(index), Options{PublicURL: "https://cv.example.org", AllowIndexing: indexing})
 }
@@ -34,6 +35,7 @@ func TestFiles(t *testing.T) {
 	}{
 		{"/assets/main-abc123.js", "js", "public, max-age=31536000, immutable", 200},
 		{"/manifest.webmanifest", "{}", "no-cache", 200},
+		{"/themes/classic.png", "theme", "public, max-age=86400", 200},
 		{"/assets/old-build.js", "", "", 404},
 		{"/missing.png", "", "", 404},
 	}
@@ -121,5 +123,23 @@ func TestNoIndexing(t *testing.T) {
 func TestHandlerWithoutBuild(t *testing.T) {
 	if rec := get(Handler(Options{}), "GET", "/"); rec.Code != http.StatusNotFound {
 		t.Fatalf("no build: %d", rec.Code)
+	}
+}
+
+func TestRevalidation(t *testing.T) {
+	h := newTestHandler(true)
+	for _, target := range []string{"/og-image.png", "/themes/classic.png", "/"} {
+		first := get(h, "GET", target)
+		etag := first.Header().Get("ETag")
+		if first.Code != 200 || etag == "" {
+			t.Fatalf("%s: %d, ETag %q", target, first.Code, etag)
+		}
+		req := httptest.NewRequest("GET", target, nil)
+		req.Header.Set("If-None-Match", etag)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotModified || rec.Body.Len() != 0 {
+			t.Errorf("%s revalidated: %d, %d bytes", target, rec.Code, rec.Body.Len())
+		}
 	}
 }
