@@ -57,8 +57,12 @@ func NewGoogle(ctx context.Context, clientID, clientSecret, redirectURL string) 
 
 func (g *googleProvider) Name() string { return "google" }
 
+// selectAccount makes the provider ask which of its accounts to use on every sign-in,
+// instead of reusing the one picked last time: people switch accounts on shared browsers.
+var selectAccount = oauth2.SetAuthURLParam("prompt", "select_account")
+
 func (g *googleProvider) AuthURL(state, verifier, nonce string) string {
-	return g.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce))
+	return g.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce), selectAccount)
 }
 
 func (g *googleProvider) Exchange(ctx context.Context, code, verifier, nonce string) (Identity, error) {
@@ -119,7 +123,7 @@ func NewGitHub(clientID, clientSecret, redirectURL string) Provider {
 func (g *githubProvider) Name() string { return "github" }
 
 func (g *githubProvider) AuthURL(state, verifier, _ string) string {
-	return g.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
+	return g.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), selectAccount)
 }
 
 func (g *githubProvider) Exchange(ctx context.Context, code, verifier, _ string) (Identity, error) {

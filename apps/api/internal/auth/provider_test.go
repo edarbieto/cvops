@@ -100,4 +100,7 @@ func TestGitHubAuthURLUsesPKCE(t *testing.T) {
 	if !strings.Contains(q.Get("scope"), "user:email") {
 		t.Fatalf("scope = %q", q.Get("scope"))
 	}
+	if q.Get("prompt") != "select_account" {
+		t.Fatalf("prompt = %q, want select_account", q.Get("prompt"))
+	}
 }
