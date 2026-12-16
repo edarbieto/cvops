@@ -70,6 +70,9 @@ texts. HTTP 408/429/503 (rate limits and overloads of hosted APIs) are sent agai
 place after 5, 15 and 30 seconds, or the wait the server asks for (`Retry-After`, or
 Gemini's `retryDelay`); a wait over a minute (a free tier's daily quota) fails the task
 at once.
+`TRANSLATION_EXTRA_BODY` (a JSON object) is merged into every request for fields some
+servers need, such as a router's provider preferences or turning reasoning off (ADR-014);
+it cannot override the model, messages, temperature or response format.
 Past that, HTTP 408/429/5xx, timeouts (`TRANSLATION_TIMEOUT_SECONDS`, default 300) and
 network errors are retried by the queue; other HTTP errors (auth, unknown model) fail the
 task. The translate task's lock timeout is 30 minutes (ADR-003) for slow CPU inference.

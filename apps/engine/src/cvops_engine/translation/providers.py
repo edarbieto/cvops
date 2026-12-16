@@ -5,7 +5,9 @@ return the same number of texts, in order.
 
 The one provider is an OpenAI-compatible chat-completions endpoint (llama.cpp, Ollama,
 vLLM, LM Studio or a hosted API). The inference server runs outside cvops; the engine
-worker only gets its URL, an optional token and the model name.
+worker only gets its URL, an optional token, the model name and optional extra request
+fields (``TRANSLATION_EXTRA_BODY``, e.g. a router's provider preferences or turning
+reasoning off).
 """
 
 from __future__ import annotations
@@ -105,6 +107,7 @@ class OpenAICompatible:
         batch_size: int = 10,
         timeout: float = 300.0,
         retry_delays: tuple[float, ...] = (5.0, 15.0, 30.0),
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         if not base_url or not model:
             raise ValueError(
@@ -119,6 +122,7 @@ class OpenAICompatible:
         self.batch_size = batch_size
         self.timeout = timeout
         self._retry_delays = retry_delays
+        self._extra = dict(extra_body or {})
         self._structured = True
 
     def supports(self, locale: str) -> bool:
@@ -143,7 +147,9 @@ class OpenAICompatible:
 
     def _request(self, texts: list[str], source: str, target: str) -> list[str]:
         n = len(texts)
+        # The extra fields go first: the ones the translation depends on cannot be overridden.
         body: dict[str, Any] = {
+            **self._extra,
             "model": self._model,
             "temperature": 0,
             "messages": [
@@ -274,6 +280,19 @@ def _duration(seconds: float) -> str:
     return f"{hours:.0f} h" if hours >= 1 else f"{seconds / 60:.0f} min"
 
 
+def _extra_body(raw: str) -> dict[str, Any]:
+    """``TRANSLATION_EXTRA_BODY``: a JSON object merged into every request, or empty."""
+    if not raw.strip():
+        return {}
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        raise ValueError("TRANSLATION_EXTRA_BODY must be a JSON object") from None
+    if not isinstance(value, dict):
+        raise ValueError("TRANSLATION_EXTRA_BODY must be a JSON object")
+    return value
+
+
 def from_env(env: dict[str, str] | None = None) -> TranslationProvider | None:
     """The configured provider, or None for ``TRANSLATION_PROVIDER=none`` (the default)."""
     env = os.environ if env is None else env
@@ -287,5 +306,6 @@ def from_env(env: dict[str, str] | None = None) -> TranslationProvider | None:
             api_key=env.get("TRANSLATION_API_KEY", "").strip(),
             batch_size=int(env.get("TRANSLATION_BATCH_SIZE") or 10),
             timeout=float(env.get("TRANSLATION_TIMEOUT_SECONDS") or 300),
+            extra_body=_extra_body(env.get("TRANSLATION_EXTRA_BODY", "")),
         )
     raise ValueError(f"unknown TRANSLATION_PROVIDER {name!r} (expected none or openai)")

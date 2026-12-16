@@ -223,6 +223,23 @@ def test_openai_request_shape_and_batching(chat_stub) -> None:
     assert texts_schema["minItems"] == texts_schema["maxItems"] == 2
 
 
+def test_openai_sends_extra_fields_without_letting_them_override_its_own(chat_stub) -> None:
+    url, stub = chat_stub
+    extra = {
+        "reasoning": {"enabled": False},
+        "provider": {"zdr": True},
+        "temperature": 1,
+        "model": "x",
+    }
+    llm = providers.OpenAICompatible(url, "m", extra_body=extra)
+
+    assert llm.translate(["a"], "en", "es") == ["ES:a"]
+
+    sent = stub.requests[0]
+    assert sent["reasoning"] == {"enabled": False} and sent["provider"] == {"zdr": True}
+    assert sent["model"] == "m" and sent["temperature"] == 0
+
+
 def test_openai_without_key_sends_no_authorization(chat_stub) -> None:
     url, stub = chat_stub
     providers.OpenAICompatible(url, "m").translate(["a"], "en", "es")
@@ -341,3 +358,16 @@ def test_provider_from_env() -> None:
         providers.from_env({"TRANSLATION_PROVIDER": "openai", "TRANSLATION_MODEL": "m"})
     with pytest.raises(ValueError):
         providers.from_env({"TRANSLATION_PROVIDER": "deepl"})
+    base = {
+        "TRANSLATION_PROVIDER": "openai",
+        "TRANSLATION_API_URL": "http://i/v1",
+        "TRANSLATION_MODEL": "m",
+    }
+    assert providers.from_env({**base, "TRANSLATION_EXTRA_BODY": " "})._extra == {}
+    llm = providers.from_env(
+        {**base, "TRANSLATION_EXTRA_BODY": '{"reasoning": {"enabled": false}}'}
+    )
+    assert llm._extra == {"reasoning": {"enabled": False}}
+    for bad in ("{not json", "[1, 2]"):
+        with pytest.raises(ValueError, match="TRANSLATION_EXTRA_BODY"):
+            providers.from_env({**base, "TRANSLATION_EXTRA_BODY": bad})
