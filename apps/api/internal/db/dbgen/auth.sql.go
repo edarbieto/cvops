@@ -255,7 +255,7 @@ func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) erro
 
 const updateUserProfile = `-- name: UpdateUserProfile :exec
 UPDATE users
-SET display_name = $2, avatar_url = $3, updated_at = now()
+SET display_name = COALESCE($2, display_name), avatar_url = COALESCE($3, avatar_url), updated_at = now()
 WHERE id = $1
 `
 
@@ -265,6 +265,7 @@ type UpdateUserProfileParams struct {
 	AvatarUrl   pgtype.Text
 }
 
+// A provider that sends no name or photo leaves the ones already stored.
 func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) error {
 	_, err := q.db.Exec(ctx, updateUserProfile, arg.ID, arg.DisplayName, arg.AvatarUrl)
 	return err

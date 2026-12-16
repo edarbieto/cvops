@@ -13,8 +13,9 @@ VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: UpdateUserProfile :exec
+-- A provider that sends no name or photo leaves the ones already stored.
 UPDATE users
-SET display_name = $2, avatar_url = $3, updated_at = now()
+SET display_name = COALESCE($2, display_name), avatar_url = COALESCE($3, avatar_url), updated_at = now()
 WHERE id = $1;
 
 -- name: CreateIdentity :exec

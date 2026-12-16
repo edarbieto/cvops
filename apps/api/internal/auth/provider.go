@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,7 @@ type Provider interface {
 // googleProvider implements OpenID Connect against Google.
 type googleProvider struct {
 	oauth    oauth2.Config
+	provider *oidc.Provider
 	verifier *oidc.IDTokenVerifier
 }
 
@@ -51,6 +53,7 @@ func NewGoogle(ctx context.Context, clientID, clientSecret, redirectURL string) 
 			RedirectURL:  redirectURL,
 			Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
 		},
+		provider: p,
 		verifier: p.Verifier(&oidc.Config{ClientID: clientID}),
 	}, nil
 }
@@ -89,6 +92,21 @@ func (g *googleProvider) Exchange(ctx context.Context, code, verifier, nonce str
 	}
 	if err := idt.Claims(&claims); err != nil {
 		return Identity{}, fmt.Errorf("google: claims: %w", err)
+	}
+	// Some accounts (Google Workspace, depending on the organisation) get an ID token
+	// without the profile claims; the userinfo endpoint still has them. Best effort: a
+	// failure here costs the photo, not the sign-in.
+	if claims.Picture == "" || claims.Name == "" {
+		if info, err := g.provider.UserInfo(ctx, oauth2.StaticTokenSource(tok)); err == nil && info.Subject == idt.Subject {
+			var profile struct {
+				Name    string `json:"name"`
+				Picture string `json:"picture"`
+			}
+			if info.Claims(&profile) == nil {
+				claims.Name = cmp.Or(claims.Name, profile.Name)
+				claims.Picture = cmp.Or(claims.Picture, profile.Picture)
+			}
+		}
 	}
 	return Identity{
 		Subject:       idt.Subject,
