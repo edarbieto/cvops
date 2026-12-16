@@ -1,7 +1,7 @@
 # Risk Register — CVOps
 
 > Identified risks, impact, likelihood, mitigations.
-> Status: v4 — Last updated: 2026-12-15 (M4 split into M4.0–M4.3; milestones as in ROADMAP.md v6)
+> Status: v5 — Last updated: 2026-12-16 (M4.1 closed; M4 split into M4.0–M4.3; milestones as in ROADMAP.md v6)
 
 ## Register
 
@@ -41,11 +41,12 @@ Status values: Open / Mitigated / Closed / Accepted.
 - **Done:** every screen on the Ink design system; in-app dialogs and toasts replace every browser dialog.
 - **Action:** reuse the existing screens and flows; no new features entered with the redesign beyond small editor conveniences. Closed 2026-12-15.
 
-### M4.1 — Web app i18n (next)
+### M4.1 — Web app i18n ✅
 - **Critical:** R1
-- **Action:** extract strings only after the M4.0 screens are approved; no new features enter with i18n.
+- **Done:** every interface string in typed `en`/`es` catalogues, the language kept per user; an unused-message check in CI.
+- **Action:** extract strings only after the M4.0 screens are approved; no new features entered with i18n. Closed 2026-12-16.
 
-### M4.2 — Mobile & PWA (planned)
+### M4.2 — Mobile & PWA (next)
 - **Critical:** R1, R11
 - **Action:** reuse the M4.0 components, no new features on mobile only; the service worker never caches API responses, the session or share links.
 

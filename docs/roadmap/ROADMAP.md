@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v6 — Last updated: 2026-12-15
+> Status: v7 — Last updated: 2026-12-16
 
 ## Working agreement
 
@@ -27,8 +27,8 @@ UI decisions.
 | **M2** | Editor & history: write a CV with live preview, version it, diff it | ✅ Done |
 | **M3** | Outputs & tracking: export, import, applications, share links | ✅ Done |
 | **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | ✅ Done |
-| **M4.1** | Web app i18n: the interface in English and Spanish, switchable | Next |
-| **M4.2** | Mobile & PWA: the signed-in app usable on phones, installable | Planned |
+| **M4.1** | Web app i18n: the interface in English and Spanish, switchable | ✅ Done |
+| **M4.2** | Mobile & PWA: the signed-in app usable on phones, installable | Next |
 | **M4.3** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
@@ -119,7 +119,7 @@ dialog left; also landed: colour-scheme favicon, canonical YAML layout with form
 wrap, auto-growing form textareas. The signed-in app on phones was out of scope (laptop
 width only; the public viewer works on phones); it is planned in M4.2.
 
-## M4.1 — Web app i18n
+## M4.1 — Web app i18n ✅
 
 The interface is English-only, with strings written inline in each screen. It comes after
 M4.0 so the strings are extracted once, from the redesigned screens. CV content
@@ -133,6 +133,10 @@ translation (ADR-007) is a separate matter and does not change.
 
 **Done when:** every screen reads in English and Spanish with no English left in the
 Spanish interface, the language switches without a reload, and the maintainer approves.
+
+✅ Closed 2026-12-16: approved by the maintainer. English and Spanish catalogues cover every
+screen, the public viewer included; the account page switches the language without a reload.
+The other CV languages as interface languages stay for later.
 
 ## M4.2 — Mobile & PWA
 
