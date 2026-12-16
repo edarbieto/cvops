@@ -18,6 +18,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from cvops_engine.sample import LANGUAGES
@@ -32,12 +33,35 @@ class ProviderError(Exception):
         self.retryable = retryable
 
 
+@dataclass
+class Meter:
+    """Model tokens used by one task (ADR-014: the per-user AI quota counts them). One per
+    task, so worker threads sharing a provider never mix their counts."""
+
+    tokens: int = 0
+
+    def add(self, data: Any, sent: str, received: str) -> None:
+        """Count one answered request: the server's ``usage`` when it reports it, else an
+        estimate of about 3 characters per token."""
+        usage = data.get("usage") if isinstance(data, dict) else None
+        if isinstance(usage, dict):
+            total = usage.get("total_tokens")
+            if not isinstance(total, int):
+                total = (usage.get("prompt_tokens") or 0) + (usage.get("completion_tokens") or 0)
+            if isinstance(total, int) and total > 0:
+                self.tokens += total
+                return
+        self.tokens += (len(sent) + len(received)) // 3 + 1
+
+
 class TranslationProvider(Protocol):
     name: str
 
     def supports(self, locale: str) -> bool: ...
 
-    def translate(self, texts: list[str], source: str, target: str) -> list[str]: ...
+    def translate(
+        self, texts: list[str], source: str, target: str, meter: Meter | None = None
+    ) -> list[str]: ...
 
 
 _PROMPT = (
@@ -128,24 +152,27 @@ class OpenAICompatible:
     def supports(self, locale: str) -> bool:
         return True  # a general-purpose model; quality is left to the operator's choice
 
-    def translate(self, texts: list[str], source: str, target: str) -> list[str]:
+    def translate(
+        self, texts: list[str], source: str, target: str, meter: Meter | None = None
+    ) -> list[str]:
+        meter = meter if meter is not None else Meter()
         out: list[str] = []
         for start in range(0, len(texts), self.batch_size):
-            out += self._translate(texts[start : start + self.batch_size], source, target)
+            out += self._translate(texts[start : start + self.batch_size], source, target, meter)
         return out
 
-    def _translate(self, texts: list[str], source: str, target: str) -> list[str]:
+    def _translate(self, texts: list[str], source: str, target: str, meter: Meter) -> list[str]:
         try:
-            return self._request(texts, source, target)
+            return self._request(texts, source, target, meter)
         except _BadAnswer as exc:
             if len(texts) == 1:
                 raise ProviderError(f"the model answered badly: {exc}", retryable=True) from None
             half = len(texts) // 2
-            return self._translate(texts[:half], source, target) + self._translate(
-                texts[half:], source, target
+            return self._translate(texts[:half], source, target, meter) + self._translate(
+                texts[half:], source, target, meter
             )
 
-    def _request(self, texts: list[str], source: str, target: str) -> list[str]:
+    def _request(self, texts: list[str], source: str, target: str, meter: Meter) -> list[str]:
         n = len(texts)
         # The extra fields go first: the ones the translation depends on cannot be overridden.
         body: dict[str, Any] = {
@@ -185,7 +212,7 @@ class OpenAICompatible:
         except urllib.error.HTTPError as exc:
             if exc.code == 400 and self._structured:
                 self._structured = False  # the server has no structured output
-                return self._request(texts, source, target)
+                return self._request(texts, source, target, meter)
             # 408/429 and 5xx are temporary; anything else (auth, unknown model) is not.
             retryable = exc.code in (408, 429) or exc.code >= 500
             raise ProviderError(
@@ -195,6 +222,8 @@ class OpenAICompatible:
             raise ProviderError(
                 f"the translation API is unreachable: {exc}", retryable=True
             ) from None
+        # An answered request used tokens even when its content turns out to be unusable.
+        meter.add(data, json.dumps(body["messages"], ensure_ascii=False), _content(data))
         return self._parse(data, n)
 
     def _post_retrying(self, body: dict[str, Any]) -> Any:
@@ -255,6 +284,14 @@ class OpenAICompatible:
         if len(texts) != n:
             raise _BadAnswer(f"{len(texts)} texts for {n}")
         return texts
+
+
+def _content(data: Any) -> str:
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    return content if isinstance(content, str) else ""
 
 
 _MAX_WAIT = 60.0

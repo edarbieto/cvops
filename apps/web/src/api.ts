@@ -195,7 +195,7 @@ const translationsPath = (id: string, n: number) => `/cvs/${id}/versions/${n}/tr
 
 /** machine: queued (202, with its task); copy: a manual translation starting as the base.
  * Throws TRANSLATION_EXISTS (send replace), TRANSLATION_PENDING, TRANSLATION_DISABLED,
- * TRANSLATION_QUOTA_EXCEEDED. */
+ * AI_QUOTA_EXCEEDED. */
 export const createTranslation = (id: string, n: number, locale: string, method: 'machine' | 'copy', replace = false) =>
   request<{ translation: Translation; task?: { id: string; locale: string } }>('POST', translationsPath(id, n), {
     locale,

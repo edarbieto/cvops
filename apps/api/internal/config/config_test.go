@@ -129,19 +129,19 @@ func TestLoadTranslation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.TranslationEnabled() || cfg.TranslationProvider != "none" || cfg.TranslationMonthlyChars != 50000 {
-		t.Fatalf("defaults: %q %d", cfg.TranslationProvider, cfg.TranslationMonthlyChars)
+	if cfg.TranslationEnabled() || cfg.TranslationProvider != "none" || cfg.AIMonthlyTokens != 200000 {
+		t.Fatalf("defaults: %q %d", cfg.TranslationProvider, cfg.AIMonthlyTokens)
 	}
 
 	env := required(nil)
-	env["TRANSLATION_PROVIDER"], env["TRANSLATION_MONTHLY_CHARS_PER_USER"] = "OpenAI", "0"
-	if cfg, err = Load(lookupFrom(env)); err != nil || !cfg.TranslationEnabled() || cfg.TranslationMonthlyChars != 0 {
+	env["TRANSLATION_PROVIDER"], env["AI_MONTHLY_TOKENS_PER_USER"] = "OpenAI", "0"
+	if cfg, err = Load(lookupFrom(env)); err != nil || !cfg.TranslationEnabled() || cfg.AIMonthlyTokens != 0 {
 		t.Fatalf("openai: %+v %v", cfg, err)
 	}
 
 	for k, v := range map[string]string{
-		"TRANSLATION_PROVIDER":               "deepl",
-		"TRANSLATION_MONTHLY_CHARS_PER_USER": "-1",
+		"TRANSLATION_PROVIDER":       "deepl",
+		"AI_MONTHLY_TOKENS_PER_USER": "-1",
 	} {
 		env := required(nil)
 		env[k] = v

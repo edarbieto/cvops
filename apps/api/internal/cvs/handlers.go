@@ -53,8 +53,10 @@ type Handlers struct {
 
 // Translation configures machine translation of saved versions (ADR-008).
 type Translation struct {
-	Enabled      bool  // false for TRANSLATION_PROVIDER=none: translations are written by hand
-	MonthlyChars int32 // per-user quota; 0 disables it
+	Enabled bool // false for TRANSLATION_PROVIDER=none: translations are written by hand
+	// MonthlyTokens is the per-user AI quota shared by every AI operation (ADR-014); 0
+	// disables it.
+	MonthlyTokens int64
 }
 
 // New creates the handlers.

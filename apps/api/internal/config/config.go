@@ -71,8 +71,9 @@ type Config struct {
 	// TRANSLATION_PROVIDER, "none" (default) or "openai": machine translation of saved versions
 	// (ADR-008). engine-worker calls the provider; the API only enqueues.
 	TranslationProvider string
-	// TRANSLATION_MONTHLY_CHARS_PER_USER, default 50000; 0 disables the quota.
-	TranslationMonthlyChars int
+	// AI_MONTHLY_TOKENS_PER_USER, default 200000; 0 disables the quota. Model tokens each
+	// user may spend per calendar month on every AI operation together (ADR-014).
+	AIMonthlyTokens int64
 }
 
 // TranslationEnabled reports whether saving a primary version enqueues translations.
@@ -92,19 +93,19 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	}
 
 	cfg := Config{
-		Addr:                    ":8080",
-		LogLevel:                slog.LevelInfo,
-		ShutdownTimeout:         10 * time.Second,
-		SignupMode:              SignupAllowlist,
-		ArtifactsDir:            "/data/artifacts",
-		ArtifactTTL:             7 * 24 * time.Hour,
-		TranslationProvider:     "none",
-		TranslationMonthlyChars: 50000,
-		SourceURL:               DefaultSourceURL,
-		DatabaseURL:             get("DATABASE_URL"),
-		EngineURL:               strings.TrimSuffix(get("ENGINE_URL"), "/"),
-		Google:                  OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
-		GitHub:                  OAuthClient{ID: get("GITHUB_CLIENT_ID"), Secret: get("GITHUB_CLIENT_SECRET")},
+		Addr:                ":8080",
+		LogLevel:            slog.LevelInfo,
+		ShutdownTimeout:     10 * time.Second,
+		SignupMode:          SignupAllowlist,
+		ArtifactsDir:        "/data/artifacts",
+		ArtifactTTL:         7 * 24 * time.Hour,
+		TranslationProvider: "none",
+		AIMonthlyTokens:     200000,
+		SourceURL:           DefaultSourceURL,
+		DatabaseURL:         get("DATABASE_URL"),
+		EngineURL:           strings.TrimSuffix(get("ENGINE_URL"), "/"),
+		Google:              OAuthClient{ID: get("GOOGLE_CLIENT_ID"), Secret: get("GOOGLE_CLIENT_SECRET")},
+		GitHub:              OAuthClient{ID: get("GITHUB_CLIENT_ID"), Secret: get("GITHUB_CLIENT_SECRET")},
 	}
 	var errs []error
 
@@ -157,12 +158,12 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	if cfg.TranslationProvider != "none" && cfg.TranslationProvider != "openai" {
 		errs = append(errs, fmt.Errorf("TRANSLATION_PROVIDER must be none or openai, got %q", cfg.TranslationProvider))
 	}
-	if v := get("TRANSLATION_MONTHLY_CHARS_PER_USER"); v != "" {
-		n, err := strconv.Atoi(v)
+	if v := get("AI_MONTHLY_TOKENS_PER_USER"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 0 {
-			errs = append(errs, fmt.Errorf("TRANSLATION_MONTHLY_CHARS_PER_USER must be a number >= 0, got %q", v))
+			errs = append(errs, fmt.Errorf("AI_MONTHLY_TOKENS_PER_USER must be a number >= 0, got %q", v))
 		}
-		cfg.TranslationMonthlyChars = n
+		cfg.AIMonthlyTokens = n
 	}
 
 	if cfg.DatabaseURL == "" {

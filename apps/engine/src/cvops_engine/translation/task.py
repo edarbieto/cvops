@@ -4,8 +4,8 @@ Payload: ``{cv_id, version_id, source_locale, target_locale}``. The API creates 
 the target content row as ``pending`` in the same transaction as the task.
 
 1. The translatable leaves of the base content (``locales.leaf_items``) go to the
-   provider in one batch, after the per-user monthly quota check. Each distinct text is
-   sent once.
+   provider in one batch, after the per-user monthly AI quota check (``ai_quota``). Each
+   distinct text is sent once; the model tokens used are recorded as ``result.tokens``.
 2. The target YAML is the base document with those leaves replaced (section titles
    renamed) and ``locale`` set to the target language; everything else is kept.
 3. A text whose markup the provider broke keeps its source text; the task result counts
@@ -24,13 +24,13 @@ from typing import Any
 import psycopg
 import ruamel.yaml
 
-from cvops_engine import locales, sample
+from cvops_engine import ai_quota, locales, sample
 from cvops_engine.queue import Task
 from cvops_engine.translation import batch
 from cvops_engine.translation.providers import ProviderError, TranslationProvider
 from cvops_engine.worker import PermanentError
 
-QUOTA_EXCEEDED = "TRANSLATION_QUOTA_EXCEEDED"
+QUOTA_EXCEEDED = ai_quota.QUOTA_EXCEEDED
 
 
 def _yaml() -> ruamel.yaml.YAML:
@@ -42,9 +42,9 @@ def _yaml() -> ruamel.yaml.YAML:
 
 
 class TranslateHandler:
-    def __init__(self, provider: TranslationProvider | None, monthly_chars: int) -> None:
+    def __init__(self, provider: TranslationProvider | None, monthly_tokens: int) -> None:
         self.provider = provider
-        self.monthly_chars = monthly_chars  # 0 disables the quota
+        self.monthly_tokens = monthly_tokens  # 0 disables the quota
 
     def __call__(self, conn: psycopg.Connection, task: Task) -> dict[str, Any]:
         try:
@@ -83,14 +83,17 @@ class TranslateHandler:
             raise PermanentError("the version or its translation no longer exists")
         base, status = row
         if status != "pending":
-            return {"chars": 0, "skipped": f"translation is {status}"}
+            return {"chars": 0, "tokens": 0, "skipped": f"translation is {status}"}
 
         document = _yaml().load(base)
         items = locales.leaf_items(document)
         texts = list(dict.fromkeys(text for _, text in items))  # distinct, in order
 
-        chars = batch.characters(texts)
-        self._check_quota(conn, task, chars)
+        chars, tokens = batch.characters(texts), 0
+        try:
+            ai_quota.check(conn, task.user_id, self.monthly_tokens, batch.estimate_tokens(chars))
+        except ai_quota.QuotaExceeded as exc:
+            raise PermanentError(str(exc)) from exc
         translated: dict[str, str | None] = {}
         if texts:
             try:
@@ -100,7 +103,7 @@ class TranslateHandler:
                     raise
                 raise PermanentError(str(exc)) from exc
             translated = dict(zip(texts, result.texts, strict=True))
-            chars = result.chars
+            chars, tokens = result.chars, result.tokens
 
         replacements: dict[tuple, str] = {}
         untranslated = 0
@@ -115,25 +118,7 @@ class TranslateHandler:
         out = io.StringIO()
         _yaml().dump(document, out)
         self._store(conn, version_id, target, out.getvalue())
-        return {"chars": chars, "texts": len(texts), "untranslated": untranslated}
-
-    def _check_quota(self, conn: psycopg.Connection, task: Task, chars: int) -> None:
-        if self.monthly_chars <= 0 or chars == 0 or task.user_id is None:
-            return
-        (used,) = conn.execute(
-            """
-            SELECT coalesce(sum((result ->> 'chars')::int), 0)
-            FROM tasks
-            WHERE user_id = %s AND kind = 'translate' AND status = 'done'
-              AND created_at >= date_trunc('month', now())
-            """,
-            (task.user_id,),
-        ).fetchone()
-        if used + chars > self.monthly_chars:
-            raise PermanentError(
-                f"{QUOTA_EXCEEDED}: this translation needs {chars} characters and "
-                f"{max(self.monthly_chars - used, 0)} of {self.monthly_chars} are left this month"
-            )
+        return {"chars": chars, "tokens": tokens, "texts": len(texts), "untranslated": untranslated}
 
     @staticmethod
     def _apply(document, replacements: dict[tuple, str], target: str) -> int:

@@ -225,10 +225,12 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 ```
 
 Task results (`tasks.result`): export `{"artifact_id": "…"}`; translate
-`{"chars", "texts", "untranslated"}`, where `chars` (characters sent to the provider) is
-what the monthly quota sums, `texts` the distinct texts translated, and `untranslated`
-how many kept their source text because the provider broke their markup. A translate task that fails leaves the content row `failed`; its
-`tasks.error` starts with `TRANSLATION_QUOTA_EXCEEDED:` when the quota stopped it.
+`{"chars", "tokens", "texts", "untranslated"}`, where `chars` are the characters sent to
+the provider, `tokens` the model tokens used (what the monthly AI quota sums over every
+AI task, ADR-014), `texts` the distinct texts translated, and `untranslated` how many
+kept their source text because the provider broke their markup. A translate task that
+fails leaves the content row `failed`; its `tasks.error` starts with `AI_QUOTA_EXCEEDED:`
+when the quota stopped it.
 
 ## Error codes
 
@@ -256,5 +258,5 @@ how many kept their source text because the provider broke their markup. A trans
 | 422 | THEME_INVALID | The engine has no such theme |
 | 429 | RATE_LIMITED | Too many requests |
 | 429 | TOO_MANY_TASKS | The user already has 5 exports queued or running |
-| 429 | TRANSLATION_QUOTA_EXCEEDED | Monthly per-user translation quota reached |
+| 429 | AI_QUOTA_EXCEEDED | Monthly per-user AI quota reached (`details.limit`, `details.used`, in tokens) |
 | 502 | ENGINE_UNAVAILABLE | Engine did not respond |

@@ -72,7 +72,7 @@ type harness struct {
 
 // newTranslation configures machine translation for a harness; tests of the disabled
 // mode swap it.
-var newTranslation = func() cvs.Translation { return cvs.Translation{Enabled: true, MonthlyChars: 1000} }
+var newTranslation = func() cvs.Translation { return cvs.Translation{Enabled: true, MonthlyTokens: 1000} }
 
 // newShareLimiter builds the per-IP limiter of public share endpoints; tests of the limit
 // itself swap it for a tight one.

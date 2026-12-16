@@ -43,8 +43,16 @@ OpenRouter) for all three features.
 - The credit is **prepaid**: when it runs out, requests fail; there is no open-ended bill.
 - Prefer endpoints quantized at fp8 or better (OpenRouter provider preferences), so the
   quality does not change with the host a request lands on.
-- Every AI operation counts against a **per-user monthly quota**, extending the
-  translation quota of ADR-008, so one account cannot use up the shared credit.
+- Every AI operation counts against one **per-user monthly quota in model tokens**
+  (`AI_MONTHLY_TOKENS_PER_USER`, default 200 000, 0 disables it), replacing the character
+  quota of ADR-008, so one account cannot use up the shared credit. Tokens fit every
+  feature (a scanned page has no characters to count) and follow the bill. Each AI task
+  records the tokens the server reports (an estimate when it reports none) as
+  `result.tokens`; usage sums them over the user's finished tasks of the calendar month.
+  The API refuses new requests once it is used up (`429 AI_QUOTA_EXCEEDED`), and the
+  engine checks again with an estimate before calling the model. A busy month (one import,
+  20 tailorings, two translations) is ~70 000 tokens; at the default, 50 users who all use
+  their whole quota cost about $2 a month.
 - Self-hosters still point CVOps at any OpenAI-compatible endpoint, local or hosted.
 
 ### How the features talk to the model

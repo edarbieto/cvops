@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"math"
 	"net"
 	"net/http"
 	"os"
@@ -94,7 +93,7 @@ func run() error {
 			// Preview requests are debounced at 400 ms by the editor (~2.5/s per user).
 			Preview: preview.New(engineClient, ratelimit.New(5, 10), logger),
 			CVs: cvs.New(pool, engineClient, cvs.Translation{
-				Enabled: cfg.TranslationEnabled(), MonthlyChars: int32(min(cfg.TranslationMonthlyChars, math.MaxInt32)),
+				Enabled: cfg.TranslationEnabled(), MonthlyTokens: cfg.AIMonthlyTokens,
 			}, logger),
 			Exports:      exports.New(pool, engineClient, taskEvents, cfg.ArtifactsDir, cfg.ArtifactTTL, logger),
 			Applications: applications.New(pool, logger),

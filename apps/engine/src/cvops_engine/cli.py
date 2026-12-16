@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> None:
 def _run_worker(concurrency: int, log_level: str) -> None:
     import pathlib
 
-    from cvops_engine import render
+    from cvops_engine import ai_quota, render
     from cvops_engine.artifacts import ExportHandler, parse_ttl
     from cvops_engine.translation import providers
     from cvops_engine.translation.task import TranslateHandler
@@ -64,7 +64,11 @@ def _run_worker(concurrency: int, log_level: str) -> None:
         sys.exit(str(exc))
     try:
         provider = providers.from_env()
-        monthly_chars = int(os.environ.get("TRANSLATION_MONTHLY_CHARS_PER_USER", "50000"))
+        monthly_tokens = int(
+            os.environ.get("AI_MONTHLY_TOKENS_PER_USER", str(ai_quota.DEFAULT_MONTHLY_TOKENS))
+        )
+        if monthly_tokens < 0:
+            raise ValueError("AI_MONTHLY_TOKENS_PER_USER must be >= 0")
     except ValueError as exc:
         sys.exit(str(exc))
     artifacts_dir = pathlib.Path(os.environ.get("ARTIFACTS_DIR", "/data/artifacts")).resolve()
@@ -74,7 +78,7 @@ def _run_worker(concurrency: int, log_level: str) -> None:
     exports = ExportHandler(artifacts_dir, ttl)
     w = Worker(
         database_url,
-        {"export": exports, "translate": TranslateHandler(provider, monthly_chars)},
+        {"export": exports, "translate": TranslateHandler(provider, monthly_tokens)},
         concurrency=concurrency,
         maintenance=[exports.purge_expired],
     )

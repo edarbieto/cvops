@@ -46,9 +46,9 @@ class TranslationProvider(Protocol):
   `TRANSLATION_API_URL`, an optional `TRANSLATION_API_KEY` and `TRANSLATION_MODEL`.
   The same setup serves a self-hoster with their own GPU/Mac and a hosted instance
   pointing at shared inference.
-- Per-user monthly character quota (`TRANSLATION_MONTHLY_CHARS_PER_USER`, default 50 000,
-  0 disables it) protects the shared inference server. Usage is derived from task
-  results: the characters actually sent, counted by calendar month.
+- A per-user monthly quota protects the shared inference server. Usage is derived from
+  task results by calendar month. It counted characters sent at first; since ADR-014 it
+  counts model tokens shared by every AI operation (`AI_MONTHLY_TOKENS_PER_USER`).
 
 **Implementation notes (M4).** Markup protection (`translation/markup.py`): bold, italic
 and link text become `<b>`, `<i>` and `<a i="n">`; link targets, code spans and bare URLs

@@ -61,7 +61,7 @@ const en = {
     TRANSLATION_CONFLICT: 'This translation was saved in another tab or device.',
     TRANSLATION_IN_USE: 'This translation was sent with a job application or is shared, so it cannot change.',
     TRANSLATION_DISABLED: 'AI translation is turned off on this instance.',
-    TRANSLATION_QUOTA_EXCEEDED: 'Your monthly AI-translation quota is used up. You can still translate by hand.',
+    AI_QUOTA_EXCEEDED: 'Your monthly AI quota is used up. You can still translate by hand.',
     CONTENT_TOO_LARGE: 'The content is too large.',
     CV_INVALID: 'The CV has errors. Fix them in the YAML first.',
     TITLE_INVALID: 'The title must have 1 to 200 characters.',

@@ -50,10 +50,12 @@ class Spanish:
     def supports(self, locale: str) -> bool:
         return locale == "es"
 
-    def translate(self, texts, source, target):
+    def translate(self, texts, source, target, meter=None):
         if self.error:
             raise self.error
         self.calls.append(list(texts))
+        if meter is not None:
+            meter.tokens += 100 + sum(len(t) for t in texts)
         return ["perdido" if t in self.broken else GLOSSARY.get(t, "ES " + t) for t in texts]
 
 
@@ -147,6 +149,7 @@ def test_translation_rewrites_prose_and_keeps_the_rest(fx: Fixture) -> None:
     assert "company: Acme" in es and "name: Jane Doe" in es and "language: spanish" in es
     assert render.validate(es).valid
     assert len(provider.calls) == 1 and result["chars"] > 0
+    assert result["tokens"] == 100 + sum(len(t) for t in provider.calls[0])
     assert result["texts"] == 5 and result["untranslated"] == 0
     # The draft (base language) is never touched.
     assert fx.draft() == PRIMARY
@@ -208,7 +211,7 @@ def test_finished_or_deleted_translations_are_left_alone(fx: Fixture) -> None:
            origin = 'manual' WHERE version_id = %s AND locale = 'es'""",
         (v1,),
     )
-    assert fx.run(TranslateHandler(Spanish(), 0), v1)["chars"] == 0
+    assert fx.run(TranslateHandler(Spanish(), 0), v1)["tokens"] == 0
     assert fx.content(v1)["content"] == "mine"
 
     fx.conn.execute(
@@ -220,7 +223,8 @@ def test_finished_or_deleted_translations_are_left_alone(fx: Fixture) -> None:
 
 def test_quota_is_enforced_per_user_and_month(fx: Fixture) -> None:
     v1 = fx.version(1, PRIMARY)
-    used = fx.run(TranslateHandler(Spanish(), 0), v1)["chars"]
+    used = fx.run(TranslateHandler(Spanish(), 0), v1)["tokens"]
+    assert used > 0
 
     v2 = fx.version(2, PRIMARY.replace("Cut latency", "Cut cost"))
     with pytest.raises(PermanentError, match=QUOTA_EXCEEDED):

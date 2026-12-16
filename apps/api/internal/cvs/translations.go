@@ -75,19 +75,19 @@ func translationPending(w http.ResponseWriter) {
 	httpx.WriteError(w, http.StatusConflict, "TRANSLATION_PENDING", "the machine translation has not finished yet")
 }
 
-// quotaExhausted writes 429 when the user has no translation characters left this month.
+// quotaExhausted writes 429 when the user has no AI tokens left this month (ADR-014).
 func (h *Handlers) quotaExhausted(w http.ResponseWriter, r *http.Request) bool {
-	if h.translation.MonthlyChars <= 0 {
+	if h.translation.MonthlyTokens <= 0 {
 		return false
 	}
-	used, err := h.q.TranslationCharsThisMonth(r.Context(), pgtype.UUID{Bytes: userID(r), Valid: true})
+	used, err := h.q.AITokensThisMonth(r.Context(), pgtype.UUID{Bytes: userID(r), Valid: true})
 	if err != nil {
-		h.internalError(w, r, "translation usage", err)
+		h.internalError(w, r, "AI usage", err)
 		return true
 	}
-	if used >= h.translation.MonthlyChars {
-		httpx.WriteErrorDetails(w, http.StatusTooManyRequests, "TRANSLATION_QUOTA_EXCEEDED",
-			"the monthly translation quota is used up", map[string]any{"limit": h.translation.MonthlyChars, "used": used})
+	if used >= h.translation.MonthlyTokens {
+		httpx.WriteErrorDetails(w, http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED",
+			"the monthly AI quota is used up", map[string]any{"limit": h.translation.MonthlyTokens, "used": used})
 		return true
 	}
 	return false

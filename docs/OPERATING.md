@@ -123,7 +123,7 @@ Everything is set in `.env`; `docker compose up -d` applies changes.
 | `TRANSLATION_PROVIDER` | `none` | `openai` enables machine translation through any OpenAI-compatible server |
 | `TRANSLATION_API_URL`, `TRANSLATION_API_KEY`, `TRANSLATION_MODEL` | empty | That server's base URL, key and model |
 | `TRANSLATION_EXTRA_BODY` | empty | JSON object merged into every request, in single quotes: e.g. a router's provider preferences or turning reasoning off ([ADR-014](adr/014-hosted-model-for-ai-assistance.md)) |
-| `TRANSLATION_MONTHLY_CHARS_PER_USER` | `50000` | Per-user monthly quota; `0` disables it |
+| `AI_MONTHLY_TOKENS_PER_USER` | `200000` | Model tokens each user may spend per calendar month on every AI operation together; `0` disables the quota ([ADR-014](adr/014-hosted-model-for-ai-assistance.md)) |
 | `CVOPS_LOG_LEVEL`, `ENGINE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 
 ## Upgrade

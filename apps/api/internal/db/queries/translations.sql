@@ -48,9 +48,10 @@ SELECT (SELECT count(*) FROM job_descriptions j
        (SELECT count(*) FROM share_links s
         WHERE s.cv_version_id = @version_id AND s.locale = @locale)::int AS share_links;
 
--- name: TranslationCharsThisMonth :one
--- Characters sent to the provider for the user this calendar month (the quota's usage).
-SELECT coalesce(sum((result ->> 'chars')::int), 0)::int
+-- name: AITokensThisMonth :one
+-- Model tokens the user's finished AI tasks used this calendar month, whatever their kind
+-- (the AI quota's usage, ADR-014): every AI task records them as result.tokens.
+SELECT coalesce(sum((result ->> 'tokens')::bigint), 0)::bigint
 FROM tasks
-WHERE user_id = $1 AND kind = 'translate' AND status = 'done'
+WHERE user_id = $1 AND status = 'done' AND result ? 'tokens'
   AND created_at >= date_trunc('month', now());

@@ -56,7 +56,7 @@ const es: Messages = {
     TRANSLATION_CONFLICT: 'Esta traducción se guardó en otra pestaña u otro dispositivo.',
     TRANSLATION_IN_USE: 'Esta traducción se envió con una postulación o está compartida, así que no puede cambiar.',
     TRANSLATION_DISABLED: 'La traducción con IA está desactivada en esta instancia.',
-    TRANSLATION_QUOTA_EXCEEDED: 'Usaste toda tu cuota mensual de traducción con IA. Aún puedes traducir a mano.',
+    AI_QUOTA_EXCEEDED: 'Usaste toda tu cuota mensual de IA. Aún puedes traducir a mano.',
     CONTENT_TOO_LARGE: 'El contenido es demasiado grande.',
     CV_INVALID: 'El CV tiene errores. Corrígelos primero en el YAML.',
     TITLE_INVALID: 'El título debe tener entre 1 y 200 caracteres.',

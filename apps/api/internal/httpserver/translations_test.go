@@ -253,17 +253,18 @@ func TestTranslationSentWithAnApplicationIsFrozen(t *testing.T) {
 	}
 }
 
-func TestTranslationQuota(t *testing.T) {
+func TestAIQuota(t *testing.T) {
 	hs := newHarness(t, config.SignupOpen)
 	hs.login("good")
 	cvID := hs.cvWithVersions(1)
 	if _, err := hs.pool.Exec(context.Background(), `
 		INSERT INTO tasks (id, user_id, kind, payload, status, result)
-		SELECT gen_random_uuid(), user_id, 'translate', '{}', 'done', '{"chars": 1000}' FROM cvs WHERE id = $1`, cvID); err != nil {
+		SELECT gen_random_uuid(), user_id, 'translate', '{}'::jsonb, 'done', r::jsonb
+		FROM cvs, unnest(ARRAY['{"chars": 99, "tokens": 600}', '{"tokens": 400}']) AS r WHERE id = $1`, cvID); err != nil {
 		t.Fatal(err)
 	}
 	rec := hs.api("POST", "/api/v1/cvs/"+cvID+"/versions/1/translations", `{"locale":"es","method":"machine"}`)
-	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "TRANSLATION_QUOTA_EXCEEDED") {
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "AI_QUOTA_EXCEEDED") {
 		t.Fatalf("over quota: %d %s", rec.Code, rec.Body)
 	}
 	// Writing a translation by hand costs nothing.

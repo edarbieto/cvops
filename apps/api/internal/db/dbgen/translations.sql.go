@@ -12,6 +12,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const aITokensThisMonth = `-- name: AITokensThisMonth :one
+SELECT coalesce(sum((result ->> 'tokens')::bigint), 0)::bigint
+FROM tasks
+WHERE user_id = $1 AND status = 'done' AND result ? 'tokens'
+  AND created_at >= date_trunc('month', now())
+`
+
+// Model tokens the user's finished AI tasks used this calendar month, whatever their kind
+// (the AI quota's usage, ADR-014): every AI task records them as result.tokens.
+func (q *Queries) AITokensThisMonth(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, aITokensThisMonth, userID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createTranslation = `-- name: CreateTranslation :exec
 INSERT INTO cv_version_contents (version_id, locale, content, content_sha256, origin, translation_status, provider)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -194,21 +210,6 @@ func (q *Queries) SaveTranslation(ctx context.Context, arg SaveTranslationParams
 		&i.Revision,
 	)
 	return i, err
-}
-
-const translationCharsThisMonth = `-- name: TranslationCharsThisMonth :one
-SELECT coalesce(sum((result ->> 'chars')::int), 0)::int
-FROM tasks
-WHERE user_id = $1 AND kind = 'translate' AND status = 'done'
-  AND created_at >= date_trunc('month', now())
-`
-
-// Characters sent to the provider for the user this calendar month (the quota's usage).
-func (q *Queries) TranslationCharsThisMonth(ctx context.Context, userID pgtype.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, translationCharsThisMonth, userID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const translationUsage = `-- name: TranslationUsage :one

@@ -81,8 +81,10 @@ class FakeProvider:
     def supports(self, locale: str) -> bool:
         return True
 
-    def translate(self, texts, source, target):
+    def translate(self, texts, source, target, meter=None):
         self.calls.append(texts)
+        if meter is not None:
+            meter.tokens += 10
         return ["T:" + t for t in texts]
 
 
@@ -97,11 +99,12 @@ def test_batch_sends_one_call_and_counts_characters() -> None:
     assert result.texts[1] == "T:first\n  - T:nested\n"
     assert result.chars == sum(len(t) for t in fake.calls[0])
     assert result.chars == batch.characters(texts)
+    assert result.tokens == 10
 
 
 def test_batch_restores_markup_and_layout() -> None:
     class Spanish(FakeProvider):
-        def translate(self, texts, source, target):
+        def translate(self, texts, source, target, meter=None):
             return [t.replace("team", "equipo").replace("nested", "anidado") for t in texts]
 
     result = batch.translate(Spanish(), ["led **a** team", "first\n  - nested\n"], "en", "es")
@@ -111,7 +114,7 @@ def test_batch_restores_markup_and_layout() -> None:
 
 def test_batch_marks_only_texts_with_broken_markup() -> None:
     class Lossy(FakeProvider):
-        def translate(self, texts, source, target):
+        def translate(self, texts, source, target, meter=None):
             return ["sin enlace" if "<a" in t else t for t in texts]
 
     lossy = Lossy()
@@ -125,7 +128,7 @@ def test_batch_marks_only_texts_with_broken_markup() -> None:
 
 def test_batch_retries_broken_texts_once_on_their_own() -> None:
     class FlakyOnce(FakeProvider):
-        def translate(self, texts, source, target):
+        def translate(self, texts, source, target, meter=None):
             self.calls.append(texts)
             if len(self.calls) == 1:
                 return [t.replace("<a", "<z").replace("</a>", "</z>") for t in texts]
@@ -167,6 +170,7 @@ class _ChatStub(BaseHTTPRequestHandler):
     error_body = b""
     reject_schema = False
     answer: str | None = None
+    usage: dict | None = None
     requests: list[dict] = []
 
     def do_POST(self) -> None:  # noqa: N802
@@ -184,7 +188,10 @@ class _ChatStub(BaseHTTPRequestHandler):
         content = stub.answer
         if content is None:
             content = json.dumps({"texts": ["ES:" + t for t in texts]})
-        data = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+        answer = {"choices": [{"message": {"content": content}}]}
+        if stub.usage is not None:
+            answer["usage"] = stub.usage
+        data = json.dumps(answer).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -198,6 +205,7 @@ class _ChatStub(BaseHTTPRequestHandler):
 @pytest.fixture
 def chat_stub():
     _ChatStub.status, _ChatStub.reject_schema, _ChatStub.answer = 200, False, None
+    _ChatStub.usage = None
     _ChatStub.failures, _ChatStub.error_body = 0, b""
     _ChatStub.requests = []
     server = HTTPServer(("127.0.0.1", 0), _ChatStub)
@@ -238,6 +246,32 @@ def test_openai_sends_extra_fields_without_letting_them_override_its_own(chat_st
     sent = stub.requests[0]
     assert sent["reasoning"] == {"enabled": False} and sent["provider"] == {"zdr": True}
     assert sent["model"] == "m" and sent["temperature"] == 0
+
+
+def test_openai_counts_the_tokens_the_server_reports(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.usage = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150}
+    meter = providers.Meter()
+
+    providers.OpenAICompatible(url, "m", batch_size=1).translate(["a", "b"], "en", "es", meter)
+
+    assert meter.tokens == 300  # two requests
+
+
+def test_openai_estimates_tokens_when_the_server_reports_none(chat_stub) -> None:
+    url, _ = chat_stub
+    meter = providers.Meter()
+    providers.OpenAICompatible(url, "m").translate(["hello"], "en", "es", meter)
+    assert 100 < meter.tokens < 1000  # the prompt is most of it
+
+
+def test_openai_counts_answers_it_cannot_use(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.answer, stub.usage = "not json", {"total_tokens": 40}
+    meter = providers.Meter()
+    with pytest.raises(providers.ProviderError):
+        providers.OpenAICompatible(url, "m").translate(["a", "b"], "en", "es", meter)
+    assert meter.tokens == 2 * 40  # the batch, then its first half alone
 
 
 def test_openai_without_key_sends_no_authorization(chat_stub) -> None:
