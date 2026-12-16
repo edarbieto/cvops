@@ -85,6 +85,7 @@ const es: Messages = {
     titleTranslation: 'Traducción',
     titleApplications: 'Postulaciones',
     titleAccount: 'Cuenta',
+    offline: 'Estás sin conexión. Tus cambios se quedan en esta página y se guardan cuando vuelva la conexión; las demás acciones esperan.',
   },
 
   login: {
@@ -155,9 +156,11 @@ const es: Messages = {
       saving: 'Guardando…',
       conflict: 'Editado en otro lugar',
       error: 'No se pudo guardar; se reintenta en la próxima edición',
+      offline: 'Sin conexión, aún sin guardar',
     },
     saveVersion: 'Guardar versión',
     noChanges: 'No hay cambios desde la última versión',
+    needsConnection: 'Requiere conexión',
     conflict: 'Este borrador se guardó desde otra pestaña u otro dispositivo.',
     loadTheirs: 'Cargar el otro (descartar el mío)',
     keepMine: 'Quedarme con el mío (sobrescribir)',

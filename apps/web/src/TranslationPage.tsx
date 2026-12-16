@@ -44,6 +44,7 @@ import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
 import { editorTabs } from './editor/tabs'
+import { useOnline } from './ui/online'
 import { useToast } from './ui/toasts'
 
 // How often a pending machine translation is checked (it takes about a minute).
@@ -66,6 +67,7 @@ function translationError(t: Messages, err: unknown): string {
  */
 export default function TranslationPage({ cvId, number, locale }: Props) {
   const t = useT()
+  const online = useOnline()
   const toast = useToast()
   const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
@@ -298,12 +300,12 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               <p className="muted">{status === 'failed' ? t.translation.failedBody : t.translation.noneBody}</p>
               <div className="page-actions">
                 {machine && (
-                  <button type="button" className="primary" disabled={busy} onClick={() => onCreate('machine', status === 'failed')}>
+                  <button type="button" className="primary" disabled={busy || !online} onClick={() => onCreate('machine', status === 'failed')}>
                     <Sparkle size={16} />
                     {status === 'failed' ? t.translation.tryAiAgain : t.translation.translateAi}
                   </button>
                 )}
-                <button type="button" disabled={busy} onClick={() => onCreate('copy', status === 'failed')}>
+                <button type="button" disabled={busy || !online} onClick={() => onCreate('copy', status === 'failed')}>
                   <PencilSimple size={16} />
                   {t.translation.translateByHand}
                 </button>
@@ -353,8 +355,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         <button
           type="button"
           className="primary"
-          disabled={busy || !dirty || problems.errors > 0}
-          title={problems.errors > 0 ? t.common.fixYamlFirst : undefined}
+          disabled={busy || !online || !dirty || problems.errors > 0}
+          title={!online ? t.editor.needsConnection : problems.errors > 0 ? t.common.fixYamlFirst : undefined}
           onClick={() => onSave()}
         >
           <Check size={16} />

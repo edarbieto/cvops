@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, renderTypst, type RenderDiagnostic } from '../api'
+import { errorText, useT } from '../i18n/i18n'
 import { Previewer } from './previewer'
 
 const PREVIEW_DEBOUNCE_MS = 400
@@ -14,6 +15,12 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
  * browser to an SVG shown as an <img>. `edit` debounces; `show` renders at once.
  */
 export function usePreview() {
+  const t = useT()
+  // Read by the render loop, which outlives a render; kept current after each one.
+  const messages = useRef(t)
+  useEffect(() => {
+    messages.current = t
+  }, [t])
   const [diagnostics, setDiagnostics] = useState<RenderDiagnostic[]>([])
   const [url, setUrl] = useState<string | null>(null)
   const [stale, setStale] = useState(false)
@@ -52,8 +59,12 @@ export function usePreview() {
       if (mine !== seq.current) return
       if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
         timer.current = window.setTimeout(run, 1000)
+      } else if (!navigator.onLine) {
+        // Offline (ADR-013): keep the last preview, dimmed, and render again on reconnect.
+        setStale(true)
+        window.addEventListener('online', () => mine === seq.current && run(), { once: true })
       } else {
-        setErrors([(err as Error).message])
+        setErrors([errorText(messages.current, err)])
         setStale(true)
       }
       return

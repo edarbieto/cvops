@@ -13,6 +13,7 @@ import {
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { useDialog } from './ui/dialogs'
+import { useOnline } from './ui/online'
 import { useToast } from './ui/toasts'
 
 function message(t: Messages, err: unknown) {
@@ -24,6 +25,7 @@ type Props = { cvId: string; locales: string[] }
 
 export default function SharePanel({ cvId, locales }: Props) {
   const t = useT()
+  const online = useOnline()
   const dialog = useDialog()
   const toast = useToast()
   const [links, setLinks] = useState<ShareLink[] | null>(null)
@@ -109,7 +111,7 @@ export default function SharePanel({ cvId, locales }: Props) {
             ))}
           </select>
         )}
-        <button type="submit" className="primary" disabled={versions.length === 0}>
+        <button type="submit" className="primary" disabled={versions.length === 0 || !online}>
           <LinkSimple size={16} />
           {t.share.create}
         </button>

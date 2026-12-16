@@ -16,6 +16,7 @@ import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
 import { navigate } from './router'
 import Menu from './ui/Menu'
+import { useOnline } from './ui/online'
 
 type Props = {
   cvId: string
@@ -39,6 +40,7 @@ const go = (path: string) => (e: { preventDefault: () => void }) => {
 /** A version's translations, each opening its editor, and a menu to start a new one. */
 function Translations({ cvId, version, base }: { cvId: string; version: Version; base: string }) {
   const t = useT()
+  const online = useOnline()
   const path = (locale: string) => `/cvs/${cvId}/versions/${version.number}/${locale}`
   const have = new Set(version.locales.map((l) => l.locale))
   const missing = CV_LANGUAGES.filter((l) => !have.has(l))
@@ -69,6 +71,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
         ))}
       {missing.length > 0 && (
         <Menu
+          disabled={!online}
           className="ghost sm"
           label={t.history.translateVersion(version.number)}
           trigger={

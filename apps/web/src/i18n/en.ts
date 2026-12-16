@@ -90,6 +90,7 @@ const en = {
     titleTranslation: 'Translation',
     titleApplications: 'Applications',
     titleAccount: 'Account',
+    offline: 'You are offline. Your edits stay on this page and are saved when the connection returns; other actions wait for it.',
   },
 
   login: {
@@ -159,9 +160,11 @@ const en = {
       saving: 'Saving…',
       conflict: 'Edited elsewhere',
       error: 'Save failed, retrying on next edit',
+      offline: 'Offline, not saved yet',
     },
     saveVersion: 'Save version',
     noChanges: 'No changes since the last version',
+    needsConnection: 'Needs a connection',
     conflict: 'This draft was saved from another tab or device.',
     loadTheirs: 'Load theirs (discard mine)',
     keepMine: 'Keep mine (overwrite)',

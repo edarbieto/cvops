@@ -72,8 +72,9 @@ provider's pages inside the window and returns to it.
   saved when the connection returns."
 - Autosave keeps the edits in the page while offline (state "Offline, not saved yet"
   instead of an error) and saves them when the `online` event fires. Saving a version,
-  exporting, translating and sharing are disabled while offline, with the reason in
-  their tooltip.
+  exporting, translating and sharing are disabled while offline; the banner says why,
+  and the save buttons say it in their tooltip. The preview keeps its last render and
+  runs again on reconnect.
 - Screens that fail to load show their existing error with **Try again**.
 - Drafts are not written to device storage. Closing the page with unsaved edits shows
   the existing `beforeunload` warning, which Safari may skip for an installed app.

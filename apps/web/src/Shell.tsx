@@ -5,6 +5,7 @@ import CvList from './CvList'
 import { navigate, usePath } from './router'
 import { useT } from './i18n/i18n'
 import Menu from './ui/Menu'
+import { useOnline } from './ui/online'
 import { applyTheme, currentTheme, type Theme } from './ui/theme'
 
 // The editor pulls in CodeMirror and typst.ts; load it only when a CV is opened.
@@ -16,6 +17,7 @@ const AccountPage = lazy(() => import('./AccountPage'))
 
 export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => void }) {
   const t = useT()
+  const online = useOnline()
   const [busy, setBusy] = useState(false)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const path = usePath()
@@ -121,6 +123,10 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
           />
         </div>
       </header>
+      {/* Mounted while online too, so screen readers hear the change. */}
+      <div className={online ? 'sr-only' : 'offline-banner'} role="status">
+        {!online && t.shell.offline}
+      </div>
       <main className="app" id="main" tabIndex={-1} ref={main}>
         {translationMatch ? (
           <Suspense fallback={null}>

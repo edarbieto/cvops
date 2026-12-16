@@ -91,3 +91,11 @@ main:focus {
   color: var(--fg);
   border-bottom-color: var(--fg);
 }
+
+/* Shown while the browser is offline (ADR-013). */
+.offline-banner {
+  padding: var(--space-2) var(--space-4);
+  background: var(--warning-subtle);
+  border-bottom: 1px solid var(--warning);
+  font-size: var(--text-sm);
+}

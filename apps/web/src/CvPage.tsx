@@ -39,11 +39,12 @@ import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
 import { editorTabs } from './editor/tabs'
 import { errorText, useT } from './i18n/i18n'
+import { useOnline } from './ui/online'
 import { useToast } from './ui/toasts'
 
 const AUTOSAVE_MS = 1000
 
-type SaveState = 'saved' | 'pending' | 'saving' | 'conflict' | 'error'
+type SaveState = 'saved' | 'pending' | 'saving' | 'conflict' | 'error' | 'offline'
 
 /** The status dot's class for each save state. */
 const STATUS_CLASS: Record<SaveState, string> = {
@@ -52,6 +53,7 @@ const STATUS_CLASS: Record<SaveState, string> = {
   saving: 'saving',
   conflict: 'conflict',
   error: 'failed',
+  offline: 'unsaved',
 }
 
 const ms = (n: number) => `${Math.round(n)} ms`
@@ -66,6 +68,7 @@ export default function CvPage({ id }: { id: string }) {
   // Bumped on every edit so the autosave timer restarts after the last keystroke.
   const [editTick, setEditTick] = useState(0)
   const [state, setState] = useState<SaveState>('saved')
+  const online = useOnline()
   const [loadError, setLoadError] = useState<string | null>(null)
   const preview = usePreview()
   const { diagnostics, timings, show: showPreview, edit: editPreview } = preview
@@ -138,7 +141,8 @@ export default function CvPage({ id }: { id: string }) {
           revision.current = Number(err.details.revision)
           setState('conflict')
         } else {
-          setState('error')
+          // Offline the edits wait in the page; autosave resumes when the connection returns.
+          setState(navigator.onLine ? 'error' : 'pending')
         }
         return false
       }
@@ -146,12 +150,14 @@ export default function CvPage({ id }: { id: string }) {
     [cv],
   )
 
-  // Debounced autosave, one request at a time; paused while a conflict is unresolved.
+  // Debounced autosave, one request at a time; paused while a conflict is unresolved or
+  // the browser is offline (it runs again on the `online` event).
   useEffect(() => {
-    if (state !== 'pending') return
+    if (state !== 'pending' || !online) return
     saveTimer.current = window.setTimeout(() => save(latest.current, revision.current), AUTOSAVE_MS)
     return () => window.clearTimeout(saveTimer.current)
-  }, [state, save, editTick])
+  }, [state, save, editTick, online])
+  const shown: SaveState = !online && (state === 'pending' || state === 'error') ? 'offline' : state
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -289,7 +295,7 @@ export default function CvPage({ id }: { id: string }) {
             V{base.version}
           </span>
         )}
-        <span className={`status ${STATUS_CLASS[state]}`}>{t.editor.status[state]}</span>
+        <span className={`status ${STATUS_CLASS[shown]}`}>{t.editor.status[shown]}</span>
         {/* Autosave runs on every pause in typing: screen readers hear only what needs the
             user, a conflict or a failed save. The region stays mounted so changes are read. */}
         <span className="sr-only" role="status">
@@ -307,8 +313,13 @@ export default function CvPage({ id }: { id: string }) {
           type="button"
           className="primary"
           onClick={() => void onSaveVersion()}
-          disabled={busy || !base.dirty || problems.errors > 0}
-          title={problems.errors > 0 ? t.common.fixYamlFirst : base.dirty ? undefined : t.editor.noChanges}
+          disabled={busy || !online || !base.dirty || problems.errors > 0}
+          title={
+            !online ? t.editor.needsConnection
+            : problems.errors > 0 ? t.common.fixYamlFirst
+            : base.dirty ? undefined
+            : t.editor.noChanges
+          }
         >
           <Check size={16} />
           {t.editor.saveVersion}

@@ -4,6 +4,7 @@ import { ApiError, EXPORT_FORMATS, requestExport, type ExportFormat } from './ap
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { waitForTask } from './tasks'
+import { useOnline } from './ui/online'
 import Menu from './ui/Menu'
 import { useToast } from './ui/toasts'
 
@@ -41,6 +42,7 @@ function message(t: Messages, err: unknown): string {
 
 export default function ExportMenu({ cvId, locale, version, before, label }: Props) {
   const t = useT()
+  const online = useOnline()
   const [busy, setBusy] = useState<ExportFormat | null>(null)
   const toast = useToast()
 
@@ -65,7 +67,7 @@ export default function ExportMenu({ cvId, locale, version, before, label }: Pro
 
   return (
     <Menu
-      disabled={busy !== null}
+      disabled={busy !== null || !online}
       trigger={
         <>
           {busy ? <CircleNotch size={16} className="spin" /> : <DownloadSimple size={16} />}
