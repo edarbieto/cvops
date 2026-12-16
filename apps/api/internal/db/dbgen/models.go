@@ -160,4 +160,6 @@ type User struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	UiLocale    pgtype.Text
+	EditorView  string
+	YamlWrap    bool
 }

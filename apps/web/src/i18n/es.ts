@@ -436,6 +436,11 @@ const es: Messages = {
     languageHint: 'El idioma de esta interfaz. Tus CVs conservan sus propios idiomas.',
     languageAuto: 'Automático (idioma del navegador)',
     languageSaved: 'Idioma guardado',
+    editorHeading: 'Editor',
+    editorHint: 'Se guardan en tu cuenta: las mismas en todos tus dispositivos.',
+    openIn: 'Abrir los CVs en',
+    wrapLines: 'Ajustar las líneas largas en el editor YAML',
+    preferencesSaved: 'Preferencias guardadas',
     dataHeading: 'Tus datos',
     dataBody:
       'Descarga todo lo que guarda esta cuenta: cada CV con su borrador, versiones y traducciones en YAML de rendercv, además de tus postulaciones y enlaces compartidos en JSON.',

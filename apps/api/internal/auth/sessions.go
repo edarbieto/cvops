@@ -31,6 +31,10 @@ type User struct {
 	AvatarURL   string
 	// UILocale is the interface language chosen on the account page; "" follows the browser.
 	UILocale string
+	// EditorView is the view a CV opens in: "yaml" or "form".
+	EditorView string
+	// YAMLWrap soft-wraps long lines in the YAML editor.
+	YAMLWrap bool
 }
 
 type ctxKey struct{}
@@ -111,7 +115,8 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 				s.logger.WarnContext(r.Context(), "session touch", "error", err)
 			}
 		}
-		u := User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName.String, AvatarURL: row.AvatarUrl.String, UILocale: row.UiLocale.String}
+		u := User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName.String, AvatarURL: row.AvatarUrl.String, UILocale: row.UiLocale.String,
+			EditorView: row.EditorView, YAMLWrap: row.YamlWrap}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	})
 }

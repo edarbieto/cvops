@@ -46,6 +46,7 @@ import { tabPanel } from './ui/tabPanel'
 import PaneSwitch, { type Pane } from './editor/PaneSwitch'
 import { editorTabs } from './editor/tabs'
 import { useOnline } from './ui/online'
+import { usePrefs } from './ui/prefs'
 import { useToast } from './ui/toasts'
 
 // How often a pending machine translation is checked (it takes about a minute).
@@ -82,7 +83,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const [initial, setInitial] = useState<string | null>(null)
   const [docKey, setDocKey] = useState(0)
   const [content, setContent] = useState('')
-  const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
+  const { prefs } = usePrefs()
+  const [leftTab, setLeftTab] = useState(prefs.editor_view)
   const tabsId = useId()
   const cvTitle = cv?.title
   useEffect(() => {

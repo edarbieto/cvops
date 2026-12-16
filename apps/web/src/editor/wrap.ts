@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { errorText, useT } from '../i18n/i18n'
+import { usePrefs } from '../ui/prefs'
+import { useToast } from '../ui/toasts'
 
-const KEY = 'cvops-yaml-wrap'
-
-/** Word wrap in the YAML editor, remembered across pages and visits. */
+/** Word wrap in the YAML editor: an account preference, so the same on every device. */
 export function useWrap(): [boolean, () => void] {
-  const [wrap, setWrap] = useState(() => localStorage.getItem(KEY) === 'on')
-  const toggle = () =>
-    setWrap((w) => {
-      localStorage.setItem(KEY, w ? 'off' : 'on')
-      return !w
-    })
-  return [wrap, toggle]
+  const { prefs, setPrefs } = usePrefs()
+  const t = useT()
+  const toast = useToast()
+  const toggle = () => {
+    setPrefs({ yaml_wrap: !prefs.yaml_wrap }).catch((err) => toast({ kind: 'error', title: errorText(t, err) }))
+  }
+  return [prefs.yaml_wrap, toggle]
 }

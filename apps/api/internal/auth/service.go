@@ -280,6 +280,8 @@ func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 		"display_name": u.DisplayName,
 		"avatar_url":   u.AvatarURL,
 		"ui_locale":    uiLocale,
+		"editor_view":  u.EditorView,
+		"yaml_wrap":    u.YAMLWrap,
 		"identities":   out,
 	})
 }
@@ -288,32 +290,63 @@ func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 // users.ui_locale and the web app's catalogues).
 var UILocales = []string{"en", "es"}
 
-// HandleUpdateMe: PATCH /api/v1/me {ui_locale}. ui_locale is one of UILocales, or null
-// to follow the browser; the field must be present. → 200 with the GET /me body.
+// EditorViews are the views a CV can open in (also the CHECK on users.editor_view).
+var EditorViews = []string{"yaml", "form"}
+
+// HandleUpdateMe: PATCH /api/v1/me {ui_locale?, editor_view?, yaml_wrap?}. Fields left out
+// keep their value; at least one is required. ui_locale is one of UILocales, or null to
+// follow the browser; editor_view one of EditorViews; yaml_wrap a boolean.
+// → 200 with the GET /me body.
 func (s *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	u, _ := UserFrom(r.Context())
 	var req struct {
-		UILocale json.RawMessage `json:"ui_locale"`
+		UILocale   json.RawMessage `json:"ui_locale"`
+		EditorView json.RawMessage `json:"editor_view"`
+		YAMLWrap   json.RawMessage `json:"yaml_wrap"`
 	}
 	if !httpx.DecodeJSON(w, r, 4<<10, &req) {
 		return
 	}
-	var locale *string
-	if len(req.UILocale) == 0 || json.Unmarshal(req.UILocale, &locale) != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "ui_locale must be a language code or null")
+	if len(req.UILocale) == 0 && len(req.EditorView) == 0 && len(req.YAMLWrap) == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "nothing to update")
 		return
 	}
-	if locale != nil && !slices.Contains(UILocales, *locale) {
-		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "LOCALE_UNSUPPORTED",
-			"unsupported interface language", map[string]any{"supported": UILocales})
-		return
+	if len(req.UILocale) > 0 {
+		var locale *string
+		if json.Unmarshal(req.UILocale, &locale) != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "ui_locale must be a language code or null")
+			return
+		}
+		if locale != nil && !slices.Contains(UILocales, *locale) {
+			httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "LOCALE_UNSUPPORTED",
+				"unsupported interface language", map[string]any{"supported": UILocales})
+			return
+		}
+		u.UILocale = ""
+		if locale != nil {
+			u.UILocale = *locale
+		}
 	}
-	u.UILocale = ""
-	if locale != nil {
-		u.UILocale = *locale
+	if len(req.EditorView) > 0 {
+		var view string
+		if json.Unmarshal(req.EditorView, &view) != nil || !slices.Contains(EditorViews, view) {
+			httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "editor_view must be yaml or form")
+			return
+		}
+		u.EditorView = view
 	}
-	if err := s.q.SetUserUILocale(r.Context(), dbgen.SetUserUILocaleParams{ID: u.ID, UiLocale: text(u.UILocale)}); err != nil {
-		s.internalError(w, r, "set ui locale", err)
+	if len(req.YAMLWrap) > 0 {
+		var wrap *bool // null decodes without error; it is not a boolean
+		if json.Unmarshal(req.YAMLWrap, &wrap) != nil || wrap == nil {
+			httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "yaml_wrap must be a boolean")
+			return
+		}
+		u.YAMLWrap = *wrap
+	}
+	if err := s.q.SetUserSettings(r.Context(), dbgen.SetUserSettingsParams{
+		ID: u.ID, UiLocale: text(u.UILocale), EditorView: u.EditorView, YamlWrap: u.YAMLWrap,
+	}); err != nil {
+		s.internalError(w, r, "set user settings", err)
 		return
 	}
 	s.HandleMe(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))

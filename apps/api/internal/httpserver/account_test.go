@@ -237,3 +237,46 @@ func TestUpdateInterfaceLanguage(t *testing.T) {
 		t.Fatalf("after PATCH null: %v", v)
 	}
 }
+
+func TestUpdateEditorPreferences(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	me := func(rec *httptest.ResponseRecorder) map[string]any {
+		t.Helper()
+		var m map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("me: %d %s", rec.Code, rec.Body)
+		}
+		return m
+	}
+
+	if m := me(hs.do("GET", "/api/v1/me", nil)); m["editor_view"] != "yaml" || m["yaml_wrap"] != false {
+		t.Fatalf("defaults: %v %v", m["editor_view"], m["yaml_wrap"])
+	}
+	hs.api("PATCH", "/api/v1/me", `{"ui_locale":"es"}`)
+	// Each field on its own; the others keep their value.
+	if m := me(hs.api("PATCH", "/api/v1/me", `{"editor_view":"form"}`)); m["editor_view"] != "form" || m["yaml_wrap"] != false || m["ui_locale"] != "es" {
+		t.Fatalf("after editor_view: %v", m)
+	}
+	if m := me(hs.api("PATCH", "/api/v1/me", `{"yaml_wrap":true}`)); m["editor_view"] != "form" || m["yaml_wrap"] != true || m["ui_locale"] != "es" {
+		t.Fatalf("after yaml_wrap: %v", m)
+	}
+	if m := me(hs.do("GET", "/api/v1/me", nil)); m["editor_view"] != "form" || m["yaml_wrap"] != true {
+		t.Fatalf("GET after PATCHes: %v", m)
+	}
+
+	for _, body := range []string{
+		`{"editor_view":"preview"}`,
+		`{"editor_view":null}`,
+		`{"yaml_wrap":"yes"}`,
+		`{"yaml_wrap":null}`,
+		`{"editor_view":"yaml","yaml_wrap":1}`, // one bad field rejects the whole request
+	} {
+		if rec := hs.api("PATCH", "/api/v1/me", body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "REQUEST_INVALID") {
+			t.Fatalf("PATCH %s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	if m := me(hs.do("GET", "/api/v1/me", nil)); m["editor_view"] != "form" || m["yaml_wrap"] != true {
+		t.Fatalf("rejected PATCHes changed preferences: %v", m)
+	}
+}

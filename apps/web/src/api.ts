@@ -14,6 +14,10 @@ export type Me = {
   avatar_url: string
   /** Interface language chosen on the account page; null follows the browser (ADR-012). */
   ui_locale: string | null
+  /** The view a CV opens in. */
+  editor_view: 'yaml' | 'form'
+  /** Soft-wraps long lines in the YAML editor. */
+  yaml_wrap: boolean
   identities: { provider: string; email?: string }[]
 }
 
@@ -86,7 +90,8 @@ export const logout = () => request<void>('POST', '/auth/logout')
 export const ACCOUNT_EXPORT_URL = '/api/v1/me/export'
 /** Throws CONFIRMATION_INVALID unless `confirm` is the account's email. */
 export const deleteAccount = (confirm: string) => request<void>('DELETE', '/me', { confirm })
-export const updateMe = (patch: { ui_locale: string | null }) => request<Me>('PATCH', '/me', patch)
+export const updateMe = (patch: Partial<Pick<Me, 'ui_locale' | 'editor_view' | 'yaml_wrap'>>) =>
+  request<Me>('PATCH', '/me', patch)
 
 export const loginUrl = (provider: string, returnTo: string) =>
   `/api/v1/auth/${encodeURIComponent(provider)}/login?return_to=${encodeURIComponent(returnTo)}`

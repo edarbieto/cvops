@@ -45,6 +45,8 @@ erDiagram
 | display_name | text | | |
 | avatar_url | text | | |
 | ui_locale | text | CHECK in (`en`, `es`) | Interface language chosen on the account page; NULL follows the browser (ADR-012) |
+| editor_view | text | NOT NULL DEFAULT `yaml`, CHECK in (`yaml`, `form`) | The view a CV opens in (account page) |
+| yaml_wrap | boolean | NOT NULL DEFAULT false | Soft-wrap long lines in the YAML editor (account page) |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
 ### identities

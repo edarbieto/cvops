@@ -37,8 +37,8 @@
 | GET | /api/v1/auth/{provider}/callback | IdP callback; creates session; redirects to SPA | public |
 | POST | /api/v1/auth/{provider}/link | Link another provider to the current user (not implemented yet) | user |
 | POST | /api/v1/auth/logout | Delete current session | user |
-| GET | /api/v1/me | Current user `{id, email, display_name, avatar_url, ui_locale, identities[]}`; `ui_locale` is `en`, `es` or `null` (follow the browser, ADR-012) | user |
-| PATCH | /api/v1/me | `{ui_locale}` → `200` with the GET body; `ui_locale` must be present, one of `en`, `es` or `null` (`422 LOCALE_UNSUPPORTED` with `details.supported`) | user |
+| GET | /api/v1/me | Current user `{id, email, display_name, avatar_url, ui_locale, editor_view, yaml_wrap, identities[]}`; `ui_locale` is `en`, `es` or `null` (follow the browser, ADR-012); `editor_view` is `yaml` or `form` (the view a CV opens in); `yaml_wrap` is a boolean | user |
+| PATCH | /api/v1/me | `{ui_locale?, editor_view?, yaml_wrap?}` → `200` with the GET body; fields left out keep their value, at least one is required, and one invalid field rejects the request. `ui_locale` is `en`, `es` or `null` (`422 LOCALE_UNSUPPORTED` with `details.supported`); `editor_view` is `yaml` or `form`; `yaml_wrap` is `true` or `false`, not `null` (`400 REQUEST_INVALID`) | user |
 | DELETE | /api/v1/me | Delete the account and everything it owns `{confirm}` → `204`, session cookie cleared; `confirm` must be the account's email, case-insensitive (`422 CONFIRMATION_INVALID`). CVs, versions, translations, share links, job applications and tasks go by cascade; generated files only this user's tasks point at expire at once and engine-worker deletes them | user |
 | GET | /api/v1/me/export | ZIP of all the account's data, from one snapshot: `account.json` (user, identities, job applications), and per CV `cvs/<title-slug>-<id[:8]>/` with `cv.json` (metadata, versions with their languages, share links), `draft.yaml` and `v<n>.<locale>.yaml` for every saved content | user |
 

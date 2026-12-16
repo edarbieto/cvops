@@ -41,6 +41,7 @@ import PaneSwitch, { type Pane } from './editor/PaneSwitch'
 import { editorTabs } from './editor/tabs'
 import { errorText, useT } from './i18n/i18n'
 import { useOnline } from './ui/online'
+import { usePrefs } from './ui/prefs'
 import { useToast } from './ui/toasts'
 
 const AUTOSAVE_MS = 1000
@@ -77,7 +78,8 @@ export default function CvPage({ id }: { id: string }) {
   const { diagnostics, timings, show: showPreview, edit: editPreview } = preview
   const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
   const [tab, setTab] = useState<'preview' | 'history' | 'share'>('preview')
-  const [leftTab, setLeftTab] = useState<'yaml' | 'form'>('yaml')
+  const { prefs } = usePrefs()
+  const [leftTab, setLeftTab] = useState(prefs.editor_view)
   const tabsId = useId()
   const cvTitle = cv?.title
   useEffect(() => {

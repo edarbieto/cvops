@@ -2,6 +2,7 @@ import { DownloadSimple, Trash, User } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
 import { ACCOUNT_EXPORT_URL, deleteAccount, updateMe, type Me } from './api'
 import { errorText, loadMessages, UI_LANG_NAMES, UI_LANGS, useI18n, userLang } from './i18n/i18n'
+import { usePrefs, type Prefs } from './ui/prefs'
 import { useToast } from './ui/toasts'
 
 export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => void }) {
@@ -13,6 +14,16 @@ export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (m
   // The account's choice; '' follows the browser.
   const [uiLocale, setUiLocale] = useState(me.ui_locale ?? '')
   const matches = confirm.trim().toLowerCase() === me.email.toLowerCase()
+  const { prefs, setPrefs } = usePrefs()
+
+  async function onPrefs(patch: Partial<Prefs>) {
+    try {
+      await setPrefs(patch)
+      toast({ title: t.account.preferencesSaved })
+    } catch (err) {
+      toast({ kind: 'error', title: errorText(t, err) })
+    }
+  }
 
   async function onLanguage(value: string) {
     const previous = uiLocale
@@ -82,6 +93,31 @@ export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (m
               </option>
             ))}
           </select>
+        </label>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>{t.account.editorHeading}</h2>
+        </div>
+        <p className="muted">{t.account.editorHint}</p>
+        <label className="field editor-pick">
+          <span>{t.account.openIn}</span>
+          <select
+            value={prefs.editor_view}
+            onChange={(e) => void onPrefs({ editor_view: e.target.value as Prefs['editor_view'] })}
+          >
+            <option value="yaml">{t.editor.tabYaml}</option>
+            <option value="form">{t.editor.tabForm}</option>
+          </select>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={prefs.yaml_wrap}
+            onChange={(e) => void onPrefs({ yaml_wrap: e.target.checked })}
+          />
+          {t.account.wrapLines}
         </label>
       </section>
 

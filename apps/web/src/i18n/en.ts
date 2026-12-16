@@ -442,6 +442,11 @@ const en = {
     languageHint: 'The language of this interface. Your CVs keep their own languages.',
     languageAuto: 'Automatic (browser language)',
     languageSaved: 'Language saved',
+    editorHeading: 'Editor',
+    editorHint: 'Kept on your account, so the same on every device.',
+    openIn: 'Open CVs in',
+    wrapLines: 'Wrap long lines in the YAML editor',
+    preferencesSaved: 'Preferences saved',
     dataHeading: 'Your data',
     dataBody:
       'Download everything this account holds: every CV with its draft, versions and translations as rendercv YAML, plus your applications and share links as JSON.',
