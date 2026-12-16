@@ -166,7 +166,7 @@ Fixes and small improvements found by the maintainer using the app daily, before
 launch work freezes what ships. No new screens.
 
 - [x] YAML editor in dark mode: caret, error tooltips and search panel
-- [ ] YAML editor suggestions: field completion and hover descriptions from the JSON schema of the engine's rendercv, served by the engine for its installed version; a `# yaml-language-server` comment is kept when present, never added
+- [x] YAML editor suggestions: field completion and hover descriptions from the JSON schema of the engine's rendercv, served by the engine for its installed version; a `# yaml-language-server` comment is kept when present, never added; Enter after a key with no value indents its block
 - [ ] CodeMirror's own texts (search panel and others) in the catalogues
 - [x] Editor preferences on the account page, kept per account: default view (YAML or Form) and YAML word wrap
 - [ ] Dependency updates: Dependabot weekly, grouped per ecosystem; rendercv and Typst pinned and upgraded by hand with a checklist

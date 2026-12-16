@@ -10,6 +10,7 @@ def test_manifest_lists_packages_and_font_families():
     assert any(p.startswith("preview/fontawesome/") for p in m["packages"])
     assert "SourceSans3-Regular.ttf" in m["fonts"]["Source Sans 3"]
     assert m["icon_family"] in m["fonts"]
+    assert m["schema"].startswith("schema/rendercv-") and m["schema"].endswith(".json")
 
 
 def test_only_listed_files_are_served():
@@ -22,5 +23,18 @@ def test_only_listed_files_are_served():
         "packages/../../pyproject.toml",
         "packages/preview/../README.md",
         "/etc/passwd",
+        "schema/rendercv.json",
     ]:
         assert client.get(f"/internal/assets/{bad}").status_code == 404, bad
+
+
+def test_schema_matches_the_installed_rendercv():
+    client = TestClient(create_app())
+    res = client.get(f"/internal/assets/{assets.manifest()['schema']}")
+    assert res.status_code == 200 and res.headers["content-type"] == "application/json"
+    schema = res.json()
+    assert "$id" not in schema  # the upstream id names rendercv's main branch
+    assert set(schema["properties"]) >= {"cv", "design", "locale", "settings"}
+    design = schema["$defs"]["BuiltInDesign"]
+    assert "classic" in design["discriminator"]["mapping"]
+    assert "render_command" not in schema["$defs"]["Settings"]["properties"]

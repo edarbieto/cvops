@@ -179,6 +179,7 @@ const en = {
     format: 'Format',
     formatTitle: 'Re-indent and tidy the YAML (also done when saving)',
     wrap: 'Wrap',
+    schemaExamples: 'Examples',
     wrapOn: 'Word wrap is on',
     wrapOff: 'Word wrap is off',
     yamlLabel: (locale: string) => `YAML (${locale.toUpperCase()})`,

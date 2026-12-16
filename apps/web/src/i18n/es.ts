@@ -175,6 +175,7 @@ const es: Messages = {
     format: 'Formatear',
     formatTitle: 'Reindentar y ordenar el YAML (también se hace al guardar)',
     wrap: 'Ajustar',
+    schemaExamples: 'Ejemplos',
     wrapOn: 'El ajuste de línea está activado',
     wrapOff: 'El ajuste de línea está desactivado',
     yamlLabel: (locale: string) => `YAML (${locale.toUpperCase()})`,

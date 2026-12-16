@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from cvops_engine import assets, engine_version, render, sample
@@ -65,12 +65,16 @@ def create_app() -> FastAPI:
         file = assets.resolve(path)
         if file is None:
             return JSONResponse(status_code=404, content={"error": {"code": "NOT_FOUND"}})
+        if isinstance(file, bytes):
+            return Response(file, media_type=_media_type(path))
         return FileResponse(file, media_type=_media_type(path))
 
     return app
 
 
 def _media_type(path: str) -> str:
+    if path.endswith(".json"):
+        return "application/json"
     if path.endswith((".ttf", ".otf")):
         return "font/ttf" if path.endswith(".ttf") else "font/otf"
     if path.endswith((".typ", ".toml", ".txt")) or path.endswith("LICENSE"):

@@ -1,5 +1,5 @@
 // Package assets serves the Typst packages and fonts the browser needs for the live
-// preview (ADR-004), proxied from the engine. File URLs embed the engine version, so
+// preview (ADR-004), and the YAML editor's JSON schema, proxied from the engine. File URLs embed the engine version, so
 // they are cached as immutable; only the manifest is revalidated.
 package assets
 
@@ -29,6 +29,7 @@ type Manifest struct {
 	Packages      []string            `json:"packages"`
 	Fonts         map[string][]string `json:"fonts"`
 	IconFamily    string              `json:"icon_family"`
+	Schema        string              `json:"schema"` // JSON schema of the engine's rendercv, a file under BaseURL
 	BaseURL       string              `json:"base_url"`
 }
 

@@ -18,6 +18,7 @@ import type { RenderDiagnostic } from '../api'
 import { toEditorDiagnostics } from './diagnostics'
 import { hangingIndent } from './hangingIndent'
 import { inkHighlighting } from './highlight'
+import { indentAfterKey, loadSchema, schemaSupport } from './schema'
 
 const theme = EditorView.theme({
   '&': { height: '100%', fontSize: 'var(--text-md)', backgroundColor: 'var(--bg)', color: 'inherit' },
@@ -42,7 +43,19 @@ const theme = EditorView.theme({
   '.cm-diagnostic': { padding: '6px 10px' },
   '.cm-diagnostic-error': { borderLeftColor: 'var(--danger)' },
   '.cm-diagnostic-warning': { borderLeftColor: 'var(--warning)' },
+  '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', maxHeight: '16em' },
   '.cm-tooltip-autocomplete > ul > li': { padding: '2px 8px' },
+  '.cm-completionDetail': { marginLeft: '1em', fontStyle: 'normal', color: 'var(--fg-muted)' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail': { color: 'inherit' },
+  '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: 'var(--weight-semibold)' },
+  '.cm-tooltip.cm-completionInfo': { padding: '6px 10px', maxWidth: '24rem', lineHeight: 1.45 },
+  '.cm-schema-hover': { padding: '6px 10px', maxWidth: '28rem', lineHeight: 1.45 },
+  '.cm-schema-hover-head': { color: 'var(--fg-muted)' },
+  '.cm-schema-hover-head code': { color: 'var(--fg)', fontWeight: 'var(--weight-semibold)' },
+  '.cm-schema-hover p': { margin: '4px 0 0' },
+  '.cm-schema-hover-examples': { color: 'var(--fg-muted)' },
+  '.cm-completionInfo': { whiteSpace: 'pre-line' },
+  '.cm-schema-hover code, .cm-completionInfo code': { fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--bg-inverse)', color: 'var(--fg-inverse)' },
   '.cm-panels': { backgroundColor: 'var(--bg-subtle)', color: 'var(--fg)' },
   '.cm-panels-top': { borderBottom: '1px solid var(--border)' },
@@ -111,8 +124,9 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
           inkHighlighting,
           yaml(),
           lintGutter(),
+          schemaSupport({ examples: t.editor.schemaExamples }),
           EditorState.tabSize.of(2),
-          keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+          keymap.of([{ key: 'Enter', run: indentAfterKey }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': hintId, tabindex: '0', spellcheck: 'false' }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onChangeRef.current(u.state.doc.toString())
@@ -123,6 +137,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
       }),
     })
     view.current = v
+    void loadSchema() // ready before the first suggestion
     onReady?.({
       replace(text) {
         const current = v.state.doc.toString()

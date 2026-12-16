@@ -106,8 +106,8 @@ Diffs are computed client-side from two content responses (ADR-006).
 |--------|------|---------|------|
 | POST | /api/v1/render/typst | `{content, seq}` → `{typst, diagnostics[], seq}`; proxied to engine; rate-limited | user |
 | POST | /api/v1/render/validate | `{content}` → `{valid, diagnostics[]}` | user |
-| GET | /api/v1/assets/typst/manifest | `{engine_version, packages[], fonts{family: files[]}, icon_family, base_url}` (`no-cache`) | public |
-| GET | /api/v1/assets/typst/{engine_version}/{packages\|fonts}/… | Typst package files and font files listed in the manifest (`immutable`, 1 year); other versions `404` | public |
+| GET | /api/v1/assets/typst/manifest | `{engine_version, packages[], fonts{family: files[]}, icon_family, schema, base_url}` (`no-cache`); `schema` is the path, under `base_url`, of the JSON schema of the engine's rendercv for the YAML editor (content-hashed, without the CLI-only `settings.render_command`) | public |
+| GET | /api/v1/assets/typst/{engine_version}/{packages\|fonts\|schema}/… | Typst package files, font files and the editor's JSON schema listed in the manifest (`immutable`, 1 year); other versions `404` | public |
 
 `diagnostics[]`: `{severity: "error"|"warning", path?: "cv.sections.experience[0].start_date", message, line?, column?, end_line?, end_column?}`
 (1-based YAML coordinates when known). `typst` is `null` when any diagnostic is an error.
