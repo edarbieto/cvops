@@ -23,6 +23,8 @@ export function usePreview() {
   }, [t])
   const [diagnostics, setDiagnostics] = useState<RenderDiagnostic[]>([])
   const [url, setUrl] = useState<string | null>(null)
+  /** A page's height over its width, read from the rendered SVG. */
+  const [pageRatio, setPageRatio] = useState<number | null>(null)
   const [stale, setStale] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [timings, setTimings] = useState<{ last: Timings; medianTotal: number; n: number } | null>(null)
@@ -88,6 +90,8 @@ export function usePreview() {
     }
     // Rendered as an <img>: scripts or links inside the SVG can never run.
     pendingPaint.current = { seq: mine, t0, editAt, partial: { api, ...out.timings } }
+    const page = /data-page-width="([\d.]+)" data-page-height="([\d.]+)"/.exec(out.svg)
+    if (page) setPageRatio(Number(page[2]) / Number(page[1]))
     setUrl(URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' })))
     setErrors([])
     setStale(false)
@@ -136,5 +140,5 @@ export function usePreview() {
     })
   }, [])
 
-  return { diagnostics, url, stale, errors, timings, show, edit, onLoad }
+  return { diagnostics, url, pageRatio, stale, errors, timings, show, edit, onLoad }
 }

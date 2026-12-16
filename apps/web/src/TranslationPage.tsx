@@ -457,7 +457,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           </footer>
         </section>
         <section className="pane preview">
-          <Paper url={preview.url} stale={preview.stale} alt={`${t.common.previewAlt} (${name})`} onLoad={preview.onLoad} />
+          <Paper url={preview.url} pageRatio={preview.pageRatio} stale={preview.stale} alt={`${t.common.previewAlt} (${name})`} onLoad={preview.onLoad} />
           {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
         </section>
       </div>

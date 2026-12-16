@@ -165,8 +165,19 @@
   border: 1px solid var(--border-strong);
   box-shadow: var(--overlay-shadow);
 }
+.zoom-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+.zoom-tools button[aria-pressed='true'] {
+  background: var(--bg-subtle);
+  box-shadow: inset 0 -2px 0 var(--fg);
+}
 .zoom-level {
-  min-width: 4.5ch;
+  display: inline-flex;
+  min-width: 5ch;
   justify-content: center;
   font: var(--text-sm) var(--font-mono);
   font-variant-numeric: tabular-nums;

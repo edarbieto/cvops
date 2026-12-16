@@ -40,7 +40,7 @@ export function standaloneSvg(svg: string): string {
 }
 
 /** Gap between pages, as a share of the page width (about 15pt on A4). */
-const PAGE_GAP = 0.025
+export const PAGE_GAP = 0.025
 
 /**
  * typst.ts stacks the pages edge to edge (`<g class="typst-page" transform="translate(0, y)">`).

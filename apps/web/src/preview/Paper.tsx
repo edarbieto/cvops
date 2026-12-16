@@ -1,20 +1,32 @@
-import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
+import { ArrowsInLineVertical, ArrowsOutLineHorizontal, MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useT } from '../i18n/i18n'
+import { PAGE_GAP } from './previewer'
 
-const MIN = 0.5
+const MIN = 0.25
 const MAX = 4
 const STEP = 1.25
 const clamp = (z: number) => Math.min(MAX, Math.max(MIN, z))
 
-type Props = { url: string | null; stale: boolean; alt: string; onLoad: () => void }
+type Props = {
+  url: string | null
+  /** A page's height over its width; null until the first render. */
+  pageRatio: number | null
+  stale: boolean
+  alt: string
+  onLoad: () => void
+}
+
+/** Fit modes, as in a PDF viewer: the whole page, or the pane's width. null once zoomed by hand. */
+type Fit = 'page' | 'width' | null
 
 /**
  * The rendered CV, zoomable: buttons, + / - / 0 on the keyboard, a pinch on touch screens
  * and on trackpads (Ctrl + wheel). 100% fits the pane's width; the point under the
- * fingers or the pointer stays put while zooming.
+ * fingers or the pointer stays put while zooming. "Fit page" shows a whole page and keeps
+ * doing so when the pane is resized.
  */
-export default function Paper({ url, stale, alt, onLoad }: Props) {
+export default function Paper({ url, pageRatio, stale, alt, onLoad }: Props) {
   const t = useT()
   const scroller = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
@@ -23,6 +35,16 @@ export default function Paper({ url, stale, alt, onLoad }: Props) {
   // point in place, applied once the new size is laid out.
   const current = useRef(1)
   const anchor = useRef<{ left: number; top: number } | null>(null)
+  const [fit, setFit] = useState<Fit>('width')
+  const fitRef = useRef<Fit>('width')
+  const ratio = useRef(pageRatio)
+  useEffect(() => {
+    ratio.current = pageRatio
+  }, [pageRatio])
+  const chooseFit = (f: Fit) => {
+    fitRef.current = f
+    setFit(f)
+  }
 
   /** Zooms to `next`, keeping the point at (fx, fy) in the scroller's box (its centre by default). */
   const zoomTo = useCallback((next: number, fx?: number, fy?: number) => {
@@ -45,6 +67,48 @@ export default function Paper({ url, stale, alt, onLoad }: Props) {
       anchor.current = null
     }
   }, [zoom])
+
+  /** Zoomed by hand (buttons, keys, pinch, wheel): no fit mode any more. */
+  const zoomBy = useCallback(
+    (next: number, fx?: number, fy?: number) => {
+      fitRef.current = null
+      setFit(null)
+      zoomTo(next, fx, fy)
+    },
+    [zoomTo],
+  )
+
+  /** The whole page in view, the one now at the middle of the pane brought to the top. */
+  const fitPage = useCallback(() => {
+    const el = scroller.current
+    const r = ratio.current
+    if (!el || !r) return
+    const pad = parseFloat(getComputedStyle(el).paddingTop)
+    const width = el.clientWidth - 2 * pad
+    const z = clamp(Math.min(1, (el.clientHeight - 2 * pad) / (width * r)))
+    const step = (zoomLevel: number) => width * zoomLevel * (r + PAGE_GAP) // one page and its gap
+    const index = Math.max(0, Math.floor((el.scrollTop + el.clientHeight / 2 - pad) / step(current.current)))
+    if (z === current.current) {
+      // Same size: nothing to lay out, so scroll now.
+      el.scrollLeft = 0
+      el.scrollTop = index * step(z)
+      return
+    }
+    anchor.current = { left: 0, top: index * step(z) }
+    current.current = z
+    setZoom(z)
+  }, [])
+
+  // "Fit page" follows the pane's size (a resized window, a rotated phone).
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      if (fitRef.current === 'page') fitPage()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [fitPage])
 
   // Pinch and Ctrl + wheel need listeners that can cancel the browser's own page zoom.
   useEffect(() => {
@@ -74,7 +138,7 @@ export default function Paper({ url, stale, alt, onLoad }: Props) {
     const onTouchEnd = (e: TouchEvent) => {
       if (!pinch || e.touches.length >= 2) return
       if (sheet.current) sheet.current.style.transform = ''
-      zoomTo(current.current * pinch.scale, pinch.x, pinch.y)
+      zoomBy(current.current * pinch.scale, pinch.x, pinch.y)
       pinch = null
     }
     const onWheel = (e: WheelEvent) => {
@@ -84,7 +148,7 @@ export default function Paper({ url, stale, alt, onLoad }: Props) {
       // A trackpad pinch sends small deltas, a mouse wheel notch a large one: capped so a
       // notch is about one button press.
       const delta = Math.max(-50, Math.min(50, e.deltaY))
-      zoomTo(current.current * Math.exp(-delta * 0.005), at.x, at.y)
+      zoomBy(current.current * Math.exp(-delta * 0.005), at.x, at.y)
     }
     // Safari's own pinch events: cancelled so the gesture zooms the CV, not the page.
     const stop = (e: Event) => e.preventDefault()
@@ -105,15 +169,20 @@ export default function Paper({ url, stale, alt, onLoad }: Props) {
       el.removeEventListener('gesturestart', stop)
       el.removeEventListener('gesturechange', stop)
     }
-  }, [zoomTo])
+  }, [zoomBy])
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === '+' || e.key === '=') zoomTo(current.current * STEP)
-    else if (e.key === '-') zoomTo(current.current / STEP)
-    else if (e.key === '0') zoomTo(1)
+    if (e.key === '+' || e.key === '=') zoomBy(current.current * STEP)
+    else if (e.key === '-') zoomBy(current.current / STEP)
+    else if (e.key === '0') fitWidth()
     else return
     e.preventDefault()
+  }
+
+  function fitWidth() {
+    chooseFit('width')
+    zoomTo(1)
   }
 
   const percent = `${Math.round(zoom * 100)}%`
@@ -140,29 +209,48 @@ export default function Paper({ url, stale, alt, onLoad }: Props) {
           <button
             type="button"
             className="ghost sm icon"
-            aria-label={t.editor.zoomOut}
-            title={t.editor.zoomOut}
-            disabled={zoom <= MIN}
-            onClick={() => zoomTo(current.current / STEP)}
+            aria-label={t.editor.fitPage}
+            title={t.editor.fitPage}
+            aria-pressed={fit === 'page'}
+            disabled={!pageRatio}
+            onClick={() => {
+              chooseFit('page')
+              fitPage()
+            }}
           >
-            <MagnifyingGlassMinus size={16} />
+            <ArrowsInLineVertical size={16} />
           </button>
           <button
             type="button"
-            className="ghost sm zoom-level"
-            aria-label={t.editor.zoomFit(percent)}
-            title={t.editor.zoomFit(percent)}
-            onClick={() => zoomTo(1)}
+            className="ghost sm icon"
+            aria-label={t.editor.fitWidth}
+            title={t.editor.fitWidth}
+            aria-pressed={fit === 'width'}
+            onClick={fitWidth}
           >
-            {percent}
+            <ArrowsOutLineHorizontal size={16} />
           </button>
+          <span className="zoom-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="ghost sm icon"
+            aria-label={t.editor.zoomOut}
+            title={t.editor.zoomOut}
+            disabled={zoom <= MIN}
+            onClick={() => zoomBy(current.current / STEP)}
+          >
+            <MagnifyingGlassMinus size={16} />
+          </button>
+          <output className="zoom-level" aria-label={t.editor.zoomLevel(percent)}>
+            {percent}
+          </output>
           <button
             type="button"
             className="ghost sm icon"
             aria-label={t.editor.zoomIn}
             title={t.editor.zoomIn}
             disabled={zoom >= MAX}
-            onClick={() => zoomTo(current.current * STEP)}
+            onClick={() => zoomBy(current.current * STEP)}
           >
             <MagnifyingGlassPlus size={16} />
           </button>

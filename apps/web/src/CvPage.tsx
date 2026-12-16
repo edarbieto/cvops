@@ -467,7 +467,7 @@ export default function CvPage({ id }: { id: string }) {
             </div>
           )}
           <div className="tab-panel" hidden={tab !== 'preview'} {...tabPanel(tabsId, 'preview')}>
-            <Paper url={preview.url} stale={preview.stale} alt={t.common.previewAlt} onLoad={preview.onLoad} />
+            <Paper url={preview.url} pageRatio={preview.pageRatio} stale={preview.stale} alt={t.common.previewAlt} onLoad={preview.onLoad} />
             {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
           </div>
           <footer className="pane-foot muted" title={t.editor.timingsTitle}>
