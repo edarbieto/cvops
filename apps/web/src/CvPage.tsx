@@ -31,6 +31,7 @@ import { useWrap } from './editor/wrap'
 import { formatYaml } from './form/yamlEdit'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
+import Paper from './preview/Paper'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
@@ -466,13 +467,7 @@ export default function CvPage({ id }: { id: string }) {
             </div>
           )}
           <div className="tab-panel" hidden={tab !== 'preview'} {...tabPanel(tabsId, 'preview')}>
-            <div className={`paper-scroll${preview.stale ? ' stale' : ''}`} tabIndex={0} role="region" aria-label={t.common.previewRegion}>
-              {preview.url ? (
-                <img src={preview.url} alt={t.common.previewAlt} onLoad={preview.onLoad} />
-              ) : (
-                <p className="muted">{t.common.preparingPreview}</p>
-              )}
-            </div>
+            <Paper url={preview.url} stale={preview.stale} alt={t.common.previewAlt} onLoad={preview.onLoad} />
             {preview.errors.length > 0 && <pre className="alert danger compile-errors">{preview.errors.join('\n')}</pre>}
           </div>
           <footer className="pane-foot muted" title={t.editor.timingsTitle}>

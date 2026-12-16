@@ -1,0 +1,173 @@
+import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useT } from '../i18n/i18n'
+
+const MIN = 0.5
+const MAX = 4
+const STEP = 1.25
+const clamp = (z: number) => Math.min(MAX, Math.max(MIN, z))
+
+type Props = { url: string | null; stale: boolean; alt: string; onLoad: () => void }
+
+/**
+ * The rendered CV, zoomable: buttons, + / - / 0 on the keyboard, a pinch on touch screens
+ * and on trackpads (Ctrl + wheel). 100% fits the pane's width; the point under the
+ * fingers or the pointer stays put while zooming.
+ */
+export default function Paper({ url, stale, alt, onLoad }: Props) {
+  const t = useT()
+  const scroller = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(1)
+  // The latest zoom for event listeners, and the scroll position that keeps the focal
+  // point in place, applied once the new size is laid out.
+  const current = useRef(1)
+  const anchor = useRef<{ left: number; top: number } | null>(null)
+
+  /** Zooms to `next`, keeping the point at (fx, fy) in the scroller's box (its centre by default). */
+  const zoomTo = useCallback((next: number, fx?: number, fy?: number) => {
+    const el = scroller.current
+    const z = clamp(next)
+    if (!el || z === current.current) return
+    const r = z / current.current
+    const x = fx ?? el.clientWidth / 2
+    const y = fy ?? el.clientHeight / 2
+    anchor.current = { left: (el.scrollLeft + x) * r - x, top: (el.scrollTop + y) * r - y }
+    current.current = z
+    setZoom(z)
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el && anchor.current) {
+      el.scrollLeft = anchor.current.left
+      el.scrollTop = anchor.current.top
+      anchor.current = null
+    }
+  }, [zoom])
+
+  // Pinch and Ctrl + wheel need listeners that can cancel the browser's own page zoom.
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const local = (x: number, y: number) => {
+      const box = el.getBoundingClientRect()
+      return { x: x - box.left, y: y - box.top }
+    }
+    let pinch: { distance: number; x: number; y: number; scale: number } | null = null
+    const spread = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return
+      const mid = local((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2)
+      pinch = { distance: spread(e), ...mid, scale: 1 }
+      const page = sheet.current
+      if (page) page.style.transformOrigin = `${el.scrollLeft + mid.x - page.offsetLeft}px ${el.scrollTop + mid.y - page.offsetTop}px`
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return
+      e.preventDefault()
+      // While the fingers move, only scale the drawing; the page is re-laid out at the end.
+      pinch.scale = clamp((current.current * spread(e)) / pinch.distance) / current.current
+      if (sheet.current) sheet.current.style.transform = `scale(${pinch.scale})`
+    }
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!pinch || e.touches.length >= 2) return
+      if (sheet.current) sheet.current.style.transform = ''
+      zoomTo(current.current * pinch.scale, pinch.x, pinch.y)
+      pinch = null
+    }
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      const at = local(e.clientX, e.clientY)
+      // A trackpad pinch sends small deltas, a mouse wheel notch a large one: capped so a
+      // notch is about one button press.
+      const delta = Math.max(-50, Math.min(50, e.deltaY))
+      zoomTo(current.current * Math.exp(-delta * 0.005), at.x, at.y)
+    }
+    // Safari's own pinch events: cancelled so the gesture zooms the CV, not the page.
+    const stop = (e: Event) => e.preventDefault()
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
+    el.addEventListener('touchend', onTouchEnd)
+    el.addEventListener('touchcancel', onTouchEnd)
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('gesturestart', stop)
+    el.addEventListener('gesturechange', stop)
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+      el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onTouchEnd)
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('gesturestart', stop)
+      el.removeEventListener('gesturechange', stop)
+    }
+  }, [zoomTo])
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === '+' || e.key === '=') zoomTo(current.current * STEP)
+    else if (e.key === '-') zoomTo(current.current / STEP)
+    else if (e.key === '0') zoomTo(1)
+    else return
+    e.preventDefault()
+  }
+
+  const percent = `${Math.round(zoom * 100)}%`
+  return (
+    <div className="paper-view">
+      <div
+        ref={scroller}
+        className={`paper-scroll${stale ? ' stale' : ''}`}
+        tabIndex={0}
+        role="region"
+        aria-label={t.common.previewRegion}
+        onKeyDown={onKeyDown}
+      >
+        {url ? (
+          <div ref={sheet} className="paper" style={{ width: `${zoom * 100}%` }}>
+            <img src={url} alt={alt} onLoad={onLoad} />
+          </div>
+        ) : (
+          <p className="muted">{t.common.preparingPreview}</p>
+        )}
+      </div>
+      {url && (
+        <div className="zoom-tools" role="group" aria-label={t.editor.zoom}>
+          <button
+            type="button"
+            className="ghost sm icon"
+            aria-label={t.editor.zoomOut}
+            title={t.editor.zoomOut}
+            disabled={zoom <= MIN}
+            onClick={() => zoomTo(current.current / STEP)}
+          >
+            <MagnifyingGlassMinus size={16} />
+          </button>
+          <button
+            type="button"
+            className="ghost sm zoom-level"
+            aria-label={t.editor.zoomFit(percent)}
+            title={t.editor.zoomFit(percent)}
+            onClick={() => zoomTo(1)}
+          >
+            {percent}
+          </button>
+          <button
+            type="button"
+            className="ghost sm icon"
+            aria-label={t.editor.zoomIn}
+            title={t.editor.zoomIn}
+            disabled={zoom >= MAX}
+            onClick={() => zoomTo(current.current * STEP)}
+          >
+            <MagnifyingGlassPlus size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
