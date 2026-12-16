@@ -1,0 +1,54 @@
+# Weekly dependency updates, one pull request per ecosystem; CI must pass before merging.
+# rendercv, Typst and the browser's Typst compiler are left out: they change how stored
+# CVs render, so they are upgraded by hand (docs/DEPENDENCIES.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      web:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "@myriaddreamin/*"
+
+  - package-ecosystem: gomod
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      api:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /apps/engine
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      engine:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: rendercv
+      - dependency-name: rendercv-fonts
+      - dependency-name: typst
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      actions:
+        patterns: ["*"]
