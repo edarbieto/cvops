@@ -308,6 +308,7 @@ export default function CvPage({ id }: { id: string }) {
           {state === 'conflict' ? t.editor.conflict : state === 'error' ? t.editor.status.error : ''}
         </span>
         <span className="spacer" />
+        <PaneSwitch value={pane} onChange={setPane} inHead />
         {/* Without changes since the latest version the draft is that version: export it by number. */}
         <ExportMenu
           cvId={cv.id}

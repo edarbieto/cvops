@@ -1,7 +1,8 @@
 /* Phones and touch screens (M4.2). Loaded last: it adjusts the other files' rules. */
 
 /* The pane switch exists only on phones; wider screens show both panes. */
-.pane-switch {
+.pane-switch,
+.cv-head .head-switch {
   display: none;
 }
 
@@ -247,5 +248,50 @@
   }
   .apps-table tbody tr:hover {
     background: none;
+  }
+}
+
+/* Short screens (a phone in landscape): the CV keeps most of the height. The pane switch
+   moves into the header as icons, the header's title gives way first, and the preview's
+   timings are left out. */
+@media (max-height: 500px) {
+  .cv-head h1 {
+    flex: 1 1 0;
+    max-width: max-content;
+    min-width: 4rem;
+  }
+  .cv-head .head-locale,
+  .cv-head .head-origin,
+  .pane-foot {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (max-width: 900px) {
+  .cv-page > .pane-switch {
+    display: none;
+  }
+  .cv-head .head-switch {
+    display: flex;
+    margin: 0;
+  }
+  .head-switch button {
+    flex: none;
+    width: var(--control-h);
+    padding: 0;
+    justify-content: center;
+  }
+}
+/* A small phone in landscape: the header still fits on one line, Export as an icon. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .cv-head {
+    gap: 6px;
+  }
+  .cv-head .export-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

@@ -349,6 +349,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           {conflict !== null ? t.translation.conflict : ''}
         </span>
         <span className="spacer" />
+        <PaneSwitch value={pane} onChange={setPane} inHead />
         <ExportMenu
           cvId={cvId}
           locale={locale}

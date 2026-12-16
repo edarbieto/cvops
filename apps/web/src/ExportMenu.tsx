@@ -71,7 +71,9 @@ export default function ExportMenu({ cvId, locale, version, before, label }: Pro
       trigger={
         <>
           {busy ? <CircleNotch size={16} className="spin" /> : <DownloadSimple size={16} />}
-          {busy ? t.exportMenu.exporting(t.exportMenu.formats[busy][0]) : (label ?? t.exportMenu.export)}
+          <span className="export-label">
+            {busy ? t.exportMenu.exporting(t.exportMenu.formats[busy][0]) : (label ?? t.exportMenu.export)}
+          </span>
         </>
       }
       items={[
