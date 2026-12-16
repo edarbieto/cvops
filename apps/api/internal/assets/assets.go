@@ -37,7 +37,8 @@ type Manifest struct {
 		Version string   `json:"version,omitempty"`
 		Files   []string `json:"files"`
 	} `json:"licenses"`
-	BaseURL string `json:"base_url"`
+	Themes  []string `json:"themes"` // rendercv themes a CV can use (design.theme)
+	BaseURL string   `json:"base_url"`
 }
 
 // Handlers proxy /api/v1/assets/typst/… to the engine.

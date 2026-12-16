@@ -47,7 +47,7 @@
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
 | GET | /api/v1/cvs | `{items: Cv[]}`; active first, then archived; most recently edited first | owner |
-| POST | /api/v1/cvs | Create CV `{title, primary_locale, content?}` → `201 Cv`; without `content` the draft starts from the engine's sample in that language | owner |
+| POST | /api/v1/cvs | Create CV `{title, primary_locale, content?, theme?}` → `201 Cv`; without `content` the draft starts from the engine's sample in that language and rendercv `theme` (one of the manifest's `themes`, default `classic`; else `422 THEME_INVALID`) | owner |
 | POST | /api/v1/cvs/import | Create CV from an uploaded rendercv YAML `{title, primary_locale, content}` → `201 {cv, valid, diagnostics[]}`; a leading BOM is dropped and line endings become LF; the engine validates it, and invalid content is still imported as the draft so it can be fixed in the editor (`502 ENGINE_UNAVAILABLE` creates nothing) | owner |
 | GET | /api/v1/cvs/{cvId} | CV detail | owner |
 | PATCH | /api/v1/cvs/{cvId} | `{title?, archived?}` → `Cv` | owner |
@@ -106,7 +106,7 @@ Diffs are computed client-side from two content responses (ADR-006).
 |--------|------|---------|------|
 | POST | /api/v1/render/typst | `{content, seq}` → `{typst, diagnostics[], seq}`; proxied to engine; rate-limited | user |
 | POST | /api/v1/render/validate | `{content}` → `{valid, diagnostics[]}` | user |
-| GET | /api/v1/assets/typst/manifest | `{engine_version, packages[], fonts{family: files[]}, icon_family, schema, licenses[], base_url}` (`no-cache`); `schema` is the path, under `base_url`, of the JSON schema of the engine's rendercv for the YAML editor (content-hashed, without the CLI-only `settings.render_command`); `licenses`: `{kind: typst-package\|font, name, version?, files[]}`, the notice files (under `base_url`) of each Typst package and font family, shown on the About page | public |
+| GET | /api/v1/assets/typst/manifest | `{engine_version, packages[], fonts{family: files[]}, icon_family, schema, licenses[], themes[], base_url}` (`no-cache`); `schema` is the path, under `base_url`, of the JSON schema of the engine's rendercv for the YAML editor (content-hashed, without the CLI-only `settings.render_command`); `licenses`: `{kind: typst-package\|font, name, version?, files[]}`, the notice files (under `base_url`) of each Typst package and font family, shown on the About page; `themes`: rendercv's built-in themes (`design.theme`), pictured by the web app at `/themes/<theme>.png` | public |
 | GET | /api/v1/assets/typst/{engine_version}/{packages\|fonts\|schema}/… | Typst package files, font files and their license notices, and the editor's JSON schema listed in the manifest (`immutable`, 1 year); other versions `404` | public |
 
 `diagnostics[]`: `{severity: "error"|"warning", path?: "cv.sections.experience[0].start_date", message, line?, column?, end_line?, end_column?}`
@@ -253,6 +253,7 @@ how many kept their source text because the provider broke their markup. A trans
 | 422 | CONFIRMATION_INVALID | Account deletion without the account's email as `confirm` |
 | 422 | FORMAT_INVALID | Export format not one of pdf, png, typst, markdown, html |
 | 422 | LOCALE_UNSUPPORTED | Language not one of `en`, `es`, `de`, `fr`, `pt`, `it` (for the interface, `PATCH /me`: `en`, `es`); `details.supported` |
+| 422 | THEME_INVALID | The engine has no such theme |
 | 429 | RATE_LIMITED | Too many requests |
 | 429 | TOO_MANY_TASKS | The user already has 5 exports queued or running |
 | 429 | TRANSLATION_QUOTA_EXCEEDED | Monthly per-user translation quota reached |

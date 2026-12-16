@@ -86,7 +86,7 @@ func (hs *harness) fakeEngine() *httptest.Server {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		var req struct{ Content, Name, Locale string }
+		var req struct{ Content, Name, Locale, Theme string }
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/internal/validate" {
@@ -98,7 +98,16 @@ func (hs *harness) fakeEngine() *httptest.Server {
 			return
 		}
 		if r.URL.Path == "/internal/sample" {
-			_ = json.NewEncoder(w).Encode(map[string]string{"content": "cv:\n  name: " + req.Name + " (" + req.Locale + ")\n"})
+			if req.Theme == "nope" {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				_, _ = w.Write([]byte(`{"error":{"code":"THEME_INVALID"}}`))
+				return
+			}
+			content := "cv:\n  name: " + req.Name + " (" + req.Locale + ")\n"
+			if req.Theme != "" {
+				content += "design:\n  theme: " + req.Theme + "\n"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"content": content})
 			return
 		}
 		if req.Content == "bad" {

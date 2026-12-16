@@ -1,5 +1,6 @@
 """Starter CV content for new CVs."""
 
+from rendercv.schema.models.design.built_in_design import available_themes
 from rendercv.schema.sample_generator import create_sample_yaml_input_file
 
 # BCP 47 primary language subtag -> rendercv built-in locale.
@@ -28,6 +29,9 @@ LANGUAGES = {
     "zh": "mandarin_chinese",
 }
 
+# rendercv's built-in themes, in its own order: the starting points offered for new CVs.
+THEMES: list[str] = list(available_themes)
+
 
 def rendercv_language(locale: str) -> str:
     """Map a BCP 47 tag (``es``, ``pt-BR``) to a rendercv locale, defaulting to english."""
@@ -50,9 +54,12 @@ def _drop_block(lines: list[str], header: str) -> list[str]:
     return out
 
 
-def sample_yaml(name: str, locale: str) -> str:
+def sample_yaml(name: str, locale: str, theme: str = "classic") -> str:
+    """The starter CV in ``theme``; ValueError for a theme rendercv does not have."""
+    if theme not in THEMES:
+        raise ValueError(f"unknown theme {theme!r}")
     content = create_sample_yaml_input_file(
-        file_path=None, name=name or "Your Name", locale=rendercv_language(locale)
+        file_path=None, name=name or "Your Name", theme=theme, locale=rendercv_language(locale)
     )
     lines = content.splitlines()
     # The schema hint points at an external URL and the CLI-only render_command block

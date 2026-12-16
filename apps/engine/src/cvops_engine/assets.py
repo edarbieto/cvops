@@ -14,7 +14,7 @@ import pathlib
 import rendercv_fonts
 from rendercv.schema.json_schema_generator import generate_json_schema
 
-from cvops_engine import engine_version
+from cvops_engine import engine_version, sample
 from cvops_engine.typst_packages import package_path
 
 FONT_SUFFIXES = {".ttf", ".otf"}
@@ -91,6 +91,8 @@ def _index() -> tuple[dict, dict[str, pathlib.Path | bytes]]:
         "icon_family": ICON_FAMILY,
         "schema": schema_path,
         "licenses": licenses,
+        # Themes a CV can use (design.theme); the web shows a preview image of each.
+        "themes": sample.THEMES,
     }
     return manifest, files
 

@@ -114,8 +114,8 @@ export const loginUrl = (provider: string, returnTo: string) =>
 
 export const listCvs = () => request<{ items: Cv[] }>('GET', '/cvs').then((r) => r.items)
 export const getCv = (id: string) => request<Cv>('GET', `/cvs/${id}`)
-export const createCv = (title: string, primaryLocale: string) =>
-  request<Cv>('POST', '/cvs', { title, primary_locale: primaryLocale })
+export const createCv = (title: string, primaryLocale: string, theme?: string) =>
+  request<Cv>('POST', '/cvs', { title, primary_locale: primaryLocale, theme })
 export const updateCv = (id: string, patch: { title?: string; archived?: boolean }) =>
   request<Cv>('PATCH', `/cvs/${id}`, patch)
 export const deleteCv = (id: string) => request<void>('DELETE', `/cvs/${id}`)

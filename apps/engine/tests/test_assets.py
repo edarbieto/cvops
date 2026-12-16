@@ -52,3 +52,19 @@ def test_schema_matches_the_installed_rendercv():
     design = schema["$defs"]["BuiltInDesign"]
     assert "classic" in design["discriminator"]["mapping"]
     assert "render_command" not in schema["$defs"]["Settings"]["properties"]
+
+
+def test_every_theme_has_a_picture() -> None:
+    """The web shows /themes/<theme>.png when creating a CV: regenerate them after a
+    rendercv upgrade with scripts/theme_previews.py."""
+    import pathlib
+
+    import pytest
+
+    from cvops_engine import assets, sample
+
+    pictures = pathlib.Path(__file__).resolve().parents[2] / "web" / "public" / "themes"
+    if not pictures.is_dir():
+        pytest.skip("web app not checked out")
+    assert assets.manifest()["themes"] == sample.THEMES
+    assert sorted(p.stem for p in pictures.glob("*.png")) == sorted(sample.THEMES)

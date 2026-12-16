@@ -5,6 +5,8 @@ import ImportCv from './ImportCv'
 import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
 import { app, navigate } from './router'
+import ThemePicker from './ui/ThemePicker'
+import { useThemes } from './ui/themes'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import { useToast } from './ui/toasts'
@@ -183,13 +185,15 @@ function NewCv({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const [title, setTitle] = useState('')
   const [locale, setLocale] = useState('en')
+  const [theme, setTheme] = useState('classic')
+  const themes = useThemes()
   const [busy, setBusy] = useState(false)
 
   async function onCreate(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     try {
-      const cv = await createCv(title.trim(), locale)
+      const cv = await createCv(title.trim(), locale, theme)
       navigate(`/cvs/${cv.id}`)
     } catch (err) {
       toast({ kind: 'error', title: t.cvList.notCreated, description: errorText(t, err) })
@@ -219,6 +223,14 @@ function NewCv({ onClose }: { onClose: () => void }) {
           </select>
         </label>
       </div>
+      {themes && themes.length > 1 && (
+        <div className="panel-row">
+          <div className="field grow">
+            <span id="new-cv-theme">{t.cvList.theme}</span>
+            <ThemePicker themes={themes} value={theme} onChange={setTheme} label={t.cvList.theme} />
+          </div>
+        </div>
+      )}
       <div className="panel-foot">
         <button type="button" onClick={onClose}>
           {t.common.cancel}

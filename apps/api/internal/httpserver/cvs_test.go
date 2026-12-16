@@ -113,6 +113,13 @@ func TestCVCreateWithContentAndValidation(t *testing.T) {
 			t.Errorf("%.40s: got %d want %d", body, rec.Code, want)
 		}
 	}
+	themed := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"Themed","primary_locale":"en","theme":"harvard"}`), http.StatusCreated)
+	if d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+themed.ID+"/draft", ""), http.StatusOK); !strings.Contains(d.Content, "theme: harvard") {
+		t.Fatalf("themed sample: %q", d.Content)
+	}
+	if rec := hs.api("POST", "/api/v1/cvs", `{"title":"x","primary_locale":"en","theme":"nope"}`); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "THEME_INVALID") {
+		t.Errorf("unknown theme = %d %s", rec.Code, rec.Body)
+	}
 	hs.engineDown.Store(true)
 	if rec := hs.api("POST", "/api/v1/cvs", `{"title":"x","primary_locale":"en"}`); rec.Code != http.StatusBadGateway {
 		t.Errorf("engine down = %d", rec.Code)

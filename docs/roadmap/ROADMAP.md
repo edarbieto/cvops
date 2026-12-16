@@ -189,6 +189,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] First release: tag `v1.0.0-rc.1`, images published to GHCR (`release.yml`), packages public
 - [x] Main instance on the reference box behind its existing reverse proxy, with swap and a daily database backup kept 14 days
 - [x] Privacy policy (`/privacy`) and terms of use (`/terms`), linked from the footer and the sign-in page; `OPERATOR_CONTACT`
+- [x] Themes: new CVs start from rendercv's sample in any of its built-in themes, picked from a gallery of pictures (`apps/engine/scripts/theme_previews.py`); the editor's menu changes a CV's theme (`design.theme`)
 - [x] The app moves under `/app`: `/` is always the public landing ("Your CVs" when signed in); old addresses redirect (301); share links unchanged
 - [x] Link previews and search: per-page title, description, Open Graph and canonical tags rendered by the server for the public pages, `og-image.png`, `robots.txt` and `sitemap.xml` behind `ALLOW_INDEXING`; the app and share links stay `noindex`; brand PNGs in `docs/design/brand/`
 - [x] Security pass: engine isolation (non-root, read-only container filesystems, internal-only network and `engine-worker` memory limit ≥ `WORKER_CONCURRENCY` × 1 GiB in the production compose per ADR-011), cookies/CSRF, rate limits, dependency audit 🔒. Added: security headers (CSP without third parties, HSTS for the host only), the browser preview no longer fetches fonts from a CDN, per-user write limit and export queue cap, server read/idle timeouts, Go 1.26.12 (net/http fixes)

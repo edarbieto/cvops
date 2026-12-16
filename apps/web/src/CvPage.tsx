@@ -6,6 +6,7 @@ import {
   DotsThree,
   Eye,
   LinkSimple,
+  PaintBrush,
   PencilSimple,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -28,7 +29,9 @@ import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import EditorTools from './editor/EditorTools'
 import { useWrap } from './editor/wrap'
-import { formatYaml } from './form/yamlEdit'
+import { formatYaml, parseCv, readText, setScalar } from './form/yamlEdit'
+import ThemeDialog from './editor/ThemeDialog'
+import { themeLabel } from './ui/themes'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import Paper from './preview/Paper'
@@ -93,6 +96,7 @@ export default function CvPage({ id }: { id: string }) {
   const [wrap, toggleWrap] = useWrap()
   const [historyKey, setHistoryKey] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [pickTheme, setPickTheme] = useState(false)
 
   const revision = useRef(0)
   const latest = useRef('')
@@ -283,6 +287,22 @@ export default function CvPage({ id }: { id: string }) {
   // Edits not yet autosaved count as changes too.
   const cleanVersion = base.version !== null && !base.dirty && state === 'saved' ? base.version : null
 
+  const doc = pickTheme ? parseCv(content) : null
+  const currentTheme = (doc && readText(doc, ['design', 'theme'])) || 'classic'
+
+  // A theme is one YAML value (design.theme): set it like any edit (undoable in the YAML tab).
+  function applyTheme(theme: string | null) {
+    setPickTheme(false)
+    if (!theme) return
+    const next = setScalar(latest.current, ['design', 'theme'], theme)
+    if (next === latest.current) {
+      toast({ kind: 'error', title: t.common.fixYamlFirst })
+      return
+    }
+    editorApi.current?.replace(next)
+    toast({ title: t.editor.themeChanged(themeLabel(theme)) })
+  }
+
   return (
     <div className="cv-page">
       <div className="cv-head">
@@ -337,6 +357,7 @@ export default function CvPage({ id }: { id: string }) {
           trigger={<DotsThree size={16} weight="bold" />}
           items={[
             { label: t.common.renameItem, icon: <PencilSimple size={16} />, onSelect: () => void rename() },
+            { label: t.editor.themeItem, icon: <PaintBrush size={16} />, onSelect: () => setPickTheme(true) },
             {
               label: t.common.discardChangesItem,
               icon: <ArrowCounterClockwise size={16} />,
@@ -346,6 +367,7 @@ export default function CvPage({ id }: { id: string }) {
           ]}
         />
       </div>
+      {pickTheme && <ThemeDialog current={currentTheme} onClose={applyTheme} />}
       {state === 'conflict' && (
         <div className="alert warning">
           {t.editor.conflict}{' '}

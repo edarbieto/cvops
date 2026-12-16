@@ -289,6 +289,7 @@ const es: Messages = {
     unarchived: (title: string) => `“${title}” desarchivado`,
     newHeading: 'Nuevo CV',
     newHint: 'Empieza desde un ejemplo que luego editas.',
+    theme: 'Tema',
     titlePlaceholder: 'p. ej. Ingeniero backend',
     create: 'Crear CV',
     notCreated: 'No se creó el CV',
@@ -311,6 +312,11 @@ const es: Messages = {
   },
 
   editor: {
+    themeItem: 'Cambiar tema…',
+    themeTitle: 'Tema',
+    themeBody: 'Solo cambia el aspecto: tu contenido queda igual y puedes volver a cambiarlo cuando quieras.',
+    themeApply: 'Aplicar tema',
+    themeChanged: (name: string) => `Tema cambiado a ${name}`,
     back: 'Volver a tus CVs',
     backTitle: 'Tus CVs',
     noVersionsTag: 'sin versiones',

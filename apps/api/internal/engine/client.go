@@ -17,6 +17,12 @@ const MaxContentBytes = 256 * 1024
 // ErrContentTooLarge is returned when the engine refuses the content size.
 var ErrContentTooLarge = errors.New("content too large")
 
+// errUnprocessable is the engine refusing a request's values (HTTP 422).
+var errUnprocessable = errors.New("engine refused the request")
+
+// ErrThemeInvalid is returned when a sample is asked for in a theme the engine lacks.
+var ErrThemeInvalid = errors.New("unknown theme")
+
 // Client calls engine-http over the internal network.
 type Client struct {
 	baseURL string
@@ -56,10 +62,18 @@ func (c *Client) Validate(ctx context.Context, content string) (ValidateResult, 
 	return out, err
 }
 
-// Sample returns starter CV YAML for a new CV in the given locale.
-func (c *Client) Sample(ctx context.Context, name, locale string) (string, error) {
+// Sample returns starter CV YAML for a new CV in the given locale and rendercv theme
+// ("" is the engine's default). ErrThemeInvalid for a theme the engine does not have.
+func (c *Client) Sample(ctx context.Context, name, locale, theme string) (string, error) {
 	var out struct{ Content string }
-	err := c.post(ctx, "/internal/sample", map[string]string{"name": name, "locale": locale}, &out)
+	in := map[string]string{"name": name, "locale": locale}
+	if theme != "" {
+		in["theme"] = theme
+	}
+	err := c.post(ctx, "/internal/sample", in, &out)
+	if errors.Is(err, errUnprocessable) {
+		return "", ErrThemeInvalid
+	}
 	return out.Content, err
 }
 
@@ -85,6 +99,8 @@ func (c *Client) post(ctx context.Context, path string, in, out any) error {
 	case http.StatusOK:
 	case http.StatusRequestEntityTooLarge:
 		return ErrContentTooLarge
+	case http.StatusUnprocessableEntity:
+		return errUnprocessable
 	default:
 		return fmt.Errorf("engine %s: status %d", path, resp.StatusCode)
 	}

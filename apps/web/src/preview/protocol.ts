@@ -20,4 +20,6 @@ export type AssetManifest = {
   schema?: string
   /** Licenses of the packages and fonts above: notice files under base_url. */
   licenses?: { kind: 'typst-package' | 'font'; name: string; version?: string; files: string[] }[]
+  /** rendercv themes a CV can use (design.theme); pictures of each are under /themes/. */
+  themes?: string[]
 }

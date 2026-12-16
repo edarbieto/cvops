@@ -51,3 +51,12 @@ def test_sample_endpoint() -> None:
     client = TestClient(create_app())
     body = client.post("/internal/sample", json={"name": "Jane Doe", "locale": "es"}).json()
     assert "  name: Jane Doe\n" in body["content"]
+
+
+def test_sample_in_a_theme() -> None:
+    client = TestClient(create_app())
+    body = client.post("/internal/sample", json={"locale": "en", "theme": "harvard"}).json()
+    assert "theme: harvard" in body["content"]
+    bad = client.post("/internal/sample", json={"locale": "en", "theme": "nope"})
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "THEME_INVALID"

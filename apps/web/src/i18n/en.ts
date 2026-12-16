@@ -294,6 +294,7 @@ const en = {
     unarchived: (title: string) => `“${title}” unarchived`,
     newHeading: 'New CV',
     newHint: 'Starts from a sample you then edit.',
+    theme: 'Theme',
     titlePlaceholder: 'e.g. Backend Engineer',
     create: 'Create CV',
     notCreated: 'CV not created',
@@ -316,6 +317,11 @@ const en = {
   },
 
   editor: {
+    themeItem: 'Change theme…',
+    themeTitle: 'Theme',
+    themeBody: 'Only the look changes: your content stays as it is, and you can switch back at any time.',
+    themeApply: 'Apply theme',
+    themeChanged: (name: string) => `Theme changed to ${name}`,
     back: 'Back to your CVs',
     backTitle: 'Your CVs',
     noVersionsTag: 'no versions',

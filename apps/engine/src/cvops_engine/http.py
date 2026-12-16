@@ -15,6 +15,7 @@ class ContentRequest(BaseModel):
 class SampleRequest(BaseModel):
     name: str = ""
     locale: str = "en"
+    theme: str = "classic"
 
 
 def _too_large() -> JSONResponse:
@@ -53,8 +54,14 @@ def create_app() -> FastAPI:
         }
 
     @app.post("/internal/sample")
-    def new_sample(req: SampleRequest) -> dict[str, str]:
-        return {"content": sample.sample_yaml(req.name[:200], req.locale)}
+    def new_sample(req: SampleRequest):
+        try:
+            return {"content": sample.sample_yaml(req.name[:200], req.locale, req.theme)}
+        except ValueError:
+            return JSONResponse(
+                status_code=422,
+                content={"error": {"code": "THEME_INVALID", "message": "unknown theme"}},
+            )
 
     @app.get("/internal/assets/manifest")
     def assets_manifest() -> dict:

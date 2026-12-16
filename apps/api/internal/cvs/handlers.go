@@ -198,6 +198,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 		Title         string  `json:"title"`
 		PrimaryLocale string  `json:"primary_locale"`
 		Content       *string `json:"content"`
+		Theme         string  `json:"theme"` // rendercv theme of the sample; ignored with content
 	}
 	if !httpx.DecodeJSON(w, r, maxBody, &req) {
 		return
@@ -217,7 +218,11 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 		}
 		content = *req.Content
 	} else {
-		sample, err := h.engine.Sample(r.Context(), user.DisplayName, req.PrimaryLocale)
+		sample, err := h.engine.Sample(r.Context(), user.DisplayName, req.PrimaryLocale, req.Theme)
+		if errors.Is(err, engine.ErrThemeInvalid) {
+			httpx.WriteError(w, http.StatusUnprocessableEntity, "THEME_INVALID", "unknown theme")
+			return
+		}
 		if err != nil {
 			h.logger.ErrorContext(r.Context(), "engine sample", "error", err)
 			httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
