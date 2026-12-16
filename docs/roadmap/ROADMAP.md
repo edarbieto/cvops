@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v8 — Last updated: 2026-12-16
+> Status: v9 — Last updated: 2026-12-16
 
 ## Working agreement
 
@@ -160,7 +160,7 @@ the tailnet. Also landed: the signed-in app fills the window (fixed top bar, no 
 scroll, panes scroll on their own), the one-pane switch below 900 px, and the YAML editor
 at its normal size on touch screens. Android was checked in emulation only.
 
-## Adjustments round (before M4.3)
+## Adjustments round (before M4.3) ✅
 
 Fixes and small improvements found by the maintainer using the app daily, before the
 launch work freezes what ships. No new screens.
@@ -174,6 +174,9 @@ launch work freezes what ships. No new screens.
 - [x] Preview zoom: fit page and fit width as in a PDF viewer, zoom in and out, + / - / 0, pinch on touch screens and trackpads
 - [x] Zoom tools fade out when the preview is left alone and come back on the pointer, a touch, a pinch, the wheel, scrolling or the keyboard
 - [x] Phone in landscape: a compact CV header on short screens (the pane switch in it, as icons; no preview timings), so the editor and the preview keep most of the height (preview 124 → 203 px at 812 × 375)
+
+✅ Closed 2026-12-16: approved by the maintainer, checked on an iPhone (zoom, pinch and
+landscape included). Dependabot's first pull requests merged the same day.
 
 ## M4.3 — Locales & launch
 
