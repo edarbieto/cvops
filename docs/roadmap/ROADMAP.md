@@ -172,6 +172,7 @@ launch work freezes what ships. No new screens.
 - [x] Dependency updates: Dependabot weekly, grouped per ecosystem; rendercv and Typst pinned and upgraded by hand with a checklist (`docs/DEPENDENCIES.md`)
 - [x] Phone: history diff in one column on narrow screens, compact translation header, version rows on one line with icon actions
 - [x] Preview zoom: fit page and fit width as in a PDF viewer, zoom in and out, + / - / 0, pinch on touch screens and trackpads
+- [ ] Phone in landscape: a compact CV header on short screens, so the editor and the preview keep most of the height (the preview pane is about 124 px tall today)
 
 ## M4.3 — Locales & launch
 
