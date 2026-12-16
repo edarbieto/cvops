@@ -1,0 +1,164 @@
+package httpserver
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/edarbieto/cvops/apps/api/internal/config"
+	"github.com/edarbieto/cvops/apps/api/internal/cvs"
+)
+
+// tailorJob creates a CV with two versions (version 2 translated to Spanish) and a job
+// application linked to version 2.
+func (hs *harness) tailorJob(description string) (cvID, jdID string) {
+	hs.t.Helper()
+	cvID = hs.cvWithVersions(2)
+	decode[map[string]any](hs.t, hs.api("POST", "/api/v1/cvs/"+cvID+"/versions/2/translations", `{"locale":"es","method":"machine"}`), http.StatusAccepted)
+	hs.finishTranslation(cvID, 2, "es", "v2 es")
+	jd := decode[jobBody](hs.t, hs.api("POST", "/api/v1/job-descriptions", `{"cv_id":"`+cvID+`","version":2,"locale":"es",
+		"company":"Globex","title":"Payments engineer","description":`+strconv.Quote(description)+`}`), http.StatusCreated)
+	return cvID, jd.ID
+}
+
+// finishTailor marks the user's tailor task done with this result.
+func (hs *harness) finishTailor(taskID string, result map[string]any) {
+	hs.t.Helper()
+	body, _ := json.Marshal(result)
+	if _, err := hs.pool.Exec(context.Background(),
+		`UPDATE tasks SET status = 'done', result = $2 WHERE id = $1`, taskID, body); err != nil {
+		hs.t.Fatal(err)
+	}
+}
+
+const offer = "Payments engineer. We build card processing in Go and Kafka on Kubernetes; you will own reconciliation."
+
+type taskCreated struct {
+	TaskID string `json:"task_id"`
+}
+
+func TestTailorAndApply(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID, jdID := hs.tailorJob(offer)
+
+	created := decode[taskCreated](t, hs.api("POST", "/api/v1/job-descriptions/"+jdID+"/tailor", ""), http.StatusAccepted)
+	var payload map[string]string
+	_ = hs.pool.QueryRow(context.Background(), `SELECT payload FROM tasks WHERE id = $1 AND kind = 'tailor'`, created.TaskID).Scan(&payload)
+	if payload["cv_id"] != cvID || payload["job_description_id"] != jdID || payload["version_id"] == "" {
+		t.Fatalf("payload: %v", payload)
+	}
+	if rec := hs.api("POST", "/api/v1/job-descriptions/"+jdID+"/tailor", ""); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "TAILOR_IN_PROGRESS") {
+		t.Fatalf("second tailoring: %d %s", rec.Code, rec.Body)
+	}
+	apply := "/api/v1/cvs/" + cvID + "/tailorings/" + created.TaskID + "/apply"
+	draft := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
+	rev := strconv.FormatInt(draft.Revision, 10)
+	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "TAILORING_UNAVAILABLE") {
+		t.Fatalf("not done yet: %d %s", rec.Code, rec.Body)
+	}
+	hs.finishTailor(created.TaskID, map[string]any{"tokens": 10, "yaml": "v2 tailored", "valid": true})
+
+	// Bad requests change nothing.
+	for body, code := range map[string]string{
+		`{"if_revision":999}`:                            "DRAFT_CONFLICT",
+		`{"if_revision":` + rev + `,"translate":["xx"]}`: "LOCALE_UNSUPPORTED",
+		`{"if_revision":` + rev + `,"translate":["en"]}`: "LOCALE_INVALID",
+		`{}`: "REQUEST_INVALID",
+	} {
+		if rec := hs.api("POST", apply, body); !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	other := hs.cvWithVersions(1)
+	if rec := hs.api("POST", "/api/v1/cvs/"+other+"/tailorings/"+created.TaskID+"/apply", `{"if_revision":1}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("other cv: %d %s", rec.Code, rec.Body)
+	}
+
+	res := decode[struct {
+		Number       int `json:"number"`
+		Translations []struct {
+			ID     string `json:"id"`
+			Locale string `json:"locale"`
+		} `json:"translations"`
+	}](t, hs.api("POST", apply, `{"if_revision":`+rev+`,"message":"For Globex","translate":["es","es"]}`), http.StatusCreated)
+	if res.Number != 3 || len(res.Translations) != 1 || res.Translations[0].Locale != "es" {
+		t.Fatalf("apply: %+v", res)
+	}
+	v3 := decode[struct {
+		Message string `json:"message"`
+		Locales []struct {
+			Locale            string `json:"locale"`
+			TranslationStatus string `json:"translation_status"`
+		} `json:"locales"`
+	}](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/versions/3", ""), http.StatusOK)
+	if v3.Message != "For Globex" || len(v3.Locales) != 2 || v3.Locales[1].TranslationStatus != "pending" {
+		t.Fatalf("version 3: %+v", v3)
+	}
+	draft = decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
+	if draft.Content != "v2 tailored" || draft.Dirty {
+		t.Fatalf("draft: %+v", draft)
+	}
+	// Applying again: nothing new to save.
+	rev = strconv.FormatInt(draft.Revision, 10)
+	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`}`); !strings.Contains(rec.Body.String(), "VERSION_NOTHING_TO_SAVE") {
+		t.Fatalf("again: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestApplyTailoringGuards(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID, jdID := hs.tailorJob(offer)
+	task := decode[taskCreated](t, hs.api("POST", "/api/v1/job-descriptions/"+jdID+"/tailor", ""), http.StatusAccepted)
+	apply := "/api/v1/cvs/" + cvID + "/tailorings/" + task.TaskID + "/apply"
+
+	// An invalid result cannot be applied.
+	hs.finishTailor(task.TaskID, map[string]any{"tokens": 10, "yaml": "bad", "valid": false})
+	draft := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
+	rev := strconv.FormatInt(draft.Revision, 10)
+	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`}`); !strings.Contains(rec.Body.String(), "TAILORING_UNAVAILABLE") {
+		t.Fatalf("invalid: %d %s", rec.Code, rec.Body)
+	}
+	// Unsaved changes in the draft are never overwritten.
+	hs.finishTailor(task.TaskID, map[string]any{"tokens": 10, "yaml": "v2 tailored", "valid": true})
+	draft = decode[draftBody](t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/draft", `{"content":"work in progress","if_revision":`+rev+`}`), http.StatusOK)
+	rev = strconv.FormatInt(draft.Revision, 10)
+	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "DRAFT_DIRTY") {
+		t.Fatalf("dirty: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestTailorRequestRejects(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID, _ := hs.tailorJob("Go, please.") // too short to tailor to
+	jobs := decode[struct {
+		Items []jobBody `json:"items"`
+	}](t, hs.api("GET", "/api/v1/job-descriptions", ""), http.StatusOK)
+	empty := jobs.Items[0].ID
+	if rec := hs.api("POST", "/api/v1/job-descriptions/"+empty+"/tailor", ""); !strings.Contains(rec.Body.String(), "DESCRIPTION_REQUIRED") {
+		t.Fatalf("no description: %d %s", rec.Code, rec.Body)
+	}
+	unlinked := decode[jobBody](t, hs.api("POST", "/api/v1/job-descriptions", `{"cv_id":"`+cvID+`","company":"A","title":"B","description":"`+offer+`"}`), http.StatusCreated)
+	if rec := hs.api("POST", "/api/v1/job-descriptions/"+unlinked.ID+"/tailor", ""); !strings.Contains(rec.Body.String(), "VERSION_REQUIRED") {
+		t.Fatalf("no version: %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.api("POST", "/api/v1/job-descriptions/nope/tailor", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("bad id: %d", rec.Code)
+	}
+}
+
+func TestTailorDisabled(t *testing.T) {
+	prev := newTranslation
+	newTranslation = func() cvs.Translation { return cvs.Translation{} }
+	t.Cleanup(func() { newTranslation = prev })
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	if rec := hs.api("POST", "/api/v1/job-descriptions/00000000-0000-0000-0000-000000000000/tailor", ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "AI_DISABLED") {
+		t.Fatalf("disabled: %d %s", rec.Code, rec.Body)
+	}
+}

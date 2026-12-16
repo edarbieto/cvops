@@ -1,0 +1,299 @@
+"""The ``tailor`` task (ADR-014): adapt a saved version of a CV to a job description.
+
+Payload: ``{cv_id, version_id, job_description_id}``. The source is the version's base
+content (the CV's base language); the request is the job application's company, title
+and description.
+
+1. The per-user monthly AI quota is checked (``ai_quota``).
+2. The model gets the CV's headline and sections as JSON and returns them in the same
+   shape (JSON schema output: the trial's tailorings were all valid this way). Name,
+   contact details, design and settings never go to the model and stay as they are.
+3. CVOps writes the YAML: the base document with the headline and sections replaced. The
+   engine validates it; on errors the model gets one repair turn.
+4. The result carries the YAML for the user to review as a change against the version,
+   and the version's other languages, which the user may translate the result into. The
+   API saves it as a new version when the user accepts (``POST .../tailorings/.../apply``).
+   The YAML is dropped from the result a day later (``forget``).
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import uuid
+from typing import Any
+
+import psycopg
+import ruamel.yaml
+
+from cvops_engine import ai_quota, render
+from cvops_engine.queue import Task
+from cvops_engine.translation.providers import Meter, ProviderError
+from cvops_engine.worker import PermanentError
+
+AI_UNAVAILABLE = "AI_UNAVAILABLE"
+NOT_FOUND = "TAILOR_SOURCE_NOT_FOUND"
+MAX_ANSWER_TOKENS = 16384
+MAX_REQUEST_CHARS = 20_000  # of the job description; longer ones are cut
+
+LANGUAGE_NAMES = {
+    "en": "English",
+    "es": "Spanish",
+    "de": "German",
+    "fr": "French",
+    "pt": "Portuguese",
+    "it": "Italian",
+}
+
+SYSTEM = """You edit résumés (CVs). You receive the headline and sections of a CV as JSON \
+and a job description to tailor the CV to. Return the edited headline and sections as \
+JSON in the same shape, and nothing else.
+
+Tailor it actively, so a recruiter for this job sees the fit at once: point the \
+headline and the summary at this job, rephrase bullets with the job's own terms where the \
+CV supports them, put the most relevant bullets, entries and sections first, and shorten \
+what matters little for this job.
+
+Rules:
+- Never invent facts: no new employers, job titles, dates, degrees, numbers, tools or \
+achievements. Rewording, reordering and shortening are fine.
+- Keep every section and every entry (you may drop single bullets that do not matter).
+- The headline may only use a role the person holds or held in the CV, plus skills the CV \
+shows. Never use the job description's job title as the headline.
+- A summary may only use facts already in the CV.
+- Keep the CV's language ({language}), even when the job description is in another \
+language.
+- Keep dates, entry fields and Markdown (**bold**, *italic*, [links](url)) as they are; \
+section titles may be renamed or reordered."""
+
+REPAIR = """The CV you returned has problems that the rendercv engine reported:
+
+{errors}
+
+Return the whole corrected JSON in the same shape. Fix only these problems; keep all \
+other content as is."""
+
+_STR = {"type": "string"}
+_LIST = {"type": "array", "items": _STR}
+# Entries keep whatever fields they have (experience, education, publication…): an entry
+# is a text or an object of text and text-list fields.
+_ENTRY = {"anyOf": [_STR, {"type": "object", "additionalProperties": {"anyOf": [_STR, _LIST]}}]}
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "headline": _STR,
+        "sections": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"title": _STR, "entries": {"type": "array", "items": _ENTRY}},
+                "required": ["title", "entries"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["sections"],
+    "additionalProperties": False,
+}
+
+_FENCE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
+
+
+def _yaml() -> ruamel.yaml.YAML:
+    y = ruamel.yaml.YAML()  # round-trip: the rest of the document keeps its comments
+    y.preserve_quotes = True
+    y.width = 4096
+    y.indent(mapping=2, sequence=4, offset=2)  # rendercv's own layout
+    return y
+
+
+def _plain(node: Any) -> Any:
+    """ruamel nodes and dates as plain JSON values."""
+    return json.loads(json.dumps(node, default=str, ensure_ascii=False))
+
+
+def to_model(cv: Any) -> dict[str, Any]:
+    """The part of a ``cv`` mapping the model edits: headline and sections as a list."""
+    out: dict[str, Any] = {}
+    if cv.get("headline"):
+        out["headline"] = str(cv["headline"])
+    sections = cv.get("sections") or {}
+    out["sections"] = [{"title": str(t), "entries": _plain(e)} for t, e in sections.items()]
+    return out
+
+
+def apply_answer(content: str, answer: dict[str, Any]) -> str:
+    """``content`` with its headline and sections replaced by the model's ``answer``."""
+    doc = _yaml().load(content)
+    cv = doc["cv"]
+    headline = answer.get("headline")
+    if isinstance(headline, str) and headline.strip():
+        cv["headline"] = headline.strip()
+    sections: dict[str, Any] = {}
+    for s in answer.get("sections") or []:
+        if not isinstance(s, dict) or not isinstance(s.get("entries"), list):
+            raise ValueError("a section has no entries list")
+        base = str(s.get("title") or "").strip() or "Section"
+        title, n = base, 2
+        while title in sections:
+            title, n = f"{base} ({n})", n + 1
+        entries = []
+        for e in s["entries"]:
+            if isinstance(e, dict):
+                e = {k: v for k, v in e.items() if v not in (None, "", [])}
+            if e not in (None, "", {}):
+                entries.append(e)
+        if entries:
+            sections[title] = entries
+    if not sections:
+        raise ValueError("the answer has no sections")
+    # Every section stays (ADR-014): one the model dropped comes back, unchanged, at the
+    # end. Titles may be renamed, so only as many as are missing, by title.
+    source = cv.get("sections") or {}
+    missing = len(source) - len(sections)
+    for title, entries in source.items():
+        if missing <= 0:
+            break
+        if str(title).casefold() not in {t.casefold() for t in sections}:
+            sections[str(title)] = entries
+            missing -= 1
+    cv["sections"] = sections
+    out = io.StringIO()
+    _yaml().dump(doc, out)
+    return out.getvalue()
+
+
+def parse_answer(text: str) -> dict[str, Any]:
+    m = _FENCE.search(text)
+    data = json.loads(m.group(1) if m else text)
+    if not isinstance(data, dict):
+        raise ValueError("the answer is not a JSON object")
+    return data
+
+
+def _errors(content: str) -> list[str]:
+    result = render.validate(content)
+    return [
+        f"{d.path or ''} {d.message}".strip() for d in result.diagnostics if d.severity == "error"
+    ]
+
+
+def estimate_tokens(cv_json: str, request: str) -> int:
+    """A generous guess of the tokens one tailoring uses, for the quota check."""
+    return (len(SYSTEM) + len(cv_json) + len(request)) // 3 + len(cv_json) // 2 + 500
+
+
+class TailorHandler:
+    def __init__(self, provider: Any, monthly_tokens: int) -> None:
+        self.provider = provider  # needs complete(); None when AI is off
+        self.monthly_tokens = monthly_tokens  # 0 disables the quota
+
+    def __call__(self, conn: psycopg.Connection, task: Task) -> dict[str, Any]:
+        p = task.payload
+        try:
+            cv_id, version_id = uuid.UUID(p["cv_id"]), uuid.UUID(p["version_id"])
+            jd_id = uuid.UUID(p["job_description_id"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise PermanentError(f"invalid tailor payload: {exc}") from exc
+        if self.provider is None or not hasattr(self.provider, "complete"):
+            raise PermanentError(f"{AI_UNAVAILABLE}: AI assistance is off on this instance")
+
+        row = conn.execute(
+            """
+            SELECT vc.content, c.primary_locale, v.number, j.company, j.title, j.description
+            FROM cv_versions v
+            JOIN cvs c ON c.id = v.cv_id
+            JOIN cv_version_contents vc ON vc.version_id = v.id AND vc.locale = c.primary_locale
+            JOIN job_descriptions j ON j.id = %(jd)s AND j.cv_id = c.id AND j.user_id = c.user_id
+            WHERE v.id = %(version)s AND c.id = %(cv)s
+              AND c.user_id IS NOT DISTINCT FROM %(user)s
+            """,
+            {"version": version_id, "cv": cv_id, "jd": jd_id, "user": task.user_id},
+        ).fetchone()
+        if row is None or not row[0]:
+            raise PermanentError(f"{NOT_FOUND}: the version or the job application is gone")
+        content, locale, number, company, title, description = row
+        others = [
+            r[0]
+            for r in conn.execute(
+                """
+                SELECT locale FROM cv_version_contents
+                WHERE version_id = %s AND locale <> %s AND content IS NOT NULL
+                ORDER BY locale
+                """,
+                (version_id, locale),
+            )
+        ]
+
+        cv_json = json.dumps(to_model(_yaml().load(content)["cv"]), ensure_ascii=False, indent=1)
+        request = f"{title} at {company}\n\n{(description or '').strip()[:MAX_REQUEST_CHARS]}"
+        if task.user_id is not None:
+            try:
+                ai_quota.check(
+                    conn, task.user_id, self.monthly_tokens, estimate_tokens(cv_json, request)
+                )
+            except ai_quota.QuotaExceeded as exc:
+                raise PermanentError(str(exc)) from exc
+
+        meter = Meter()
+        language = LANGUAGE_NAMES.get(locale.split("-")[0], locale)
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM.format(language=language)},
+            {"role": "user", "content": f"CV:\n{cv_json}\n\nJob description:\n{request}"},
+        ]
+        answer = self._complete(messages, meter)
+        tailored, errors = self._build(content, answer)
+        repaired = False
+        if errors:
+            repaired = True
+            listed = "\n".join(f"- {e}" for e in errors[:10])
+            messages += [
+                {"role": "assistant", "content": answer},
+                {"role": "user", "content": REPAIR.format(errors=listed)},
+            ]
+            fixed, fixed_errors = self._build(content, self._complete(messages, meter))
+            if fixed is not None or tailored is None:
+                tailored, errors = fixed, fixed_errors
+        if tailored is None:
+            raise PermanentError(f"{AI_UNAVAILABLE}: the model's answer cannot be used")
+        return {
+            "tokens": meter.tokens,
+            "yaml": tailored,
+            "valid": not errors,
+            "version": number,
+            "locale": locale,
+            "locales": others,
+            "job_description_id": str(jd_id),
+            "repaired": repaired,
+        }
+
+    @staticmethod
+    def _build(content: str, answer: str) -> tuple[str | None, list[str]]:
+        try:
+            tailored = apply_answer(content, parse_answer(answer))
+        except (ValueError, TypeError, ruamel.yaml.YAMLError) as exc:
+            return None, [f"the answer cannot be used: {exc}"]
+        return tailored, _errors(tailored)
+
+    def _complete(self, messages: list[dict[str, Any]], meter: Meter) -> str:
+        try:
+            return self.provider.complete(
+                messages, meter, max_tokens=MAX_ANSWER_TOKENS, schema=SCHEMA
+            )
+        except ProviderError as exc:
+            if exc.retryable:
+                raise
+            raise PermanentError(f"{AI_UNAVAILABLE}: {exc}") from exc
+
+
+def forget(conn: psycopg.Connection) -> None:
+    """Maintenance: drop the tailored YAML from results older than a day (``tokens``
+    stays for the quota)."""
+    conn.execute(
+        """
+        UPDATE tasks SET result = result - 'yaml'
+        WHERE kind = 'tailor' AND status = 'done' AND result ? 'yaml'
+          AND updated_at < now() - interval '1 day'
+        """
+    )

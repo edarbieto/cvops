@@ -7,16 +7,11 @@ import { formatYaml } from './form/yamlEdit'
 import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
 import { navigate } from './router'
-import { waitForTask } from './tasks'
+import { taskErrorCode, waitForTask } from './tasks'
 
 const MAX_BYTES = 256 * 1024
 const MAX_AI_BYTES = 5 * 1024 * 1024
 const AI_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp'
-
-/** The error code a failed task's message starts with ("CODE: details"), if any. */
-function taskErrorCode(message: string | undefined) {
-  return /^([A-Z][A-Z_]+):/.exec(message ?? '')?.[1]
-}
 
 /** Best-effort `cv.name` for the title suggestion; the engine does the real parsing. */
 function cvName(content: string) {

@@ -71,6 +71,8 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 		"POST /api/v1/cvs":                                             h.create,
 		"POST /api/v1/cvs/import":                                      h.importYAML,
 		"POST /api/v1/cvs/import/ai":                                   h.importWithAI,
+		"POST /api/v1/job-descriptions/{jdId}/tailor":                  h.requestTailoring,
+		"POST /api/v1/cvs/{cvId}/tailorings/{taskId}/apply":            h.applyTailoring,
 		"GET /api/v1/cvs/{cvId}":                                       h.get,
 		"PATCH /api/v1/cvs/{cvId}":                                     h.update,
 		"DELETE /api/v1/cvs/{cvId}":                                    h.delete,

@@ -215,5 +215,6 @@ serves them and who pays for it.
       want more add their own key, stored encrypted, used only by the server, deletable
 - [x] Import an existing CV from a PDF or an image into rendercv YAML (text extraction for
       PDFs with text, a vision model for scans; validated by the engine, reviewed by the user)
-- [ ] Tailor a CV with a model: edit the YAML to fit a job description or the user's
-      prompt, shown as a reviewable change before it reaches the draft
+- [x] Tailor a CV with a model to a job application's description, shown as a reviewable
+      change, saved as a new version and translated into its other languages
+- [ ] Tailor a CV to the user's own request (a free-form prompt) the same way

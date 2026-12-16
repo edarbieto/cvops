@@ -153,6 +153,35 @@ export const importWithAI = (file: File, locale: string) => {
   return request<{ task_id: string }>('POST', '/cvs/import/ai', form)
 }
 
+/** Queues an AI tailoring of the version linked to a job application; the done task's
+ * result carries the YAML to review. Throws AI_DISABLED, VERSION_REQUIRED,
+ * DESCRIPTION_REQUIRED, TAILOR_IN_PROGRESS or AI_QUOTA_EXCEEDED. */
+export const requestTailoring = (jobId: string) =>
+  request<{ task_id: string }>('POST', `/job-descriptions/${jobId}/tailor`)
+
+/** The result of a done tailor task. */
+export type Tailoring = {
+  yaml: string
+  valid: boolean
+  /** The version tailored, its base language and the other languages it has. */
+  version: number
+  locale: string
+  locales: string[]
+}
+
+/** Saves a tailoring as the next version and machine-translates it. Throws DRAFT_DIRTY,
+ * DRAFT_CONFLICT, TAILORING_UNAVAILABLE, VERSION_NOTHING_TO_SAVE or AI_QUOTA_EXCEEDED. */
+export const applyTailoring = (
+  cvId: string,
+  taskId: string,
+  body: { if_revision: number; message: string; translate: string[] },
+) =>
+  request<{ number: number; translations: { id: string; locale: string }[] }>(
+    'POST',
+    `/cvs/${cvId}/tailorings/${taskId}/apply`,
+    body,
+  )
+
 /** The result of a done AI import task. */
 export type AIImport = { yaml: string; valid: boolean; locale: string; tokens: number }
 
@@ -244,7 +273,7 @@ export type Artifact = {
 
 export type Task = {
   id: string
-  kind: 'export' | 'translate' | 'import'
+  kind: 'export' | 'translate' | 'import' | 'tailor'
   status: 'queued' | 'running' | 'done' | 'failed'
   attempts: number
   error?: string

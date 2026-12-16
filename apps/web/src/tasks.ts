@@ -53,6 +53,11 @@ function stop() {
   window.clearInterval(poller)
 }
 
+/** The error code a failed task's message starts with ("CODE: details"), if any. */
+export function taskErrorCode(message: string | undefined) {
+  return /^([A-Z][A-Z_]+):/.exec(message ?? '')?.[1]
+}
+
 /** Resolves with the task once it is done or failed. */
 export function waitForTask(id: string): Promise<Task> {
   start()

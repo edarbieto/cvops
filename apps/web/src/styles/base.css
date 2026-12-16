@@ -518,3 +518,22 @@ input[type='radio'] {
   color: var(--fg);
   border-bottom-color: var(--fg);
 }
+
+/* Tailoring a CV to a job application (TailorPanel). */
+.tailor-panel .cm-mergeView,
+.tailor-panel .cm-editor {
+  max-height: 32rem;
+}
+.tailor-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tailor-languages legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-medium);
+}

@@ -1,9 +1,10 @@
-import { ArrowSquareOut, Briefcase, Check, DotsThree, MagnifyingGlass, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { ArrowSquareOut, Briefcase, Check, DotsThree, MagnifyingGlass, PencilSimple, Plus, Sparkle, Trash } from '@phosphor-icons/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ApiError,
   createJob,
   deleteJob,
+  getInstance,
   JOB_STATUSES,
   listCvs,
   listJobs,
@@ -19,6 +20,7 @@ import ExportMenu from './ExportMenu'
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { app, navigate } from './router'
+import TailorPanel from './TailorPanel'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 
@@ -198,6 +200,8 @@ export default function Applications() {
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [aiEnabled, setAiEnabled] = useState(false)
+  const [tailoring, setTailoring] = useState<JobDescription | null>(null)
 
   const [tick, setTick] = useState(0)
   const reload = () => setTick((t) => t + 1)
@@ -219,6 +223,9 @@ export default function Applications() {
   useEffect(() => {
     listCvs().then(setCvs, (e) => setError(message(t, e)))
   }, [t])
+  useEffect(() => {
+    getInstance().then((i) => setAiEnabled(i.ai?.enabled ?? false), () => {})
+  }, [])
 
   function startNew() {
     const cv = cvs.find((c) => c.id === filter.cv_id) ?? cvs.find((c) => !c.archived_at)
@@ -316,6 +323,7 @@ export default function Applications() {
           onCancel={() => setEditing(null)}
         />
       )}
+      {tailoring && <TailorPanel key={tailoring.id} job={tailoring} onClose={() => setTailoring(null)} />}
       <div className="apps-filters">
         <label className="search">
           <MagnifyingGlass size={16} />
@@ -451,6 +459,17 @@ export default function Applications() {
                           setEditing({ id: j.id, draft: toDraft(j) })
                         },
                       },
+                      ...(aiEnabled
+                        ? [
+                            {
+                              label: t.applications.tailorItem,
+                              icon: <Sparkle size={16} />,
+                              // Needs the version sent and the offer's text.
+                              disabled: tailoring !== null || j.version === null || (j.description?.trim().length ?? 0) < 80,
+                              onSelect: () => setTailoring(j),
+                            },
+                          ]
+                        : []),
                       { separator: true },
                       { label: t.applications.deleteItem, icon: <Trash size={16} />, danger: true, onSelect: () => void remove(j) },
                     ]}

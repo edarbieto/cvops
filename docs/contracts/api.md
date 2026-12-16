@@ -90,9 +90,19 @@ request, then edited freely and saved explicitly; there is no draft for translat
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| POST | /api/v1/cvs/{cvId}/versions/{n}/translations | `{locale, method: "machine"\|"copy", replace?}`. `machine` → `202 {translation, task: {id, locale}}`: the translation is `pending` until the translate task ends (`done` or `failed`); `409 TRANSLATION_DISABLED` with `TRANSLATION_PROVIDER=none`, `429 TRANSLATION_QUOTA_EXCEEDED`. `copy` → `201 {translation}`: a manual translation starting as a copy of the base content. An existing translation is replaced only with `replace: true` (`409 TRANSLATION_EXISTS`), never while pending (`409 TRANSLATION_PENDING`). The base language is `422 LOCALE_INVALID` | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/translations | `{locale, method: "machine"\|"copy", replace?}`. `machine` → `202 {translation, task: {id, locale}}`: the translation is `pending` until the translate task ends (`done` or `failed`); `409 TRANSLATION_DISABLED` with `TRANSLATION_PROVIDER=none`, `429 AI_QUOTA_EXCEEDED`. `copy` → `201 {translation}`: a manual translation starting as a copy of the base content. An existing translation is replaced only with `replace: true` (`409 TRANSLATION_EXISTS`), never while pending (`409 TRANSLATION_PENDING`). The base language is `422 LOCALE_INVALID` | owner |
 | PUT | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale} | Save an edited translation `{content, if_revision}` → `Translation`; the content must be a valid CV (`422 CV_INVALID`); `409 TRANSLATION_CONFLICT` with `details.revision` when stale, `409 TRANSLATION_PENDING` before a machine translation has content, `409 TRANSLATION_IN_USE` once it was sent with a job application; the base is `422 LOCALE_INVALID` | owner |
 | DELETE | /api/v1/cvs/{cvId}/versions/{n}/translations/{locale} | → `204`; `409 TRANSLATION_IN_USE` (`details.applications`, `details.share_links`) while a job application or a share link pinned to this version uses it; the base is `422 LOCALE_INVALID` | owner |
+
+### Tailoring with AI
+
+A job application linked to a version can tailor that version to its description with
+AI (ADR-014). Nothing changes until the user saves the result, as a new version.
+
+| Method | Path | Purpose | Auth |
+|--------|------|---------|------|
+| POST | /api/v1/job-descriptions/{id}/tailor | → `202 {task_id}`: a `tailor` task adapts the base content of the linked version to the application's company, title and description; its result carries the YAML to review. `409 AI_DISABLED`, `422 VERSION_REQUIRED` (no version linked), `422 DESCRIPTION_REQUIRED` (description under 80 characters), `429 TAILOR_IN_PROGRESS` (one at a time per user), `429 AI_QUOTA_EXCEEDED`, `404 JOB_DESCRIPTION_NOT_FOUND` | owner |
+| POST | /api/v1/cvs/{cvId}/tailorings/{taskId}/apply | `{if_revision, message?, translate[]}` → `201 {number, translations: [{id, locale}]}`: puts the tailored YAML in the draft and saves it as the next version (`message` defaults to "Tailored with AI"), then machine-translates it into each language of `translate`. The draft must have no unsaved changes (`409 DRAFT_DIRTY`) and be at `if_revision` (`409 DRAFT_CONFLICT`); a failed, invalid or expired tailoring is `409 TAILORING_UNAVAILABLE`; the same content as the draft is `409 VERSION_NOTHING_TO_SAVE`; `translate` follows the rules of machine translations (`422 LOCALE_UNSUPPORTED`, `LOCALE_INVALID` for the base language, `409 TRANSLATION_DISABLED`, `429 AI_QUOTA_EXCEEDED`). Another user's task, or one for another CV, is `404 NOT_FOUND` | owner |
 
 `Translation`: `{locale, origin: "base"|"machine"|"manual", translation_status:
 "none"|"pending"|"done"|"failed", revision, provider, updated_at, content?}`. `revision`
@@ -223,6 +233,8 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 { "user_id": "…", "content_sha256": "<hex>", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf", "filename": "Backend-v3-es.pdf" }
 // kind = "translate"
 { "cv_id": "…", "version_id": "…", "source_locale": "en", "target_locale": "es" }
+// kind = "tailor"
+{ "cv_id": "…", "version_id": "…", "job_description_id": "…" }
 // kind = "import"; engine-worker drops `file` once the task ends
 { "file": "<base64>", "media_type": "application/pdf", "locale": "es" }
 ```
@@ -245,6 +257,16 @@ starts with `IMPORT_UNREADABLE:` (damaged, password-protected, empty or longer t
 pages), `AI_UNAVAILABLE:` (the model refused the request, e.g. images on a text-only
 model) or `AI_QUOTA_EXCEEDED:`.
 
+Tailor `{"tokens", "yaml", "valid", "version", "locale", "locales", "job_description_id",
+"repaired"}`: `yaml` is the version's base content with the headline and sections the
+model rewrote (name, contact details, design and settings never go to the model);
+`version` and `locale` name the content tailored, `locales` the version's other languages
+with content, which the client offers to translate the result into. A section the model
+dropped comes back unchanged at the end. engine-worker drops `yaml` a day after the task
+ends. A failed tailoring's `tasks.error` starts with `TAILOR_SOURCE_NOT_FOUND:`,
+`AI_UNAVAILABLE:` (refused, or an answer that cannot be used twice) or
+`AI_QUOTA_EXCEEDED:`.
+
 ## Error codes
 
 | HTTP | error.code | Meaning |
@@ -254,6 +276,10 @@ model) or `AI_QUOTA_EXCEEDED:`.
 | 413 | FILE_TOO_LARGE | AI import file larger than 5 MB |
 | 415 | FILE_UNSUPPORTED | AI import file is not a PDF, PNG, JPEG or WebP |
 | 429 | IMPORT_IN_PROGRESS | The user already has an AI import queued or running |
+| 409 | DRAFT_DIRTY | Saving a tailoring while the draft has unsaved changes |
+| 409 | TAILORING_UNAVAILABLE | The tailoring failed, has errors or expired |
+| 422 | DESCRIPTION_REQUIRED | Tailoring to a job application whose description is under 80 characters |
+| 429 | TAILOR_IN_PROGRESS | The user already has a tailoring queued or running |
 | 403 | FORBIDDEN | Also: unsafe method without a matching `Origin` header |
 | 401 | AUTH_REQUIRED | No valid session |
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |

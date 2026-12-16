@@ -23,6 +23,7 @@ const (
 	KindExport    Kind = "export"
 	KindTranslate Kind = "translate"
 	KindImport    Kind = "import"
+	KindTailor    Kind = "tailor"
 )
 
 // maxAttempts per kind. Retry backoff and lock timeouts are owned by engine-worker.
@@ -31,6 +32,7 @@ var maxAttempts = map[Kind]int32{
 	KindTranslate: 3,
 	// Each run of an import calls the model again; one retry covers a passing outage.
 	KindImport: 2,
+	KindTailor: 2,
 }
 
 // Enqueue inserts a queued task and wakes the workers when tx commits. userID is nil for

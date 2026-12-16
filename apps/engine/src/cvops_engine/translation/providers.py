@@ -239,10 +239,18 @@ class OpenAICompatible:
             return self._request(texts, source, target, meter)
         return self._parse(data, n)
 
-    def complete(self, messages: list[dict[str, Any]], meter: Meter, max_tokens: int = 8192) -> str:
+    def complete(
+        self,
+        messages: list[dict[str, Any]],
+        meter: Meter,
+        max_tokens: int = 8192,
+        schema: dict[str, Any] | None = None,
+    ) -> str:
         """One chat completion with free-form ``messages`` (text and image parts) at
         temperature 0; returns the answer's text. Used by the AI features beyond
-        translation (ADR-014), with the same retries, extra fields and token count."""
+        translation (ADR-014), with the same retries, extra fields and token count.
+        ``schema`` asks for JSON in that shape; a server without structured output gets
+        the request again without it (the prompt must ask for JSON too)."""
         body: dict[str, Any] = {
             **self._extra,
             "model": self._model,
@@ -250,10 +258,16 @@ class OpenAICompatible:
             "max_tokens": max_tokens,
             "messages": messages,
         }
+        if schema is not None:
+            body["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "answer", "schema": schema},
+            }
         try:
             return _content(self._call(body, meter))
         except _SchemaRefused:
-            raise ProviderError("the AI API answered HTTP 400", retryable=False) from None
+            del body["response_format"]
+            return _content(self._call(body, meter))
 
     def _call(self, body: dict[str, Any], meter: Meter) -> Any:
         """POST ``body``; count the tokens of the answer. HTTP 400 to a request with a
