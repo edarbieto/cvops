@@ -329,8 +329,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         {back}
         <h1>{cv.title}</h1>
         <span className="tag">v{number}</span>
-        <span className="tag solid">{locale}</span>
-        <span className="tag lower" title={translation.provider ? t.translation.provider(translation.provider) : undefined}>
+        <span className="tag solid head-locale">{locale}</span>
+        <span className="tag lower head-origin" title={translation.provider ? t.translation.provider(translation.provider) : undefined}>
           {translation.origin === 'machine' ? (
             <>
               <Sparkle size={10} />

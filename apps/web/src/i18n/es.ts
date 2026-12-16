@@ -278,6 +278,7 @@ const es: Messages = {
     noDifferences: 'sin diferencias',
     before: 'Antes (YAML, solo lectura)',
     after: 'Después (YAML, solo lectura)',
+    diff: 'Cambios (YAML, solo lectura)',
     translate: 'Traducir',
     translateVersion: (n: number) => `Traducir V${n}`,
     translateTo: (n: number) => `Traducir V${n} al`,

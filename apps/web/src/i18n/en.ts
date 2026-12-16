@@ -284,6 +284,7 @@ const en = {
     noDifferences: 'no differences',
     before: 'Before (YAML, read-only)',
     after: 'After (YAML, read-only)',
+    diff: 'Changes (YAML, read-only)',
     translate: 'Translate',
     translateVersion: (n: number) => `Translate V${n}`,
     translateTo: (n: number) => `Translate V${n} to`,

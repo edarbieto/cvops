@@ -170,7 +170,7 @@ launch work freezes what ships. No new screens.
 - [ ] CodeMirror's own texts (search panel and others) in the catalogues
 - [x] Editor preferences on the account page, kept per account: default view (YAML or Form) and YAML word wrap
 - [x] Dependency updates: Dependabot weekly, grouped per ecosystem; rendercv and Typst pinned and upgraded by hand with a checklist (`docs/DEPENDENCIES.md`)
-- [ ] Phone: history diff in one column on narrow screens, compact translation header, taller version list
+- [x] Phone: history diff in one column on narrow screens, compact translation header, version rows on one line with icon actions
 
 ## M4.3 — Locales & launch
 

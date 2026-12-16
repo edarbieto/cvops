@@ -77,7 +77,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
           trigger={
             <>
               <Translate size={14} />
-              {t.history.translate}
+              <span className="tool-label">{t.history.translate}</span>
             </>
           }
           items={[
@@ -177,7 +177,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
             {!sameAsDraft(v) && (
               <button type="button" className="ghost sm" onClick={() => onRestore(v.number)} title={t.history.restoreTitle}>
                 <ArrowCounterClockwise size={14} />
-                {t.history.restore}
+                <span className="tool-label">{t.history.restore}</span>
               </button>
             )}
           </li>
@@ -185,7 +185,7 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
       </ol>
       <div className="diff-bar">
         <GitDiff size={16} className="muted" />
-        {t.history.compare}
+        <span className="tool-label">{t.history.compare}</span>
         <select aria-label={t.history.olderSide} value={String(left)} onChange={(e) => setLeft(pick(e.target.value))}>
           {options.map((o) => (
             <option key={String(o)} value={String(o)}>

@@ -129,9 +129,17 @@
     padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom))
       max(var(--space-2), env(safe-area-inset-left));
   }
-  /* Header: back, title, tag and status on the first line; the actions on the second. */
+  /* Header: back, title, tag and status on the first line; the actions on the second.
+     The title gives way first (an ellipsis) instead of pushing the status down. */
   .cv-head h1 {
-    flex: 0 1 auto;
+    flex: 1 1 0;
+    max-width: max-content;
+    min-width: 4rem;
+  }
+  /* A translation's language and origin: the language tabs below already name it. */
+  .cv-head .head-locale,
+  .cv-head .head-origin {
+    display: none;
   }
   .cv-head > .spacer {
     flex-basis: 100%;
@@ -144,16 +152,23 @@
   .form-view .row .field {
     flex-basis: 8rem;
   }
-  /* History: a version's actions go under its title; the compare bar wraps. */
+  /* History: one row per version, its actions as icons; a row wraps only when its
+     translations leave the title too little room. The compare bar wraps. */
   .versions li {
     flex-wrap: wrap;
-    padding-bottom: var(--space-2);
+    column-gap: var(--space-1);
   }
   .version-pick {
-    flex-basis: 100%;
+    flex: 1 1 9rem;
   }
   .diff-bar {
     flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  /* The two sides share the first row; Export moves under them when they need it. */
+  .diff-bar select {
+    flex: 1 1 7rem;
+    min-width: 7rem;
   }
   .apps-filters select {
     flex: 1;
@@ -178,7 +193,7 @@
   .versions {
     max-height: 50%;
   }
-  /* Format and Wrap keep their icons; the names stay for screen readers. */
+  /* Icon buttons (Format, Wrap, Translate, Restore, Compare): the names stay for screen readers. */
   .tool-label {
     position: absolute;
     width: 1px;
