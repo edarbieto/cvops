@@ -2,8 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the page draws under notches; layout.css pads with the safe-area insets. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CVOps</title>
+    <!-- Installable, online only (ADR-013): a manifest and no service worker. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Browser and status bar colour (--bg); src/ui/theme.ts pins both to a theme chosen in the app. -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="CVOps" />
     <!-- Swapped to /favicon-dark.png when the browser is dark (src/ui/favicon.ts). -->
     <link rel="icon" href="/favicon-light.png" type="image/png" sizes="64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
