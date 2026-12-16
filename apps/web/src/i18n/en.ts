@@ -165,6 +165,7 @@ const en = {
     saveVersion: 'Save version',
     noChanges: 'No changes since the last version',
     needsConnection: 'Needs a connection',
+    paneSwitch: 'Show',
     conflict: 'This draft was saved from another tab or device.',
     loadTheirs: 'Load theirs (discard mine)',
     keepMine: 'Keep mine (overwrite)',

@@ -43,6 +43,7 @@ import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
+import PaneSwitch, { type Pane } from './editor/PaneSwitch'
 import { editorTabs } from './editor/tabs'
 import { useOnline } from './ui/online'
 import { useToast } from './ui/toasts'
@@ -68,6 +69,8 @@ function translationError(t: Messages, err: unknown): string {
 export default function TranslationPage({ cvId, number, locale }: Props) {
   const t = useT()
   const online = useOnline()
+  // Phones only: which half of the workspace is shown.
+  const [pane, setPane] = useState<Pane>('edit')
   const toast = useToast()
   const dialog = useDialog()
   const [cv, setCv] = useState<Cv | null>(null)
@@ -391,7 +394,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         </div>
       )}
       <LanguageBar cvId={cvId} version={version} current={locale} primary={cv.primary_locale} />
-      <div className="workspace">
+      <PaneSwitch value={pane} onChange={setPane} />
+      <div className="workspace" data-pane={pane}>
         <section className="pane">
           <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && (

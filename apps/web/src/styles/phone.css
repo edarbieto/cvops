@@ -1,0 +1,236 @@
+/* Phones and touch screens (M4.2). Loaded last: it adjusts the other files' rules. */
+
+/* The pane switch exists only on phones; wider screens show both panes. */
+.pane-switch {
+  display: none;
+}
+
+/* Touch: targets of 44 px, and 16 px text in fields so iOS does not zoom on focus. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 44px;
+  }
+  input,
+  select,
+  textarea,
+  .cm-content {
+    font-size: 16px !important;
+  }
+  [role='tab'],
+  .tabs .editor-tools button,
+  .ink-menu-list [role='menuitem'] {
+    min-height: 44px;
+  }
+  .problems li > * {
+    min-height: 44px;
+    align-items: center;
+  }
+  .brand {
+    align-self: stretch;
+    min-width: 44px;
+  }
+  .language-link,
+  .share-toggle {
+    min-height: 44px;
+  }
+  /* Small inline links keep their look; an invisible 44 px box around them takes the tap. */
+  .apps-table td a,
+  .version-apps,
+  .version-translations .language-tag {
+    position: relative;
+  }
+  .apps-table td a::after,
+  .version-apps::after,
+  .version-translations .language-tag::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Safe areas when drawn under a notch or home indicator (viewport-fit=cover). */
+.topbar {
+  padding-left: max(var(--space-5), env(safe-area-inset-left));
+  padding-right: max(var(--space-4), env(safe-area-inset-right));
+}
+.ink-toasts {
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: var(--space-4) max(var(--space-3), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom))
+      max(var(--space-3), env(safe-area-inset-left));
+  }
+
+  /* Top bar: logo, navigation, theme and avatar only. */
+  .topbar {
+    gap: var(--space-3);
+    padding-left: max(var(--space-3), env(safe-area-inset-left));
+    padding-right: max(var(--space-2), env(safe-area-inset-right));
+  }
+  /* Hidden from sight only: they name the logo link and the account menu. */
+  .brand-name,
+  .user-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .nav {
+    gap: var(--space-3);
+  }
+
+  .page-head {
+    align-items: flex-start;
+    margin-bottom: var(--space-4);
+  }
+  .panel {
+    padding: var(--space-4);
+  }
+
+  /* CV and translation pages: one pane at a time, filling the screen below the header. */
+  .app:has(.cv-page) {
+    padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom))
+      max(var(--space-2), env(safe-area-inset-left));
+  }
+  .pane-switch {
+    display: flex;
+    margin-bottom: var(--space-2);
+  }
+  .pane-switch button {
+    flex: 1;
+    border-radius: 0;
+  }
+  .pane-switch button + button {
+    border-left: 0;
+  }
+  .pane-switch button[aria-pressed='true'] {
+    background: var(--bg-inverse);
+    border-color: var(--bg-inverse);
+    color: var(--fg-inverse);
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace[data-pane='edit'] > .preview,
+  .workspace[data-pane='preview'] > .pane:not(.preview) {
+    display: none;
+  }
+  .workspace .pane {
+    height: calc(100dvh - 12rem);
+    min-height: 22rem;
+  }
+  /* Header: back, title, tag and status on the first line; the actions on the second. */
+  .cv-head h1 {
+    flex: 0 1 auto;
+  }
+  .cv-head > .spacer {
+    flex-basis: 100%;
+    height: 0;
+  }
+  /* Form rows (a social network, an entry's tools) wrap their buttons under the fields. */
+  .form-view .row {
+    flex-wrap: wrap;
+  }
+  .form-view .row .field {
+    flex-basis: 8rem;
+  }
+  /* History: a version's actions go under its title; the compare bar wraps. */
+  .versions li {
+    flex-wrap: wrap;
+    padding-bottom: var(--space-2);
+  }
+  .version-pick {
+    flex-basis: 100%;
+  }
+  .diff-bar {
+    flex-wrap: wrap;
+  }
+  .apps-filters select {
+    flex: 1;
+  }
+  /* CV list: the language tags go under the title, which then keeps the full width. */
+  .list > .cv-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+  }
+  .cv-row .row-tags {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-start;
+    padding-bottom: var(--space-3);
+  }
+  .cv-row > .ink-menu {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  /* History: more room for the versions; the diff below scrolls on its own. */
+  .versions {
+    max-height: 50%;
+  }
+  /* Format and Wrap keep their icons; the names stay for screen readers. */
+  .tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Applications: each row becomes a card. */
+  .apps-table,
+  .apps-table tbody {
+    display: block;
+    border: 0;
+  }
+  .apps-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .apps-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    margin-bottom: var(--space-2);
+    border: 1px solid var(--border);
+  }
+  .apps-table td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .apps-table td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .apps-table td:nth-child(3) {
+    grid-row: 3;
+  }
+  .apps-table td:nth-child(4) {
+    grid-row: 3;
+    align-self: center;
+    text-align: right;
+  }
+  .apps-table td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .apps-table tbody tr:hover {
+    background: none;
+  }
+}

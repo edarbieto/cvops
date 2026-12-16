@@ -8,7 +8,7 @@ export default function EditorTools({ wrap, onWrap, onFormat }: { wrap: boolean;
     <span className="editor-tools">
       <button type="button" className="ghost sm" onClick={onFormat} title={t.editor.formatTitle}>
         <TextIndent size={14} />
-        {t.editor.format}
+        <span className="tool-label">{t.editor.format}</span>
       </button>
       <button
         type="button"
@@ -18,7 +18,7 @@ export default function EditorTools({ wrap, onWrap, onFormat }: { wrap: boolean;
         title={wrap ? t.editor.wrapOn : t.editor.wrapOff}
       >
         <ArrowUDownLeft size={14} />
-        {t.editor.wrap}
+        <span className="tool-label">{t.editor.wrap}</span>
       </button>
     </span>
   )

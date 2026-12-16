@@ -69,7 +69,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
           <span className="logo" aria-hidden>
             cv
           </span>
-          CVOps
+          <span className="brand-name">CVOps</span>
         </a>
         <nav className="nav">
           {(

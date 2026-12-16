@@ -37,6 +37,7 @@ import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
+import PaneSwitch, { type Pane } from './editor/PaneSwitch'
 import { editorTabs } from './editor/tabs'
 import { errorText, useT } from './i18n/i18n'
 import { useOnline } from './ui/online'
@@ -69,6 +70,8 @@ export default function CvPage({ id }: { id: string }) {
   const [editTick, setEditTick] = useState(0)
   const [state, setState] = useState<SaveState>('saved')
   const online = useOnline()
+  // Phones only: which half of the workspace is shown.
+  const [pane, setPane] = useState<Pane>('edit')
   const [loadError, setLoadError] = useState<string | null>(null)
   const preview = usePreview()
   const { diagnostics, timings, show: showPreview, edit: editPreview } = preview
@@ -350,7 +353,8 @@ export default function CvPage({ id }: { id: string }) {
           </button>
         </div>
       )}
-      <div className="workspace">
+      <PaneSwitch value={pane} onChange={setPane} />
+      <div className="workspace" data-pane={pane}>
         <section className="pane">
           <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && <EditorTools wrap={wrap} onWrap={toggleWrap} onFormat={format} />}

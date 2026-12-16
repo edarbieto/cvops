@@ -51,6 +51,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  /* The company name truncates on its own; the link's touch area may reach past the row. */
+  overflow: visible;
+}
+.apps-table .company {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .apps-table .ext {
   display: inline-flex;

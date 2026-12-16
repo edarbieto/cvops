@@ -161,6 +161,7 @@ const es: Messages = {
     saveVersion: 'Guardar versión',
     noChanges: 'No hay cambios desde la última versión',
     needsConnection: 'Requiere conexión',
+    paneSwitch: 'Mostrar',
     conflict: 'Este borrador se guardó desde otra pestaña u otro dispositivo.',
     loadTheirs: 'Cargar el otro (descartar el mío)',
     keepMine: 'Quedarme con el mío (sobrescribir)',

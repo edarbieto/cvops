@@ -50,7 +50,13 @@
 }
 .version-text {
   display: grid;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
+}
+.version-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .version-message {
   overflow: hidden;

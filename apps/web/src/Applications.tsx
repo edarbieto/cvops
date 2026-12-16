@@ -387,7 +387,7 @@ export default function Applications() {
               <tr key={j.id}>
                 <td>
                   <div className="row-title">
-                    {j.company}
+                    <span className="company">{j.company}</span>
                     {j.url && (
                       <a className="ext" href={j.url} target="_blank" rel="noopener noreferrer" aria-label={t.applications.openPosting(j.company)}>
                         <ArrowSquareOut size={14} />
