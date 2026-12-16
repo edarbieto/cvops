@@ -20,3 +20,7 @@ SELECT * FROM tasks WHERE id = $1 AND user_id = $2;
 
 -- name: GetTask :one
 SELECT * FROM tasks WHERE id = $1;
+
+-- name: CountActiveUserTasks :one
+-- Tasks of this user still queued or running.
+SELECT count(*)::int FROM tasks WHERE user_id = @user_id::uuid AND status IN ('queued', 'running');

@@ -109,6 +109,9 @@ type exportPayload struct {
 
 // create: POST /exports {cv_id, version: n|"draft", locale, format}
 // → 200 {task_id, artifact} when an identical export is cached, else 202 {task_id}.
+// MaxActiveTasks is how many exports one user may have queued or running at once.
+const MaxActiveTasks = 5
+
 func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 	var req exportRequest
 	if !httpx.DecodeJSON(w, r, 4096, &req) {
@@ -189,6 +192,15 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		h.internalError(w, r, "reuse artifact", err)
+		return
+	}
+
+	// One account cannot fill the shared queue: the worker renders one task at a time.
+	if n, err := h.q.CountActiveUserTasks(ctx, user); err != nil {
+		h.internalError(w, r, "count tasks", err)
+		return
+	} else if n >= MaxActiveTasks {
+		httpx.WriteError(w, http.StatusTooManyRequests, "TOO_MANY_TASKS", "wait for your exports in progress to finish")
 		return
 	}
 

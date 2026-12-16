@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Compiles Typst source to typst.ts vector artifacts off the main thread (ADR-004).
 import { CompileFormatEnum, createTypstCompiler, createTypstFontBuilder } from '@myriaddreamin/typst.ts/compiler'
-import { withPackageRegistry } from '@myriaddreamin/typst.ts/options.init'
+import { disableDefaultFontAssets, withPackageRegistry } from '@myriaddreamin/typst.ts/options.init'
 import compilerWasm from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url'
 import { familiesIn } from './fonts'
 import type { AssetManifest, CompileRequest, CompileResponse } from './protocol'
@@ -28,6 +28,9 @@ const ready = (async () => {
   await compiler.init({
     getModule: () => compilerWasm,
     beforeBuild: [
+      // The compiler would otherwise download its default fonts from a public CDN; the
+      // fonts a CV uses come from this server (ensureFonts), so nothing leaves the instance.
+      disableDefaultFontAssets(),
       withPackageRegistry({
         resolve(spec) {
           const key = `${spec.namespace}/${spec.name}/${spec.version}`

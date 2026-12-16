@@ -180,6 +180,14 @@ To move to another server, install there, restore the latest backup, then switch
 - Every CVOps container runs as a non-root user, on a read-only filesystem, without Linux
   capabilities, under a memory limit.
 - Keep `.env` readable by root only: it holds the OAuth secrets and the database password.
+- CVOps sends its own security headers: a Content Security Policy (no third-party
+  scripts, styles or connections; never framed), `nosniff`, a strict referrer policy and,
+  when `PUBLIC_URL` is `https`, HSTS for its own host only (no `includeSubDomains`, as the
+  parent domain may host other sites). The reverse proxy does not need to add any.
+- The browser never contacts third parties: fonts, Typst packages and the compiler come
+  from the instance. Only sign-in providers' avatars are loaded from their servers.
+- Each signed-in user's writes are rate-limited, and one user can have at most 5 exports
+  waiting at a time.
 
 ## Uninstall
 

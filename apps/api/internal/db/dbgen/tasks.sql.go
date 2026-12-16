@@ -12,6 +12,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveUserTasks = `-- name: CountActiveUserTasks :one
+SELECT count(*)::int FROM tasks WHERE user_id = $1::uuid AND status IN ('queued', 'running')
+`
+
+// Tasks of this user still queued or running.
+func (q *Queries) CountActiveUserTasks(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countActiveUserTasks, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDoneTask = `-- name: CreateDoneTask :one
 INSERT INTO tasks (id, user_id, kind, payload, status, result)
 VALUES ($1, $2, $3, $4, 'done', $5)

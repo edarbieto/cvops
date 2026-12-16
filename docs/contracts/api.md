@@ -17,7 +17,7 @@
 - Login errors: the OAuth callback never returns JSON; it redirects to
   `/login?error=<code>` with `signup_not_allowed`, `email_unverified`, `email_in_use` or
   `login_failed`.
-- Rate limits: `429 RATE_LIMITED` with `Retry-After`.
+- Rate limits: `429 RATE_LIMITED` with `Retry-After`. Every signed-in user's state-changing requests share one limit (5 per second, bursts of 60); previews and share-link visits have their own.
 
 ## Endpoints
 
@@ -123,7 +123,7 @@ overrides never resolve.
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {task_id, artifact}` if an identical export is cached, else `202 {task_id}`; the CV is validated first (`422 CV_INVALID`); the draft only exists in the base language (`404 DRAFT_NOT_FOUND` otherwise) | owner |
+| POST | /api/v1/exports | `{cv_id, version: n\|"draft", locale, format: pdf\|png\|typst\|markdown\|html}` → `200 {task_id, artifact}` if an identical export is cached, else `202 {task_id}` (`429 TOO_MANY_TASKS` while the user already has 5 exports queued or running); the CV is validated first (`422 CV_INVALID`); the draft only exists in the base language (`404 DRAFT_NOT_FOUND` otherwise) | owner |
 | GET | /api/v1/tasks/{taskId} | Task status `{id, kind, status, attempts, error?, result?, download_url?}` | owner |
 | GET | /api/v1/tasks/events | SSE stream of the user's finished tasks: `task.completed`, `task.failed` (data = task status above); `: ping` comment every 15 s | user |
 | GET | /api/v1/artifacts/{artifactId} | Download artifact (`Content-Disposition: attachment; filename="<title>-<vN\|draft>-<locale>.<ext>"`, `.zip` for multi-page PNG) | owner |
@@ -254,5 +254,6 @@ how many kept their source text because the provider broke their markup. A trans
 | 422 | FORMAT_INVALID | Export format not one of pdf, png, typst, markdown, html |
 | 422 | LOCALE_UNSUPPORTED | Language not one of `en`, `es`, `de`, `fr`, `pt`, `it` (for the interface, `PATCH /me`: `en`, `es`); `details.supported` |
 | 429 | RATE_LIMITED | Too many requests |
+| 429 | TOO_MANY_TASKS | The user already has 5 exports queued or running |
 | 429 | TRANSLATION_QUOTA_EXCEEDED | Monthly per-user translation quota reached |
 | 502 | ENGINE_UNAVAILABLE | Engine did not respond |

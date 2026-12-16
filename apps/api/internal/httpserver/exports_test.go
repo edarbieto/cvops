@@ -250,3 +250,17 @@ func TestExpiredOrMissingArtifactIsExportedAgain(t *testing.T) {
 		t.Fatalf("download of a missing file = %d", rec.Code)
 	}
 }
+
+func TestExportQueueCapPerUser(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID := hs.newCV("Capped")
+	formats := []string{"pdf", "png", "html", "markdown", "typst"}
+	for _, f := range formats {
+		decode[exportResp](t, hs.api("POST", "/api/v1/exports", exportBody(cvID, `"draft"`, f)), http.StatusAccepted)
+	}
+	rec := hs.api("POST", "/api/v1/exports", exportBody(hs.newCV("Other"), `"draft"`, "pdf"))
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "TOO_MANY_TASKS") {
+		t.Fatalf("6th active export = %d %s", rec.Code, rec.Body)
+	}
+}

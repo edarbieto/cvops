@@ -66,6 +66,7 @@ const es: Messages = {
     CONFIRMATION_INVALID: 'Ese no es tu correo.',
     FORMAT_INVALID: 'Ese formato de exportación no está disponible.',
     RATE_LIMITED: 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.',
+    TOO_MANY_TASKS: 'Ya tienes varias exportaciones en curso. Espera a que terminen.',
     ENGINE_UNAVAILABLE: 'El motor de CVs no responde. Inténtalo de nuevo en un momento.',
     VERSION_REQUIRED: 'Elige la versión del CV y el idioma que enviaste antes de pasar de “guardada”.',
     URL_INVALID: 'El enlace debe empezar con http:// o https://.',

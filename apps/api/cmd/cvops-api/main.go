@@ -110,8 +110,15 @@ func run() error {
 			SourceURL:    cfg.SourceURL,
 			Contact:      cfg.OperatorContact,
 			Web:          web.Options{PublicURL: cfg.PublicURL.String(), AllowIndexing: cfg.AllowIndexing},
+			// Draft saves are debounced by the editor; this only stops runaway clients.
+			Writes: ratelimit.New(5, 60),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
+		// Request bodies are small (CVs are capped at 256 KB). No write timeout: task
+		// progress streams (SSE) stay open.
+		ReadTimeout:    30 * time.Second,
+		IdleTimeout:    2 * time.Minute,
+		MaxHeaderBytes: 64 << 10,
 	}
 
 	errCh := make(chan error, 1)

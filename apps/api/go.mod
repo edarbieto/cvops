@@ -1,6 +1,6 @@
 module github.com/edarbieto/cvops/apps/api
 
-go 1.26.11
+go 1.26.12
 
 tool github.com/air-verse/air
 

@@ -142,6 +142,7 @@ func newHarness(t *testing.T, mode config.SignupMode, allowlist ...string) *harn
 		Version:      "test",
 		SourceURL:    "https://example.org/cvops",
 		Contact:      "admin@example.org",
+		Writes:       ratelimit.New(1, 40),
 	})
 	return hs
 }
@@ -437,5 +438,42 @@ func TestPreviewEngineDown(t *testing.T) {
 	rec := hs.doBody("POST", "/api/v1/render/validate", `{"content":"cv: {}"}`, map[string]string{"Origin": publicURL})
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "ENGINE_UNAVAILABLE") {
 		t.Fatalf("engine down: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	for _, path := range []string{"/", "/s/abc", "/app/cvs/1", "/assets/x.js", "/api/v1/instance"} {
+		rec := hs.do("GET", path, nil)
+		h := rec.Header()
+		if h.Get("X-Content-Type-Options") != "nosniff" || h.Get("X-Frame-Options") != "DENY" ||
+			h.Get("Referrer-Policy") == "" || h.Get("Strict-Transport-Security") != "" { // plain-HTTP instance: no HSTS
+			t.Errorf("%s headers: %v", path, h)
+		}
+		csp := h.Get("Content-Security-Policy")
+		api := strings.HasPrefix(path, "/api/")
+		public := path == "/" || strings.HasPrefix(path, "/s/")
+		if api != (csp == "") || (!api && !strings.Contains(csp, "frame-ancestors 'none'")) ||
+			strings.Contains(csp, "'unsafe-eval'") == (public || api) {
+			t.Errorf("%s CSP = %q", path, csp)
+		}
+	}
+}
+
+func TestWritesAreRateLimitedPerUser(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	origin := map[string]string{"Origin": publicURL}
+	limited := 0
+	for range 60 {
+		if hs.doBody("PATCH", "/api/v1/me", `{}`, origin).Code == http.StatusTooManyRequests {
+			limited++
+		}
+	}
+	if limited == 0 {
+		t.Fatal("60 quick writes were never limited")
+	}
+	if rec := hs.do("GET", "/api/v1/me", nil); rec.Code != http.StatusOK {
+		t.Fatalf("reads stay allowed: %d", rec.Code)
 	}
 }

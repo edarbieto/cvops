@@ -71,6 +71,7 @@ const en = {
     CONFIRMATION_INVALID: 'That is not your email.',
     FORMAT_INVALID: 'That export format is not supported.',
     RATE_LIMITED: 'Too many requests. Wait a moment and try again.',
+    TOO_MANY_TASKS: 'You already have several exports in progress. Wait for them to finish.',
     ENGINE_UNAVAILABLE: 'The CV engine is not responding. Try again in a moment.',
     VERSION_REQUIRED: 'Pick the CV version and language you sent before moving past “saved”.',
     URL_INVALID: 'The link must start with http:// or https://.',
