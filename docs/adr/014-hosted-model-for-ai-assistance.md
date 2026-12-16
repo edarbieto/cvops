@@ -72,6 +72,14 @@ Learned in the trial below, and to be followed when the features are built:
   validates with the engine and, on errors, sends the engine's messages back for **one**
   repair. The user reviews the result. PDFs with text are sent as extracted text; scans
   as page images.
+  Built as the `import` task: PDFium and Pillow read the upload (PDF, PNG, JPEG or WebP,
+  up to 5 MB and 8 pages) in a resource-limited child process, like Typst compilation
+  (ADR-011); a PDF with under 100 characters a page counts as a scan, rendered at 150
+  dpi. The model also names the CV's language, which picks the starter document (theme,
+  rendercv locale) the `cv` goes into. The upload lives in the task payload only until
+  the task ends, and the YAML in its result for a day. In the same trial CVs it kept
+  98.5–100 % of the values, at 1 500–10 000 tokens per CV (the most for a two-page scan
+  that needed the repair turn).
 
 ### Trial (2026-12-16)
 

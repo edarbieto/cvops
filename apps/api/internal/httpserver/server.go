@@ -52,9 +52,11 @@ func NewHandler(d Deps) http.Handler {
 			"locales":     cvs.Locales,
 			"signup_mode": d.Auth.SignupMode(),
 			"translation": map[string]bool{"enabled": d.Translation},
-			"version":     d.Version,
-			"source_url":  d.SourceURL,
-			"contact":     d.Contact,
+			// The AI features share the translation provider (ADR-014).
+			"ai":         map[string]bool{"enabled": d.Translation},
+			"version":    d.Version,
+			"source_url": d.SourceURL,
+			"contact":    d.Contact,
 		})
 	})
 

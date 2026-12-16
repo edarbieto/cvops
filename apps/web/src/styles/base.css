@@ -389,6 +389,19 @@ input[type='radio'] {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+.file-pick.disabled {
+  cursor: progress;
+  color: var(--text-muted);
+}
+.file-pick.disabled:hover {
+  background: none;
+}
+.ai-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
 
 /* List */
 .list {

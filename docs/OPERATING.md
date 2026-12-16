@@ -120,7 +120,7 @@ Everything is set in `.env`; `docker compose up -d` applies changes.
 | `ENGINE_WORKER_MEMORY` | `2560m` | Memory cap of the export worker: at least `WORKER_CONCURRENCY` × 1 GiB + 512 MiB |
 | `ENGINE_HTTP_MEMORY`, `API_MEMORY` | `1g`, `512m` | Memory caps of the other services |
 | `ARTIFACT_TTL` | `168h` | How long an export file is kept after its last download |
-| `TRANSLATION_PROVIDER` | `none` | `openai` enables machine translation through any OpenAI-compatible server |
+| `TRANSLATION_PROVIDER` | `none` | `openai` enables machine translation and AI import through any OpenAI-compatible server. Reading scanned CVs and images needs a model that accepts images |
 | `TRANSLATION_API_URL`, `TRANSLATION_API_KEY`, `TRANSLATION_MODEL` | empty | That server's base URL, key and model |
 | `TRANSLATION_EXTRA_BODY` | empty | JSON object merged into every request, in single quotes: e.g. a router's provider preferences or turning reasoning off ([ADR-014](adr/014-hosted-model-for-ai-assistance.md)) |
 | `AI_MONTHLY_TOKENS_PER_USER` | `200000` | Model tokens each user may spend per calendar month on every AI operation together; `0` disables the quota ([ADR-014](adr/014-hosted-model-for-ai-assistance.md)) |

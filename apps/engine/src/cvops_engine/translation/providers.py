@@ -40,9 +40,9 @@ class Meter:
 
     tokens: int = 0
 
-    def add(self, data: Any, sent: str, received: str) -> None:
+    def add(self, data: Any, sent: str, received: str, images: int = 0) -> None:
         """Count one answered request: the server's ``usage`` when it reports it, else an
-        estimate of about 3 characters per token."""
+        estimate of about 3 characters per token and IMAGE_TOKENS per image."""
         usage = data.get("usage") if isinstance(data, dict) else None
         if isinstance(usage, dict):
             total = usage.get("total_tokens")
@@ -51,7 +51,28 @@ class Meter:
             if isinstance(total, int) and total > 0:
                 self.tokens += total
                 return
-        self.tokens += (len(sent) + len(received)) // 3 + 1
+        self.tokens += (len(sent) + len(received)) // 3 + 1 + images * IMAGE_TOKENS
+
+
+# Rough tokens of one CV page image, when the server does not report usage.
+IMAGE_TOKENS = 3000
+
+
+def _text_and_images(messages: list[dict[str, Any]]) -> tuple[str, int]:
+    """The text of ``messages`` with image parts left out, and how many images they hold
+    (an image's base64 data would count as millions of characters)."""
+    texts, images = [], 0
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str):
+            texts.append(content)
+            continue
+        for part in content if isinstance(content, list) else []:
+            if isinstance(part, dict) and part.get("type") == "image_url":
+                images += 1
+            elif isinstance(part, dict):
+                texts.append(str(part.get("text", "")))
+    return "\n".join(texts), images
 
 
 class TranslationProvider(Protocol):
@@ -106,6 +127,10 @@ def language_name(locale: str) -> str:
     """``es`` -> ``Spanish (es)``; tags without a known name are passed as they are."""
     name = LANGUAGES.get(locale.split("-")[0].lower())
     return f"{name.replace('_', ' ').title()} ({locale})" if name else locale
+
+
+class _SchemaRefused(Exception):
+    """The server answered HTTP 400 to a request that asked for structured output."""
 
 
 class _BadAnswer(Exception):
@@ -208,23 +233,47 @@ class OpenAICompatible:
                 },
             }
         try:
+            data = self._call(body, meter)
+        except _SchemaRefused:
+            self._structured = False  # the server has no structured output
+            return self._request(texts, source, target, meter)
+        return self._parse(data, n)
+
+    def complete(self, messages: list[dict[str, Any]], meter: Meter, max_tokens: int = 8192) -> str:
+        """One chat completion with free-form ``messages`` (text and image parts) at
+        temperature 0; returns the answer's text. Used by the AI features beyond
+        translation (ADR-014), with the same retries, extra fields and token count."""
+        body: dict[str, Any] = {
+            **self._extra,
+            "model": self._model,
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "messages": messages,
+        }
+        try:
+            return _content(self._call(body, meter))
+        except _SchemaRefused:
+            raise ProviderError("the AI API answered HTTP 400", retryable=False) from None
+
+    def _call(self, body: dict[str, Any], meter: Meter) -> Any:
+        """POST ``body``; count the tokens of the answer. HTTP 400 to a request with a
+        response format raises _SchemaRefused; other failures raise ProviderError."""
+        try:
             data = self._post_retrying(body)
         except urllib.error.HTTPError as exc:
-            if exc.code == 400 and self._structured:
-                self._structured = False  # the server has no structured output
-                return self._request(texts, source, target, meter)
+            if exc.code == 400 and "response_format" in body:
+                raise _SchemaRefused from None
             # 408/429 and 5xx are temporary; anything else (auth, unknown model) is not.
             retryable = exc.code in (408, 429) or exc.code >= 500
             raise ProviderError(
-                f"the translation API answered HTTP {exc.code}", retryable=retryable
+                f"the AI API answered HTTP {exc.code}", retryable=retryable
             ) from None
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ProviderError(
-                f"the translation API is unreachable: {exc}", retryable=True
-            ) from None
+            raise ProviderError(f"the AI API is unreachable: {exc}", retryable=True) from None
         # An answered request used tokens even when its content turns out to be unusable.
-        meter.add(data, json.dumps(body["messages"], ensure_ascii=False), _content(data))
-        return self._parse(data, n)
+        sent, images = _text_and_images(body["messages"])
+        meter.add(data, sent, _content(data), images)
+        return data
 
     def _post_retrying(self, body: dict[str, Any]) -> Any:
         """Rate limits and overloads (408, 429, 503) of hosted APIs usually pass in seconds:
@@ -241,8 +290,7 @@ class OpenAICompatible:
                     # A quota that frees up in hours (a free tier's daily requests): retrying
                     # the task in minutes only burns its attempts.
                     raise ProviderError(
-                        f"the translation API's quota is used up; it frees up in about "
-                        f"{_duration(wait)}",
+                        f"the AI API's quota is used up; it frees up in about {_duration(wait)}",
                         retryable=False,
                     ) from None
                 if delay is None:

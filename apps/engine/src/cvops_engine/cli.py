@@ -47,6 +47,7 @@ def _run_worker(concurrency: int, log_level: str) -> None:
 
     from cvops_engine import ai_quota, render
     from cvops_engine.artifacts import ExportHandler, parse_ttl
+    from cvops_engine.importing import task as importing
     from cvops_engine.translation import providers
     from cvops_engine.translation.task import TranslateHandler
     from cvops_engine.worker import Worker
@@ -78,9 +79,13 @@ def _run_worker(concurrency: int, log_level: str) -> None:
     exports = ExportHandler(artifacts_dir, ttl)
     w = Worker(
         database_url,
-        {"export": exports, "translate": TranslateHandler(provider, monthly_tokens)},
+        {
+            "export": exports,
+            "translate": TranslateHandler(provider, monthly_tokens),
+            "import": importing.ImportHandler(provider, monthly_tokens),
+        },
         concurrency=concurrency,
-        maintenance=[exports.purge_expired],
+        maintenance=[exports.purge_expired, importing.forget],
     )
     stopping = False
 

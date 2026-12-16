@@ -404,7 +404,7 @@ func TestOpenRedirectBlocked(t *testing.T) {
 func TestInstance(t *testing.T) {
 	hs := newHarness(t, config.SignupAllowlist)
 	rec := hs.do("GET", "/api/v1/instance", nil)
-	if strings.TrimSpace(rec.Body.String()) != `{"contact":"admin@example.org","locales":["en","es","de","fr","pt","it"],"providers":["github","google"],"signup_mode":"allowlist","source_url":"https://example.org/cvops","translation":{"enabled":true},"version":"test"}` {
+	if strings.TrimSpace(rec.Body.String()) != `{"ai":{"enabled":true},"contact":"admin@example.org","locales":["en","es","de","fr","pt","it"],"providers":["github","google"],"signup_mode":"allowlist","source_url":"https://example.org/cvops","translation":{"enabled":true},"version":"test"}` {
 		t.Fatalf("instance = %s", rec.Body)
 	}
 }

@@ -24,6 +24,23 @@ func (q *Queries) CountActiveUserTasks(ctx context.Context, userID uuid.UUID) (i
 	return column_1, err
 }
 
+const countActiveUserTasksOfKind = `-- name: CountActiveUserTasksOfKind :one
+SELECT count(*)::int FROM tasks
+WHERE user_id = $1::uuid AND kind = $2 AND status IN ('queued', 'running')
+`
+
+type CountActiveUserTasksOfKindParams struct {
+	UserID uuid.UUID
+	Kind   string
+}
+
+func (q *Queries) CountActiveUserTasksOfKind(ctx context.Context, arg CountActiveUserTasksOfKindParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countActiveUserTasksOfKind, arg.UserID, arg.Kind)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDoneTask = `-- name: CreateDoneTask :one
 INSERT INTO tasks (id, user_id, kind, payload, status, result)
 VALUES ($1, $2, $3, $4, 'done', $5)

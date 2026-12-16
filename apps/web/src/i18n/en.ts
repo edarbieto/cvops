@@ -61,7 +61,13 @@ const en = {
     TRANSLATION_CONFLICT: 'This translation was saved in another tab or device.',
     TRANSLATION_IN_USE: 'This translation was sent with a job application or is shared, so it cannot change.',
     TRANSLATION_DISABLED: 'AI translation is turned off on this instance.',
-    AI_QUOTA_EXCEEDED: 'Your monthly AI quota is used up. You can still translate by hand.',
+    AI_QUOTA_EXCEEDED: 'Your monthly AI quota is used up; it renews next month. Everything else still works.',
+    AI_DISABLED: 'AI assistance is turned off on this instance.',
+    AI_UNAVAILABLE: 'The AI service did not accept the request. Try again later.',
+    FILE_TOO_LARGE: 'The file is larger than 5 MB.',
+    FILE_UNSUPPORTED: 'Choose a PDF, PNG, JPEG or WebP file.',
+    IMPORT_UNREADABLE: 'This file cannot be read: it may be damaged, password-protected or longer than 8 pages.',
+    IMPORT_IN_PROGRESS: 'An import is already in progress. Wait for it to finish.',
     CONTENT_TOO_LARGE: 'The content is too large.',
     CV_INVALID: 'The CV has errors. Fix them in the YAML first.',
     TITLE_INVALID: 'The title must have 1 to 200 characters.',
@@ -301,7 +307,7 @@ const en = {
   },
 
   importCv: {
-    heading: 'Import a rendercv YAML',
+    heading: 'Import a CV',
     hint: 'Up to 256 KB. Errors can be fixed in the editor afterwards.',
     chooseFile: 'Choose a .yaml file',
     content: 'YAML content',
@@ -314,6 +320,11 @@ const en = {
     importWithErrors: (n: number) => f.plural(n, { one: 'Import with # error', other: 'Import with # errors' }),
     tooLarge: 'The file is larger than 256 KB.',
     yamlTooLarge: 'The YAML is larger than 256 KB.',
+    aiChooseFile: 'Read a PDF or image with AI',
+    aiReading: 'Reading your CV… this takes up to a minute',
+    aiHint: "PDF, PNG, JPEG or WebP, up to 5 MB. The file goes to this instance's AI provider to be read and is not kept.",
+    aiReview: 'Compare the result with your CV before importing: the AI can make mistakes.',
+    aiFailed: 'The AI could not read this file. Try again, or another file.',
   },
 
   themes: {

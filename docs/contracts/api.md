@@ -25,7 +25,7 @@
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| GET | /api/v1/instance | `{locales[], providers[], signup_mode, version, source_url, contact, translation: {enabled}}`; `locales`: the supported languages; `source_url`: this instance's source code (`SOURCE_URL`, AGPL-3.0 §13); `contact`: how to reach the operator (`OPERATOR_CONTACT`), may be empty | public |
+| GET | /api/v1/instance | `{locales[], providers[], signup_mode, version, source_url, contact, translation: {enabled}, ai: {enabled}}`; `ai.enabled`: AI import is available (it uses the translation provider, ADR-014); `locales`: the supported languages; `source_url`: this instance's source code (`SOURCE_URL`, AGPL-3.0 §13); `contact`: how to reach the operator (`OPERATOR_CONTACT`), may be empty | public |
 | GET | /api/v1/schema | rendercv JSON schema (proxied from engine, cached) | user |
 | GET | /healthz | Liveness/readiness | public |
 
@@ -49,6 +49,7 @@
 | GET | /api/v1/cvs | `{items: Cv[]}`; active first, then archived; most recently edited first | owner |
 | POST | /api/v1/cvs | Create CV `{title, primary_locale, content?, theme?}` → `201 Cv`; without `content` the draft starts from the engine's sample in that language and rendercv `theme` (one of the manifest's `themes`, default `classic`; else `422 THEME_INVALID`) | owner |
 | POST | /api/v1/cvs/import | Create CV from an uploaded rendercv YAML `{title, primary_locale, content}` → `201 {cv, valid, diagnostics[]}`; a leading BOM is dropped and line endings become LF; the engine validates it, and invalid content is still imported as the draft so it can be fixed in the editor (`502 ENGINE_UNAVAILABLE` creates nothing) | owner |
+| POST | /api/v1/cvs/import/ai | Read a CV from a PDF or an image with AI (ADR-014): multipart with `file` (PDF, PNG, JPEG or WebP by content, at most 5 MB) and `locale` (the base language to use when the model cannot tell) → `202 {task_id}`. The `import` task's result carries the YAML to review; the client then creates the CV with `POST /cvs/import`. `409 AI_DISABLED`, `413 FILE_TOO_LARGE`, `415 FILE_UNSUPPORTED`, `429 IMPORT_IN_PROGRESS` (one import at a time per user), `429 AI_QUOTA_EXCEEDED` | owner |
 | GET | /api/v1/cvs/{cvId} | CV detail | owner |
 | PATCH | /api/v1/cvs/{cvId} | `{title?, archived?}` → `Cv` | owner |
 | DELETE | /api/v1/cvs/{cvId} | Delete CV with all versions, links, JDs | owner |
@@ -222,6 +223,8 @@ Served by `engine-http` on the compose internal network; called only by `api`.
 { "user_id": "…", "content_sha256": "<hex>", "content_ref": {"version_id": "…", "locale": "es"} | {"draft": {"cv_id": "…", "locale": "es"}}, "format": "pdf", "filename": "Backend-v3-es.pdf" }
 // kind = "translate"
 { "cv_id": "…", "version_id": "…", "source_locale": "en", "target_locale": "es" }
+// kind = "import"; engine-worker drops `file` once the task ends
+{ "file": "<base64>", "media_type": "application/pdf", "locale": "es" }
 ```
 
 Task results (`tasks.result`): export `{"artifact_id": "…"}`; translate
@@ -232,11 +235,25 @@ kept their source text because the provider broke their markup. A translate task
 fails leaves the content row `failed`; its `tasks.error` starts with `AI_QUOTA_EXCEEDED:`
 when the quota stopped it.
 
+Import `{"tokens", "yaml", "valid", "locale", "pages", "scanned", "repaired"}`: `yaml` is
+the whole CV document (the model's `cv` in the starter document of `locale`, the CV's
+language as the model saw it), returned even when the engine still finds errors in it
+(`valid: false`) so the user can fix them; `scanned` tells whether the pages went to the
+model as images; `repaired` whether the model had a second turn with the engine's errors.
+engine-worker drops `yaml` a day after the task ends. A failed import's `tasks.error`
+starts with `IMPORT_UNREADABLE:` (damaged, password-protected, empty or longer than 8
+pages), `AI_UNAVAILABLE:` (the model refused the request, e.g. images on a text-only
+model) or `AI_QUOTA_EXCEEDED:`.
+
 ## Error codes
 
 | HTTP | error.code | Meaning |
 |------|------------|---------|
 | 400 | REQUEST_INVALID | Malformed body or parameters |
+| 409 | AI_DISABLED | AI import on an instance with `TRANSLATION_PROVIDER=none` |
+| 413 | FILE_TOO_LARGE | AI import file larger than 5 MB |
+| 415 | FILE_UNSUPPORTED | AI import file is not a PDF, PNG, JPEG or WebP |
+| 429 | IMPORT_IN_PROGRESS | The user already has an AI import queued or running |
 | 403 | FORBIDDEN | Also: unsafe method without a matching `Origin` header |
 | 401 | AUTH_REQUIRED | No valid session |
 | 403 | SIGNUP_NOT_ALLOWED | Identity not allowed by instance signup mode |

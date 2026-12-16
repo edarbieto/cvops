@@ -56,7 +56,13 @@ const es: Messages = {
     TRANSLATION_CONFLICT: 'Esta traducción se guardó en otra pestaña u otro dispositivo.',
     TRANSLATION_IN_USE: 'Esta traducción se envió con una postulación o está compartida, así que no puede cambiar.',
     TRANSLATION_DISABLED: 'La traducción con IA está desactivada en esta instancia.',
-    AI_QUOTA_EXCEEDED: 'Usaste toda tu cuota mensual de IA. Aún puedes traducir a mano.',
+    AI_QUOTA_EXCEEDED: 'Usaste toda tu cuota mensual de IA; se renueva el próximo mes. Todo lo demás sigue funcionando.',
+    AI_DISABLED: 'La asistencia con IA está desactivada en esta instancia.',
+    AI_UNAVAILABLE: 'El servicio de IA no aceptó la solicitud. Inténtalo más tarde.',
+    FILE_TOO_LARGE: 'El archivo pesa más de 5 MB.',
+    FILE_UNSUPPORTED: 'Elige un archivo PDF, PNG, JPEG o WebP.',
+    IMPORT_UNREADABLE: 'No se puede leer este archivo: puede estar dañado, protegido con contraseña o tener más de 8 páginas.',
+    IMPORT_IN_PROGRESS: 'Ya hay una importación en curso. Espera a que termine.',
     CONTENT_TOO_LARGE: 'El contenido es demasiado grande.',
     CV_INVALID: 'El CV tiene errores. Corrígelos primero en el YAML.',
     TITLE_INVALID: 'El título debe tener entre 1 y 200 caracteres.',
@@ -296,7 +302,7 @@ const es: Messages = {
   },
 
   importCv: {
-    heading: 'Importar un YAML de rendercv',
+    heading: 'Importar un CV',
     hint: 'Hasta 256 KB. Los errores se pueden corregir después en el editor.',
     chooseFile: 'Elegir un archivo .yaml',
     content: 'Contenido YAML',
@@ -309,6 +315,11 @@ const es: Messages = {
     importWithErrors: (n: number) => f.plural(n, { one: 'Importar con # error', other: 'Importar con # errores' }),
     tooLarge: 'El archivo pesa más de 256 KB.',
     yamlTooLarge: 'El YAML pesa más de 256 KB.',
+    aiChooseFile: 'Leer un PDF o imagen con IA',
+    aiReading: 'Leyendo tu CV… puede tardar hasta un minuto',
+    aiHint: 'PDF, PNG, JPEG o WebP, hasta 5 MB. El archivo va al proveedor de IA de esta instancia para leerlo y no se guarda.',
+    aiReview: 'Compara el resultado con tu CV antes de importar: la IA puede equivocarse.',
+    aiFailed: 'La IA no pudo leer este archivo. Inténtalo de nuevo o con otro archivo.',
   },
 
   themes: {

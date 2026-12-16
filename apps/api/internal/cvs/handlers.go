@@ -70,6 +70,7 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 		"GET /api/v1/cvs":                                              h.list,
 		"POST /api/v1/cvs":                                             h.create,
 		"POST /api/v1/cvs/import":                                      h.importYAML,
+		"POST /api/v1/cvs/import/ai":                                   h.importWithAI,
 		"GET /api/v1/cvs/{cvId}":                                       h.get,
 		"PATCH /api/v1/cvs/{cvId}":                                     h.update,
 		"DELETE /api/v1/cvs/{cvId}":                                    h.delete,

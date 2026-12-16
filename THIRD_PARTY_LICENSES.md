@@ -91,3 +91,27 @@ SOFTWARE.
   libpq (PostgreSQL License), OpenSSL (Apache-2.0), MIT Kerberos (MIT), OpenLDAP
   (OpenLDAP Public License) and Cyrus SASL (BSD-style); their notices ship with the
   upstream sources of each library
+
+## pypdfium2 and PDFium (`pypdfium2`)
+
+- Source: https://github.com/pypdfium2-team/pypdfium2, https://pdfium.googlesource.com/pdfium/
+- Used by: `apps/engine` (engine-worker reads uploaded PDFs for AI import), installed
+  unmodified
+- License: pypdfium2 is Apache-2.0 or BSD-3-Clause; the bundled PDFium binary is
+  BSD-3-Clause and Apache-2.0 — texts in
+  `site-packages/pypdfium2-*.dist-info/licenses/LICENSES/`
+- PDFium bundles third-party libraries (FreeType, HarfBuzz, ICU, libjpeg-turbo,
+  libpng, OpenJPEG, LittleCMS, zlib and others); their notices ship in
+  `site-packages/pypdfium2-*.dist-info/licenses/BUILD_LICENSES/`
+
+## Pillow (`pillow`)
+
+- Source: https://github.com/python-pillow/Pillow
+- Used by: `apps/engine` (engine-worker reads uploaded images and re-encodes page images
+  for AI import), installed unmodified
+- License: MIT-CMU (HPND) — full text in `site-packages/pillow-*.dist-info/licenses/LICENSE`
+- Copyright © 1997-2011 by Secret Labs AB; © 1995-2011 by Fredrik Lundh and
+  contributors; © 2010 by Jeffrey 'Alex' Clark and contributors
+- The wheel bundles shared libraries under `site-packages/pillow.libs/` (libjpeg,
+  libpng, libwebp, FreeType, HarfBuzz, LittleCMS, OpenJPEG, zlib and others); their
+  notices are part of the same `LICENSE` file

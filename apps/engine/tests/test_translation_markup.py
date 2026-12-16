@@ -184,9 +184,9 @@ class _ChatStub(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(stub.error_body)
             return
-        texts = json.loads(body["messages"][1]["content"])
         content = stub.answer
         if content is None:
+            texts = json.loads(body["messages"][1]["content"])
             content = json.dumps({"texts": ["ES:" + t for t in texts]})
         answer = {"choices": [{"message": {"content": content}}]}
         if stub.usage is not None:
@@ -272,6 +272,21 @@ def test_openai_counts_answers_it_cannot_use(chat_stub) -> None:
     with pytest.raises(providers.ProviderError):
         providers.OpenAICompatible(url, "m").translate(["a", "b"], "en", "es", meter)
     assert meter.tokens == 2 * 40  # the batch, then its first half alone
+
+
+def test_openai_complete_sends_free_messages_and_counts_images(chat_stub) -> None:
+    url, stub = chat_stub
+    stub.answer = "cv:\n  name: Jane\n"
+    llm = providers.OpenAICompatible(url, "m", extra_body={"temperature": 1, "seed": 7})
+    image = {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + "A" * 90_000}}
+    messages = [{"role": "user", "content": [{"type": "text", "text": "read this"}, image]}]
+    meter = providers.Meter()
+    assert llm.complete(messages, meter, max_tokens=99) == "cv:\n  name: Jane\n"
+    sent = stub.requests[0]
+    assert sent["messages"] == messages and sent["max_tokens"] == 99
+    assert sent["temperature"] == 0 and sent["seed"] == 7  # extra fields cannot override
+    # The estimate counts an image as IMAGE_TOKENS, not its 90 000 base64 characters.
+    assert providers.IMAGE_TOKENS < meter.tokens < providers.IMAGE_TOKENS + 100
 
 
 def test_openai_without_key_sends_no_authorization(chat_stub) -> None:

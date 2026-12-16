@@ -2,6 +2,8 @@ export type Instance = {
   /** Languages a CV can be written or translated in. */
   locales: string[]
   translation: { enabled: boolean }
+  /** AI assistance beyond translation (import from PDF or image), ADR-014. */
+  ai: { enabled: boolean }
   providers: string[]
   signup_mode: 'open' | 'allowlist' | 'closed'
   version: string
@@ -62,8 +64,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const res = await fetch(`/api/v1${path}`, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // A FormData body sets its own multipart content type.
+    headers: body === undefined || body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   })
   if (!res.ok) {
     const err = await res.json().catch(() => null)
@@ -140,6 +143,19 @@ export const validateYaml = (content: string) =>
   request<{ valid: boolean; diagnostics: RenderDiagnostic[] }>('POST', '/render/validate', { content })
 
 /** Creates a CV from an uploaded rendercv YAML; invalid content is imported anyway. */
+/** Queues an AI import of a PDF or image; the done task's result carries the YAML to
+ * review. Throws AI_DISABLED, FILE_TOO_LARGE, FILE_UNSUPPORTED, IMPORT_IN_PROGRESS or
+ * AI_QUOTA_EXCEEDED. */
+export const importWithAI = (file: File, locale: string) => {
+  const form = new FormData()
+  form.append('locale', locale)
+  form.append('file', file)
+  return request<{ task_id: string }>('POST', '/cvs/import/ai', form)
+}
+
+/** The result of a done AI import task. */
+export type AIImport = { yaml: string; valid: boolean; locale: string; tokens: number }
+
 export const importCv = (title: string, primaryLocale: string, content: string) =>
   request<{ cv: Cv; valid: boolean; diagnostics: RenderDiagnostic[] }>('POST', '/cvs/import', {
     title,
@@ -228,7 +244,7 @@ export type Artifact = {
 
 export type Task = {
   id: string
-  kind: 'export' | 'translate'
+  kind: 'export' | 'translate' | 'import'
   status: 'queued' | 'running' | 'done' | 'failed'
   attempts: number
   error?: string
