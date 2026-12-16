@@ -14,3 +14,6 @@ export function useMedia(query: string): boolean {
 
 /** The phone layout's breakpoint (styles/phone.css). */
 export const PHONE = '(max-width: 640px)'
+
+/** Narrow windows and phones (styles/phone.css): secondary actions move into menus. */
+export const COMPACT = '(max-width: 900px)'

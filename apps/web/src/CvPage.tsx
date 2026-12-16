@@ -38,6 +38,7 @@ import Paper from './preview/Paper'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
 import { useDialog } from './ui/dialogs'
+import { COMPACT, useMedia } from './ui/media'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
 import { tabPanel } from './ui/tabPanel'
@@ -97,6 +98,8 @@ export default function CvPage({ id }: { id: string }) {
   const [historyKey, setHistoryKey] = useState(0)
   const [busy, setBusy] = useState(false)
   const [pickTheme, setPickTheme] = useState(false)
+  // Rename and theme are buttons in the header while there is room, menu items otherwise.
+  const compact = useMedia(COMPACT)
 
   const revision = useRef(0)
   const latest = useRef('')
@@ -329,6 +332,16 @@ export default function CvPage({ id }: { id: string }) {
         </span>
         <span className="spacer" />
         <PaneSwitch value={pane} onChange={setPane} inHead />
+        {!compact && (
+          <>
+            <button type="button" onClick={() => void rename()}>
+              {t.common.renameItem}
+            </button>
+            <button type="button" onClick={() => setPickTheme(true)}>
+              {t.editor.themeItem}
+            </button>
+          </>
+        )}
         {/* Without changes since the latest version the draft is that version: export it by number. */}
         <ExportMenu
           cvId={cv.id}
@@ -356,8 +369,12 @@ export default function CvPage({ id }: { id: string }) {
           label={t.common.moreActions}
           trigger={<DotsThree size={16} weight="bold" />}
           items={[
-            { label: t.common.renameItem, icon: <PencilSimple size={16} />, onSelect: () => void rename() },
-            { label: t.editor.themeItem, icon: <PaintBrush size={16} />, onSelect: () => setPickTheme(true) },
+            ...(compact
+              ? [
+                  { label: t.common.renameItem, icon: <PencilSimple size={16} />, onSelect: () => void rename() },
+                  { label: t.editor.themeItem, icon: <PaintBrush size={16} />, onSelect: () => setPickTheme(true) },
+                ]
+              : []),
             {
               label: t.common.discardChangesItem,
               icon: <ArrowCounterClockwise size={16} />,
