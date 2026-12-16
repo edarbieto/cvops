@@ -1,5 +1,32 @@
 /* App shell: page frame, top bar, brand, navigation and user menu. */
+
+/* The signed-in app fills the window like a native app: the top bar stays put and the page
+   never scrolls as a whole; `main` scrolls the plain pages, the CV pages scroll in panes. */
+html:has(.shell),
+html:has(.shell) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.shell > .topbar,
+.shell > [role='status'] {
+  flex: none;
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
 .app {
+  width: 100%;
   max-width: 48rem;
   margin: 0 auto;
   padding: 2rem 1rem;
@@ -30,7 +57,9 @@ main:focus {
   display: flex;
   align-items: center;
   gap: 22px;
-  height: 50px;
+  /* Under an iOS status bar in the installed app (viewport-fit=cover). */
+  height: calc(50px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   padding: 0 var(--space-4) 0 var(--space-5);
   border-bottom: 1px solid var(--border);
 }

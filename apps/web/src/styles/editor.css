@@ -12,19 +12,36 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* CV workspace: editor and preview side by side */
+/* CV workspace: editor and preview side by side, filling the window below the header. */
 .app:has(.cv-page) {
   max-width: none;
   padding: 0.75rem 1rem;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cv-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cv-page > * {
+  flex: none;
 }
 .cv-page .cv-head {
   margin-bottom: 0.5rem;
 }
+.cv-page > .workspace {
+  flex: 1;
+  min-height: 12rem;
+}
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1rem;
-  height: calc(100vh - 8.5rem);
 }
 .pane {
   display: flex;
@@ -141,15 +158,6 @@
   overflow: auto;
   font-size: 0.75rem;
   white-space: pre-wrap;
-}
-@media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: 1fr;
-    height: auto;
-  }
-  .pane {
-    height: 70vh;
-  }
 }
 .cv-page .alert {
   margin: 0 0 0.5rem;

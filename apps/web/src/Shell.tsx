@@ -53,7 +53,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
 
   const name = me.display_name || me.email
   return (
-    <>
+    <div className="shell">
       <a className="skip-link" href="#main">
         {t.shell.skipToContent}
       </a>
@@ -127,32 +127,35 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
       <div className={online ? 'sr-only' : 'offline-banner'} role="status">
         {!online && t.shell.offline}
       </div>
-      <main className="app" id="main" tabIndex={-1} ref={main}>
-        {translationMatch ? (
-          <Suspense fallback={null}>
-            <TranslationPage
-              key={path}
-              cvId={translationMatch[1]}
-              number={Number(translationMatch[2])}
-              locale={translationMatch[3]}
-            />
-          </Suspense>
-        ) : cvMatch ? (
-          <Suspense fallback={null}>
-            <CvPage key={cvMatch[1]} id={cvMatch[1]} />
-          </Suspense>
-        ) : path === '/account' ? (
-          <Suspense fallback={null}>
-            <AccountPage me={me} onMeChange={onMeChange} />
-          </Suspense>
-        ) : path === '/applications' ? (
-          <Suspense fallback={null}>
-            <Applications />
-          </Suspense>
-        ) : (
-          <CvList />
-        )}
+      {/* The one scroll container of the plain pages; the CV pages scroll inside their panes. */}
+      <main className="main" id="main" tabIndex={-1} ref={main}>
+        <div className="app">
+          {translationMatch ? (
+            <Suspense fallback={null}>
+              <TranslationPage
+                key={path}
+                cvId={translationMatch[1]}
+                number={Number(translationMatch[2])}
+                locale={translationMatch[3]}
+              />
+            </Suspense>
+          ) : cvMatch ? (
+            <Suspense fallback={null}>
+              <CvPage key={cvMatch[1]} id={cvMatch[1]} />
+            </Suspense>
+          ) : path === '/account' ? (
+            <Suspense fallback={null}>
+              <AccountPage me={me} onMeChange={onMeChange} />
+            </Suspense>
+          ) : path === '/applications' ? (
+            <Suspense fallback={null}>
+              <Applications />
+            </Suspense>
+          ) : (
+            <CvList />
+          )}
+        </div>
       </main>
-    </>
+    </div>
   )
 }

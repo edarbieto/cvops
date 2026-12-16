@@ -63,6 +63,33 @@
   bottom: max(var(--space-4), env(safe-area-inset-bottom));
 }
 
+/* Below 900 px the two panes no longer fit side by side: one at a time, picked by the switch. */
+@media (max-width: 900px) {
+  .pane-switch {
+    display: flex;
+    margin-bottom: var(--space-2);
+  }
+  .pane-switch button {
+    flex: 1;
+    border-radius: 0;
+  }
+  .pane-switch button + button {
+    border-left: 0;
+  }
+  .pane-switch button[aria-pressed='true'] {
+    background: var(--bg-inverse);
+    border-color: var(--bg-inverse);
+    color: var(--fg-inverse);
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace[data-pane='edit'] > .preview,
+  .workspace[data-pane='preview'] > .pane:not(.preview) {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .app {
     padding: var(--space-4) max(var(--space-3), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom))
@@ -101,33 +128,6 @@
   .app:has(.cv-page) {
     padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom))
       max(var(--space-2), env(safe-area-inset-left));
-  }
-  .pane-switch {
-    display: flex;
-    margin-bottom: var(--space-2);
-  }
-  .pane-switch button {
-    flex: 1;
-    border-radius: 0;
-  }
-  .pane-switch button + button {
-    border-left: 0;
-  }
-  .pane-switch button[aria-pressed='true'] {
-    background: var(--bg-inverse);
-    border-color: var(--bg-inverse);
-    color: var(--fg-inverse);
-  }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace[data-pane='edit'] > .preview,
-  .workspace[data-pane='preview'] > .pane:not(.preview) {
-    display: none;
-  }
-  .workspace .pane {
-    height: calc(100dvh - 12rem);
-    min-height: 22rem;
   }
   /* Header: back, title, tag and status on the first line; the actions on the second. */
   .cv-head h1 {
