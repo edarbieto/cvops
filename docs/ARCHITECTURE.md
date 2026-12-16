@@ -176,3 +176,6 @@ cvops/
 | [009](adr/009-license.md) | AGPL-3.0 license |
 | [010](adr/010-self-hosted-deployment.md) | docker compose self-hosting, SPA embedded in API, local artifact storage |
 | [011](adr/011-sandboxed-typst-compilation.md) | Typst compiled in a resource-limited child process, engine on an internal network |
+| [012](adr/012-web-app-i18n.md) | Interface language of the web app (i18n) |
+| [013](adr/013-installable-web-app.md) | Installable web app, online only |
+| [014](adr/014-hosted-model-for-ai-assistance.md) | Hosted model for AI assistance: DeepSeek V4.1 Flash through OpenRouter, zero data retention |

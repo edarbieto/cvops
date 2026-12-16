@@ -208,9 +208,9 @@ maintainer's EN/ES CV and applications live in it.
 Ideas agreed with the maintainer, not designed yet. They share one decision: which model
 serves them and who pays for it.
 
-- [ ] Model and provider: a cheap model for the main instance (where the data is processed
-      matters: CVs are personal data, to be stated in the privacy policy), still any
-      OpenAI-compatible endpoint for self-hosters
+- [x] Model and provider: DeepSeek V4.1 Flash through OpenRouter with zero data retention,
+      reasoning off, prepaid credit; still any OpenAI-compatible endpoint for self-hosters
+      ([ADR-014](../adr/014-hosted-model-for-ai-assistance.md), trial of 7 models)
 - [ ] Bring your own key (optional): the instance pays within a per-user quota; users who
       want more add their own key, stored encrypted, used only by the server, deletable
 - [ ] Import an existing CV from a PDF or an image into rendercv YAML (text extraction for
