@@ -1,7 +1,7 @@
 # Risk Register — CVOps
 
 > Identified risks, impact, likelihood, mitigations.
-> Status: v5 — Last updated: 2026-12-16 (M4.1 closed; M4 split into M4.0–M4.3; milestones as in ROADMAP.md v6)
+> Status: v5 — Last updated: 2026-12-16 (M4.1 closed; M4 split into M4.0–M4.3; milestones as in ROADMAP.md v7)
 
 ## Register
 
