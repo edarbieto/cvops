@@ -186,7 +186,8 @@ export type Tailoring = {
 export const applyTailoring = (
   cvId: string,
   taskId: string,
-  body: { if_revision: number; message: string; translate: string[] },
+  /** `overwrite_draft` replaces the draft's unsaved changes, else they refuse the save. */
+  body: { if_revision: number; message: string; translate: string[]; overwrite_draft?: boolean },
 ) =>
   request<{
     number: number

@@ -143,12 +143,17 @@ func TestApplyTailoringGuards(t *testing.T) {
 	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`}`); !strings.Contains(rec.Body.String(), "TAILORING_UNAVAILABLE") {
 		t.Fatalf("invalid: %d %s", rec.Code, rec.Body)
 	}
-	// Unsaved changes in the draft are never overwritten.
+	// Unsaved changes in the draft are overwritten only when the user says so.
 	hs.finishTailor(task.TaskID, map[string]any{"tokens": 10, "yaml": "v2 tailored", "valid": true})
 	draft = decode[draftBody](t, hs.api("PUT", "/api/v1/cvs/"+cvID+"/draft", `{"content":"work in progress","if_revision":`+rev+`}`), http.StatusOK)
 	rev = strconv.FormatInt(draft.Revision, 10)
 	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "DRAFT_DIRTY") {
 		t.Fatalf("dirty: %d %s", rec.Code, rec.Body)
+	}
+	decode[map[string]any](t, hs.api("POST", apply, `{"if_revision":`+rev+`,"overwrite_draft":true}`), http.StatusCreated)
+	draft = decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
+	if draft.Content != "v2 tailored" {
+		t.Fatalf("overwritten draft: %q", draft.Content)
 	}
 }
 

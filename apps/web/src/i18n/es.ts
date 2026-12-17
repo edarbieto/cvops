@@ -620,7 +620,12 @@ const es: Messages = {
       `Asegúrate de validar las aptitudes antes de ponerlas en el CV y postular: ${items.join(', ')}. La IA solo las menciona; nunca inventa experiencia ni logros.`,
     addConfirm: 'Las tengo, agregarlas',
     linked: (n: number) => `La postulación ahora usa la versión ${n}.`,
-    draftDirty: 'El CV tiene cambios sin guardar en su borrador. Guárdalos como versión o descártalos y vuelve a guardar esto.',
+    draftDirty:
+      'El CV tiene cambios sin guardar en su borrador. Guárdalos como versión o descártalos y vuelve a guardar esto, o guárdalo sobrescribiéndolos.',
+    overwriteTitle: '¿Sobrescribir los cambios sin guardar?',
+    overwriteBody:
+      'El CV tiene cambios en su borrador que no están guardados como versión. Guardar el CV adaptado los reemplaza y se pierden. Para conservarlos, cancela y guárdalos primero como versión.',
+    overwriteConfirm: 'Sobrescribir y guardar',
   },
 
   applications: {

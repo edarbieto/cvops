@@ -116,10 +116,25 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
     setError(null)
     try {
       const draft = await getDraft(job.cv_id)
+      // Unsaved changes in the draft are lost only when the user says so.
+      if (draft.dirty) {
+        const overwrite = await dialog.confirm({
+          title: t.tailor.overwriteTitle,
+          body: t.tailor.overwriteBody,
+          confirmLabel: t.tailor.overwriteConfirm,
+          danger: true,
+        })
+        if (!overwrite) {
+          setError(t.tailor.draftDirty)
+          setSaving(false)
+          return
+        }
+      }
       const res = await applyTailoring(job.cv_id, state.taskId, {
         if_revision: draft.revision,
         message: message.trim(),
         translate,
+        overwrite_draft: draft.dirty,
       })
       toast({
         kind: 'success',

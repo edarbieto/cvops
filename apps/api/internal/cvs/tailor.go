@@ -126,10 +126,10 @@ func (h *Handlers) requestTailoring(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{"task_id": task.ID})
 }
 
-// applyTailoring: POST /cvs/{cvId}/tailorings/{taskId}/apply {if_revision, message?, translate[]}
+// applyTailoring: POST /cvs/{cvId}/tailorings/{taskId}/apply {if_revision, message?, translate[], overwrite_draft?}
 // → 201 {number, translations: [{id, locale}], job_description}. Saves a done tailoring
 // as the next version, through the draft (which must have no unsaved changes, 409
-// DRAFT_DIRTY), machine-translates it into the languages in `translate`, and links the
+// DRAFT_DIRTY, unless overwrite_draft), machine-translates it into the languages in `translate`, and links the
 // job application it was made for to the new version: in the language it had when that
 // one is the base or is being translated, else in the base language.
 func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +141,9 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		IfRevision *int64   `json:"if_revision"`
 		Message    string   `json:"message"`
 		Translate  []string `json:"translate"`
+		// OverwriteDraft replaces the draft's unsaved changes, which the user confirmed
+		// losing; without it they refuse the save (409 DRAFT_DIRTY).
+		OverwriteDraft bool `json:"overwrite_draft"`
 	}
 	if !httpx.DecodeJSON(w, r, 8192, &req) {
 		return
@@ -179,8 +182,8 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		draftConflict(w, d.Revision)
 		return
 	}
-	if d.Dirty {
-		httpx.WriteError(w, http.StatusConflict, "DRAFT_DIRTY", "save or discard the draft's changes first")
+	if d.Dirty && !req.OverwriteDraft {
+		httpx.WriteError(w, http.StatusConflict, "DRAFT_DIRTY", "save or discard the draft's changes first, or overwrite them")
 		return
 	}
 	translate := slices.Compact(slices.Sorted(slices.Values(req.Translate)))

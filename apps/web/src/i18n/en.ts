@@ -627,7 +627,12 @@ const en = {
       `Make sure you really have them before putting them on your CV and applying: ${items.join(', ')}. The AI only mentions them; it never invents experience or achievements.`,
     addConfirm: 'I have them, add them',
     linked: (n: number) => `The application now uses version ${n}.`,
-    draftDirty: 'The CV has unsaved changes in its draft. Save them as a version or discard them, then save this again.',
+    draftDirty:
+      'The CV has unsaved changes in its draft. Save them as a version or discard them, then save this again, or save it and overwrite them.',
+    overwriteTitle: 'Overwrite the unsaved changes?',
+    overwriteBody:
+      'The CV has changes in its draft that are not saved as a version. Saving the tailored CV replaces them and they are lost. To keep them, cancel and save them as a version first.',
+    overwriteConfirm: 'Overwrite and save',
   },
 
   applications: {
