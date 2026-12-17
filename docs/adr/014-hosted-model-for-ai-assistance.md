@@ -70,9 +70,13 @@ Learned in the trial below, and to be followed when the features are built:
   The result is shown as a reviewable change before it reaches the draft.
   Built as the `tailor` task, started by a button on a job application linked to a
   version: only the headline and the sections go to the model (JSON schema whose entries
-  keep any text fields), never the name, contact details or design. The prompt asks for
-  active tailoring (in the trial, a neutral prompt sometimes returned the CV unchanged);
-  a dropped section comes back at the end in code. The user reviews a diff against the
+  keep any text fields), never the name, contact details or design. The prompt lists the
+  steps to take (headline, summary, bullets by relevance, skills, section order): a
+  neutral prompt sometimes returned the CV unchanged, and a vague
+  "tailor actively" made different changes on each run. Code enforces what the prompt
+  cannot: a dropped section comes back at the end, and every entry gets its source dates
+  back in their place (the model merged an empty `date` with `start_date` and
+  `end_date`), so empty fields are not sent at all. The user reviews a diff against the
   version and saves it as a new version, through a draft without unsaved changes; the
   new version is then machine-translated into the languages the user keeps checked, by
   default all of the source version's other languages. 1 900–4 600 tokens and 2–6 s per
