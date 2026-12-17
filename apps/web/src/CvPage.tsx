@@ -28,7 +28,6 @@ import SharePanel from './SharePanel'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import EditorTools from './editor/EditorTools'
-import { useWrap } from './editor/wrap'
 import { formatYaml, parseCv, readText, setScalar } from './form/yamlEdit'
 import ThemeDialog from './editor/ThemeDialog'
 import { themeLabel } from './ui/themes'
@@ -94,7 +93,6 @@ export default function CvPage({ id }: { id: string }) {
   // Mirrors the editor so the form view re-renders on every change.
   const [content, setContent] = useState('')
   const editorApi = useRef<EditorApi | null>(null)
-  const [wrap, toggleWrap] = useWrap()
   const [historyKey, setHistoryKey] = useState(0)
   const [busy, setBusy] = useState(false)
   const [pickTheme, setPickTheme] = useState(false)
@@ -400,14 +398,13 @@ export default function CvPage({ id }: { id: string }) {
       <div className="workspace" data-pane={pane}>
         <section className="pane">
           <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
-            {leftTab === 'yaml' && <EditorTools wrap={wrap} onWrap={toggleWrap} onFormat={format} />}
+            {leftTab === 'yaml' && <EditorTools onFormat={format} />}
           </Tabs>
           {/* The editor stays mounted: it owns the document and its undo history. */}
           <div className="editor-host" hidden={leftTab !== 'yaml'} {...tabPanel(tabsId, 'yaml')}>
             <YamlEditor
               key={docKey}
               initial={initial}
-              wrap={wrap}
               onChange={onChange}
               diagnostics={diagnostics}
               label={t.editor.yamlLabel(cv.primary_locale)}

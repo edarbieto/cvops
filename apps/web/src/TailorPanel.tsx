@@ -10,8 +10,7 @@ import {
   type Tailoring,
 } from './api'
 import DiffView from './editor/DiffView'
-import { WrapButton } from './editor/EditorTools'
-import { useWrap } from './editor/wrap'
+import WrapButton from './editor/WrapButton'
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { navigate } from './router'
@@ -38,7 +37,6 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
   const t = useT()
   const toast = useToast()
   const dialog = useDialog()
-  const [wrap, toggleWrap] = useWrap()
   const [state, setState] = useState<State>({ step: 'working' })
   const [translate, setTranslate] = useState<string[]>([])
   const [message, setMessage] = useState(t.tailor.defaultMessage(job.title, job.company))
@@ -174,9 +172,9 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
           ) : (
             <div className="tailor-diff">
               <div className="diff-tools">
-                <WrapButton wrap={wrap} onWrap={toggleWrap} />
+                <WrapButton />
               </div>
-              <DiffView before={state.before} after={state.result.yaml} wrap={wrap} />
+              <DiffView before={state.before} after={state.result.yaml} />
             </div>
           )}
           {!state.result.valid && <p className="alert danger">{t.tailor.invalid}</p>}

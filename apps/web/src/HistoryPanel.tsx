@@ -11,8 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import { getVersionContent, listVersions, type Version } from './api'
 import DiffView from './editor/DiffView'
-import { WrapButton } from './editor/EditorTools'
-import { useWrap } from './editor/wrap'
+import WrapButton from './editor/WrapButton'
 import ExportMenu from './ExportMenu'
 import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
@@ -94,7 +93,6 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
 
 export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore }: Props) {
   const t = useT()
-  const [wrap, toggleWrap] = useWrap()
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [left, setLeft] = useState<Side | null>(null)
@@ -206,13 +204,13 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
         </select>
         {texts && texts.before === texts.after && <span className="muted">{t.history.noDifferences}</span>}
         <span className="diff-bar-end">
-          {texts && texts.before !== texts.after && <WrapButton wrap={wrap} onWrap={toggleWrap} />}
+          {texts && texts.before !== texts.after && <WrapButton />}
           {typeof left === 'number' && (
             <ExportMenu cvId={cvId} locale={locale} version={left} label={t.exportMenu.exportVersion(left)} />
           )}
         </span>
       </div>
-      {texts && <DiffView before={texts.before} after={texts.after} wrap={wrap} />}
+      {texts && <DiffView before={texts.before} after={texts.after} />}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { useT } from '../i18n/i18n'
 import { PHONE, useMedia } from '../ui/media'
 import { hangingIndent } from './hangingIndent'
 import { inkHighlighting } from './highlight'
+import { useWrap } from './wrap'
 
 const readOnly = [
   lineNumbers(),
@@ -36,11 +37,12 @@ const side = (label: string, phrases: Record<string, string>) => [
 
 /**
  * Read-only YAML diff; unchanged stretches are collapsed like `git diff`. Side by side,
- * or in one column (deleted lines above the ones that replace them) on a phone. `wrap`
- * soft-wraps long lines, like the editor (the account's word wrap preference).
+ * or in one column (deleted lines above the ones that replace them) on a phone. Long lines
+ * soft-wrap by the account's word wrap preference, like the editor (see WrapButton).
  */
-export default function DiffView({ before, after, wrap = false }: { before: string; after: string; wrap?: boolean }) {
+export default function DiffView({ before, after }: { before: string; after: string }) {
   const t = useT()
+  const [wrap] = useWrap()
   const host = useRef<HTMLDivElement>(null)
   const narrow = useMedia(PHONE)
   const [beforeLabel, afterLabel, diffLabel] = [t.history.before, t.history.after, t.history.diff]

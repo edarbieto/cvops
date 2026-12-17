@@ -30,7 +30,6 @@ import ExportMenu from './ExportMenu'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import EditorTools from './editor/EditorTools'
-import { useWrap } from './editor/wrap'
 import { formatYaml } from './form/yamlEdit'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
@@ -97,7 +96,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   const preview = usePreview()
   const { diagnostics, show: showPreview, edit: editPreview } = preview
   const editorApi = useRef<EditorApi | null>(null)
-  const [wrap, toggleWrap] = useWrap()
   // The content as last loaded or saved; the editor differs from it until "Save".
   const [saved, setSaved] = useState('')
 
@@ -404,8 +402,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
           <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
             {leftTab === 'yaml' && (
               <EditorTools
-                wrap={wrap}
-                onWrap={toggleWrap}
                 onFormat={() => {
                   const text = formatYaml(content)
                   if (text !== content) editorApi.current?.replace(text)
@@ -417,7 +413,6 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             <YamlEditor
               key={docKey}
               initial={initial ?? ''}
-              wrap={wrap}
               onChange={onChange}
               diagnostics={diagnostics}
               label={t.editor.yamlLabel(locale)}

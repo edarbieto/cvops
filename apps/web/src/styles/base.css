@@ -618,6 +618,11 @@ input[type='radio'] {
   margin: var(--space-1) 0 0;
 }
 
+/* A grid item grows to its longest line unless told otherwise: without word wrap the diff
+   then stretched the whole panel. The diff scrolls instead. */
+.tailor-diff {
+  min-width: 0;
+}
 /* The diff's own tool bar, on its top edge (word wrap). */
 .diff-tools {
   display: flex;

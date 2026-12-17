@@ -19,6 +19,7 @@ import { toEditorDiagnostics } from './diagnostics'
 import { hangingIndent } from './hangingIndent'
 import { inkHighlighting } from './highlight'
 import { indentAfterKey, loadSchema, schemaSupport } from './schema'
+import { useWrap } from './wrap'
 
 const theme = EditorView.theme({
   '&': { height: '100%', fontSize: 'var(--text-md)', backgroundColor: 'var(--bg)', color: 'inherit' },
@@ -92,11 +93,11 @@ type Props = {
   diagnostics: RenderDiagnostic[]
   label: string
   onReady?: (api: EditorApi) => void
-  /** Soft-wrap long lines. */
-  wrap?: boolean
 }
 
-export default function YamlEditor({ initial, onChange, diagnostics, label, onReady, wrap = false }: Props) {
+/** Long lines soft-wrap by the account's word wrap preference (see WrapButton). */
+export default function YamlEditor({ initial, onChange, diagnostics, label, onReady }: Props) {
+  const [wrap] = useWrap()
   const host = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const t = useT()

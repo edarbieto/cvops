@@ -1,8 +1,9 @@
-import { ArrowUDownLeft, TextIndent } from '@phosphor-icons/react'
+import { TextIndent } from '@phosphor-icons/react'
 import { useT } from '../i18n/i18n'
+import WrapButton from './WrapButton'
 
 /** Right side of the YAML pane's tab bar: format the document and toggle word wrap. */
-export default function EditorTools({ wrap, onWrap, onFormat }: { wrap: boolean; onWrap: () => void; onFormat: () => void }) {
+export default function EditorTools({ onFormat }: { onFormat: () => void }) {
   const t = useT()
   return (
     <span className="editor-tools">
@@ -10,21 +11,7 @@ export default function EditorTools({ wrap, onWrap, onFormat }: { wrap: boolean;
         <TextIndent size={14} />
         <span className="tool-label">{t.editor.format}</span>
       </button>
-      <WrapButton wrap={wrap} onWrap={onWrap} />
+      <WrapButton />
     </span>
-  )
-}
-
-/**
- * Toggles word wrap: the account preference, shared by every YAML editor and diff. The
- * label names what a click does (Unwrap while wrapping), the title the current state.
- */
-export function WrapButton({ wrap, onWrap }: { wrap: boolean; onWrap: () => void }) {
-  const t = useT()
-  return (
-    <button type="button" className="ghost sm" onClick={onWrap} title={wrap ? t.editor.wrapOn : t.editor.wrapOff}>
-      <ArrowUDownLeft size={14} />
-      <span className="tool-label">{wrap ? t.editor.unwrap : t.editor.wrap}</span>
-    </button>
   )
 }
