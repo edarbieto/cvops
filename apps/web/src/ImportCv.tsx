@@ -8,6 +8,7 @@ import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
 import { navigate } from './router'
 import { taskErrorCode, waitForTask } from './tasks'
+import { SLOW_SECONDS, useElapsed } from './ui/elapsed'
 
 const MAX_BYTES = 256 * 1024
 const MAX_AI_BYTES = 5 * 1024 * 1024
@@ -30,6 +31,7 @@ export default function ImportCv({ onClose }: { onClose: () => void }) {
   const [aiEnabled, setAiEnabled] = useState(false)
   const [reading, setReading] = useState(false)
   const [aiRead, setAiRead] = useState(false)
+  const elapsed = useElapsed(reading)
 
   useEffect(() => {
     getInstance().then((i) => setAiEnabled(i.ai?.enabled ?? false), () => {})
@@ -118,10 +120,10 @@ export default function ImportCv({ onClose }: { onClose: () => void }) {
         <div className="ai-import">
           <label className={`file-pick${reading ? ' disabled' : ''}`} aria-busy={reading}>
             <Sparkle size={16} />
-            <span>{reading ? t.importCv.aiReading : t.importCv.aiChooseFile}</span>
+            <span>{reading ? t.importCv.aiReading(elapsed) : t.importCv.aiChooseFile}</span>
             <input type="file" accept={AI_ACCEPT} onChange={onAiFile} disabled={reading || busy} />
           </label>
-          <span className="muted small">{t.importCv.aiHint}</span>
+          <span className="muted small" role="status">{reading && elapsed >= SLOW_SECONDS ? t.ai.slow : t.importCv.aiHint}</span>
         </div>
       )}
       <label className="file-pick">

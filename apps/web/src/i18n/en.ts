@@ -326,7 +326,7 @@ const en = {
     tooLarge: 'The file is larger than 256 KB.',
     yamlTooLarge: 'The YAML is larger than 256 KB.',
     aiChooseFile: 'Read a PDF or image with AI',
-    aiReading: 'Reading your CV… this takes up to a minute',
+    aiReading: (seconds: number) => `Reading your CV… ${seconds} s`,
     aiHint: "PDF, PNG, JPEG or WebP, up to 5 MB. The file goes to this instance's AI provider to be read and is not kept.",
     aiReview: 'Compare the result with your CV before importing: the AI can make mistakes.',
     aiFailed: 'The AI could not read this file. Try again, or another file.',
@@ -589,9 +589,13 @@ const en = {
     failed: 'failed',
   },
 
+  ai: {
+    slow: 'The AI service is slow right now: this can take a couple of minutes.',
+  },
+
   tailor: {
     heading: (company: string) => `Tailor the CV for ${company}`,
-    working: 'Tailoring the CV to this job… this takes a few seconds.',
+    working: (seconds: number) => `Tailoring the CV to this job… ${seconds} s`,
     failed: 'The AI could not tailor the CV. Try again.',
     review: (version: number, language: string) =>
       `Changes against version ${version} (${language}). Check them before saving: the AI can make mistakes.`,

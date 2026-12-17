@@ -537,3 +537,7 @@ input[type='radio'] {
   margin-bottom: var(--space-1);
   font-weight: var(--weight-medium);
 }
+.slow-note {
+  display: block;
+  margin-top: var(--space-1);
+}

@@ -14,6 +14,7 @@ import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { navigate } from './router'
 import { taskErrorCode, waitForTask } from './tasks'
+import { SLOW_SECONDS, useElapsed } from './ui/elapsed'
 import { useToast } from './ui/toasts'
 
 type State =
@@ -38,6 +39,7 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
   const [message, setMessage] = useState(t.tailor.defaultMessage(job.title, job.company))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const elapsed = useElapsed(state.step === 'working')
 
   // Each attempt tailors once; the state starts as 'working' and retry() resets it.
   const [attempt, setAttempt] = useState(0)
@@ -110,7 +112,12 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
         <h2>{t.tailor.heading(job.company)}</h2>
         <span className="muted small">{job.title}</span>
       </div>
-      {state.step === 'working' && <p className="muted">{t.tailor.working}</p>}
+      {state.step === 'working' && (
+        <p className="muted" role="status">
+          {t.tailor.working(elapsed)}
+          {elapsed >= SLOW_SECONDS && <span className="small slow-note">{t.ai.slow}</span>}
+        </p>
+      )}
       {state.step === 'failed' && <p className="alert danger">{state.error}</p>}
       {state.step === 'review' && (
         <>

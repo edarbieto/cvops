@@ -42,7 +42,9 @@ OpenRouter) for all three features.
   output and would multiply the cost several times without helping these tasks.
 - The credit is **prepaid**: when it runs out, requests fail; there is no open-ended bill.
 - Prefer endpoints quantized at fp8 or better (OpenRouter provider preferences), so the
-  quality does not change with the host a request lands on.
+  quality does not change with the host a request lands on, and sort hosts by latency
+  (`provider.sort: latency`): by default OpenRouter favours the cheapest host, and one
+  tailoring that landed on a slow one took 41 s instead of 2–10 s.
 - Every AI operation counts against one **per-user monthly quota in model tokens**
   (`AI_MONTHLY_TOKENS_PER_USER`, default 200 000, 0 disables it), replacing the character
   quota of ADR-008, so one account cannot use up the shared credit. Tokens fit every

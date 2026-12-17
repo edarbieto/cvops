@@ -321,7 +321,7 @@ const es: Messages = {
     tooLarge: 'El archivo pesa más de 256 KB.',
     yamlTooLarge: 'El YAML pesa más de 256 KB.',
     aiChooseFile: 'Leer un PDF o imagen con IA',
-    aiReading: 'Leyendo tu CV… puede tardar hasta un minuto',
+    aiReading: (seconds: number) => `Leyendo tu CV… ${seconds} s`,
     aiHint: 'PDF, PNG, JPEG o WebP, hasta 5 MB. El archivo va al proveedor de IA de esta instancia para leerlo y no se guarda.',
     aiReview: 'Compara el resultado con tu CV antes de importar: la IA puede equivocarse.',
     aiFailed: 'La IA no pudo leer este archivo. Inténtalo de nuevo o con otro archivo.',
@@ -582,9 +582,13 @@ const es: Messages = {
     failed: 'falló',
   },
 
+  ai: {
+    slow: 'El servicio de IA va lento ahora: puede tardar un par de minutos.',
+  },
+
   tailor: {
     heading: (company: string) => `Adaptar el CV para ${company}`,
-    working: 'Adaptando el CV a esta oferta… tarda unos segundos.',
+    working: (seconds: number) => `Adaptando el CV a esta oferta… ${seconds} s`,
     failed: 'La IA no pudo adaptar el CV. Inténtalo de nuevo.',
     review: (version: number, language: string) =>
       `Cambios frente a la versión ${version} (${language}). Revísalos antes de guardar: la IA puede equivocarse.`,
