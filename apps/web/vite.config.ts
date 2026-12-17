@@ -14,6 +14,9 @@ export default defineConfig({
     host: true,
     // DEV_ALLOWED_HOSTS: comma-separated host names allowed to reach the dev server.
     allowedHosts: process.env.DEV_ALLOWED_HOSTS?.split(',').filter(Boolean) ?? [],
+    // Read a changed file only once it stops changing: edits written in quick succession
+    // (or truncate, then write) otherwise left the dev server serving a partial module.
+    watch: { awaitWriteFinish: { stabilityThreshold: 150, pollInterval: 50 } },
     // During development the Go API runs separately; proxy API calls to it.
     proxy: {
       '/api': apiTarget,
