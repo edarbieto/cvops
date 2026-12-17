@@ -196,7 +196,15 @@ export const applyTailoring = (
   cvId: string,
   taskId: string,
   /** `overwrite_draft` replaces the draft's unsaved changes, else they refuse the save. */
-  body: { if_revision: number; message: string; translate: string[]; overwrite_draft?: boolean },
+  body: {
+    if_revision: number
+    message: string
+    translate: string[]
+    overwrite_draft?: boolean
+    /** The result in the editor's canonical layout, saved instead of the task's text. */
+    yaml?: string
+    base_yaml?: string
+  },
 ) =>
   request<{
     number: number

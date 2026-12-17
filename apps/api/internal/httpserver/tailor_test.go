@@ -230,7 +230,8 @@ func TestApplyATailoredTranslation(t *testing.T) {
 		Translations []struct {
 			Locale string `json:"locale"`
 		} `json:"translations"`
-	}](t, hs.api("POST", apply, `{"if_revision":`+rev+`,"translate":["fr"]}`), http.StatusCreated)
+	}](t, hs.api("POST", apply, `{"if_revision":`+rev+`,"translate":["fr"],
+		"yaml":"v2 es tailored, formatted","base_yaml":"v2 en from es, formatted"}`), http.StatusCreated)
 	if res.Number != 3 || len(res.Translations) != 1 || res.Translations[0].Locale != "fr" {
 		t.Fatalf("apply: %+v", res)
 	}
@@ -241,7 +242,8 @@ func TestApplyATailoredTranslation(t *testing.T) {
 		JOIN cv_version_contents b ON b.version_id = v.id AND b.locale = 'en'
 		JOIN cv_version_contents s ON s.version_id = v.id AND s.locale = 'es'
 		WHERE v.cv_id = $1 AND v.number = 3`, cvID).Scan(&base, &es, &esStatus)
-	if base != "v2 en from es" || es != "v2 es tailored" || esStatus != "done" {
+	// The client's canonical layout of the result is what gets saved.
+	if base != "v2 en from es, formatted" || es != "v2 es tailored, formatted" || esStatus != "done" {
 		t.Fatalf("version 3: base %q, es %q %s", base, es, esStatus)
 	}
 	got := decode[jobBody](t, hs.api("GET", "/api/v1/job-descriptions/"+jdID, ""), http.StatusOK)

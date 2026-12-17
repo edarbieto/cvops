@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/edarbieto/cvops/apps/api/internal/db/dbgen"
+	"github.com/edarbieto/cvops/apps/api/internal/engine"
 	"github.com/edarbieto/cvops/apps/api/internal/httpx"
 	"github.com/edarbieto/cvops/apps/api/internal/tasks"
 )
@@ -209,9 +210,21 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		// OverwriteDraft replaces the draft's unsaved changes, which the user confirmed
 		// losing; without it they refuse the save (409 DRAFT_DIRTY).
 		OverwriteDraft bool `json:"overwrite_draft"`
+		// YAML and BaseYAML replace the result's texts with the client's canonical layout
+		// of them (the editor's formatting), so the saved version and the draft opened
+		// from it compare equal. Validated like the result; the user could save the same
+		// through the draft.
+		YAML     *string `json:"yaml"`
+		BaseYAML *string `json:"base_yaml"`
 	}
-	if !httpx.DecodeJSON(w, r, 8192, &req) {
+	if !httpx.DecodeJSON(w, r, maxBody, &req) {
 		return
+	}
+	for _, s := range []*string{req.YAML, req.BaseYAML} {
+		if s != nil && len(*s) > engine.MaxContentBytes {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "CONTENT_TOO_LARGE", "the CV is too large")
+			return
+		}
 	}
 	if req.IfRevision == nil {
 		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "if_revision is required")
@@ -229,6 +242,12 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 	result, ok := h.tailoredContent(w, r, cvID)
 	if !ok {
 		return
+	}
+	if req.YAML != nil && strings.TrimSpace(*req.YAML) != "" {
+		result.YAML = *req.YAML
+	}
+	if req.BaseYAML != nil && strings.TrimSpace(*req.BaseYAML) != "" && result.BaseYAML != "" {
+		result.BaseYAML = *req.BaseYAML
 	}
 	// The draft takes the base content; a tailored translation is stored as it is.
 	content := result.YAML

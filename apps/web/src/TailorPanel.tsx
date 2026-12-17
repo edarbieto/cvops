@@ -11,6 +11,7 @@ import {
   type Tailoring,
 } from './api'
 import DiffView from './editor/DiffView'
+import { formatYaml } from './form/yamlEdit'
 import WrapButton from './editor/WrapButton'
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
@@ -96,8 +97,15 @@ export default function TailorPanel({
         const code = taskErrorCode(task.error)
         return { step: 'failed', error: code && t.errors[code] ? t.errors[code] : t.tailor.failed }
       }
-      const result = task.result as Tailoring
-      const before = await getVersionContent(cvId, result.version, result.locale)
+      // Both sides in the editor's canonical layout: the diff shows only what changed, and
+      // what is saved is what the editor would save (no "draft" from layout alone).
+      const raw = task.result as Tailoring
+      const result = {
+        ...raw,
+        yaml: formatYaml(raw.yaml),
+        base_yaml: raw.base_yaml === null ? null : formatYaml(raw.base_yaml),
+      }
+      const before = formatYaml(await getVersionContent(cvId, result.version, result.locale))
       return { step: 'review', taskId: task_id, result, before }
     }
     if (inFlight.current?.n !== attempt.n) inFlight.current = { n: attempt.n, promise: tailor() }
@@ -166,6 +174,8 @@ export default function TailorPanel({
         message: message.trim(),
         translate,
         overwrite_draft: draft.dirty,
+        yaml: state.result.yaml,
+        ...(state.result.base_yaml !== null ? { base_yaml: state.result.base_yaml } : {}),
       })
       toast({
         kind: 'success',
