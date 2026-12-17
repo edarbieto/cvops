@@ -178,15 +178,22 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
             <DiffView before={state.before} after={state.result.yaml} wrap={wrap} />
           )}
           {!state.result.valid && <p className="alert danger">{t.tailor.invalid}</p>}
-          {state.result.locales.length > 0 && (
+          {(state.result.locales.length > 0 || state.result.base_yaml) && (
             <fieldset className="tailor-languages">
               <legend>{t.tailor.translateInto}</legend>
+              {state.result.base_yaml && (
+                <label className="check" title={t.tailor.baseAlways}>
+                  <input type="checkbox" checked disabled />
+                  {t.tailor.baseLanguage(t.fmt.language(state.result.base_locale))}
+                </label>
+              )}
               {state.result.locales.map((locale) => (
                 <label key={locale} className="check">
                   <input type="checkbox" checked={translate.includes(locale)} onChange={() => toggle(locale)} />
                   {t.fmt.language(locale)}
                 </label>
               ))}
+              {state.result.base_yaml && <p className="muted small">{t.tailor.baseAlways}</p>}
             </fieldset>
           )}
           <label className="field">

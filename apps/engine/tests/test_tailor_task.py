@@ -269,3 +269,96 @@ def test_confirmed_skills_and_earlier_requirements_reach_the_model(fx: Fixture) 
         {"requirement": "Kafka", "met": True},
         {"requirement": "Go", "met": False},
     ]
+
+
+SOURCE_ES = (
+    SOURCE.replace("Backend engineer\n", "Ingeniero backend\n")
+    .replace("experience:", "experiencia:")
+    .replace("Cut latency with caching", "Reduje la latencia con caché")
+    .replace("Ran the on-call rotation", "Llevé las guardias")
+)
+
+TAILORED_ES = {
+    "headline": "Ingeniero backend sénior | Pagos, Go",
+    "sections": [
+        {
+            "title": "experiencia",
+            "entries": [
+                {
+                    "company": "Acme",
+                    "position": "Senior engineer",
+                    "start_date": "2021-01",
+                    "end_date": "present",
+                    "highlights": [
+                        "Reduje la latencia de la API de pagos con caché",
+                        "Llevé las guardias",
+                    ],
+                }
+            ],
+        },
+        {"title": "summary", "entries": ["Ingeniero backend de pagos con 8 años."]},
+    ],
+}
+
+
+class Translator(Model):
+    """Tailors like Model and translates by a word list, as the provider would."""
+
+    WORDS = {
+        "Ingeniero backend sénior | Pagos, Go": "Senior backend engineer | Payments, Go",
+        "experiencia": "experience",
+        "Reduje la latencia de la API de pagos con caché": "Cut payment API latency with caching",
+        "Ingeniero backend de pagos con 8 años.": "Payments backend engineer with 8 years.",
+    }
+
+    def __init__(self, *answers: str) -> None:
+        super().__init__(*answers)
+        self.translated: list[tuple[list[str], str, str]] = []
+
+    def supports(self, locale: str) -> bool:
+        return True
+
+    def translate(self, texts, source, target, meter=None):
+        self.translated.append((list(texts), source, target))
+        if meter is not None:
+            meter.tokens += 100
+        return [self.WORDS.get(t, t) for t in texts]
+
+
+def test_tailors_the_language_of_the_application(fx: Fixture) -> None:
+    fx.conn.execute(
+        "UPDATE cv_version_contents SET content = %s WHERE version_id = %s AND locale = 'es'",
+        (SOURCE_ES, fx.version),
+    )
+    fx.conn.execute(
+        "UPDATE job_descriptions SET locale = 'es', cv_version_id = %s WHERE id = %s",
+        (fx.version, fx.jd),
+    )
+    model = Translator(json.dumps(TAILORED_ES))
+    result = tl.TailorHandler(model, 0)(fx.conn, fx.task())
+    # The Spanish content went to the model, in Spanish; English is the base to update.
+    assert "Spanish" in model.calls[0][0][0]["content"]
+    assert "Reduje la latencia con caché" in model.calls[0][0][1]["content"]
+    assert result["locale"] == "es" and result["base_locale"] == "en"
+    assert result["locales"] == ["fr"]
+    assert "Reduje la latencia de la API de pagos" in result["yaml"]
+    base = result["base_yaml"]
+    assert base.startswith("# my CV\ncv:\n  name: Jane Doe\n")
+    assert "headline: Senior backend engineer | Payments, Go" in base
+    assert "Cut payment API latency with caching" in base and "experience:" in base
+    assert "jane@example.com" in base and "theme: classic  # keep this comment" in base
+    assert model.translated[0][1:] == ("es", "en")
+    # Texts the tailoring left alone keep their base wording, without a round trip.
+    assert "Llevé las guardias" not in model.translated[0][0]
+    assert "Ran the on-call rotation" in base
+    assert "Payments backend engineer with 8 years." in base
+    assert result["valid"] and result["tokens"] == 600
+
+
+def test_an_unfinished_translation_falls_back_to_the_base(fx: Fixture) -> None:
+    fx.conn.execute(
+        "UPDATE job_descriptions SET locale = 'de', cv_version_id = %s WHERE id = %s",
+        (fx.version, fx.jd),
+    )
+    result = tl.TailorHandler(Model(json.dumps(TAILORED)), 0)(fx.conn, fx.task())
+    assert result["locale"] == "en" and result["base_yaml"] is None

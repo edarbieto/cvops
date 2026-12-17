@@ -158,9 +158,14 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	content, jdID, ok := h.tailoredContent(w, r, cvID)
+	result, ok := h.tailoredContent(w, r, cvID)
 	if !ok {
 		return
+	}
+	// The draft takes the base content; a tailored translation is stored as it is.
+	content := result.YAML
+	if result.translated() {
+		content = result.BaseYAML
 	}
 	d, err := h.q.GetDraft(r.Context(), dbgen.GetDraftParams{CvID: cvID, UserID: userID(r)})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -187,6 +192,10 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusUnprocessableEntity, "LOCALE_INVALID", "the CV's base language cannot be a translation")
 			return
 		}
+		if result.translated() && locale == result.Locale {
+			httpx.WriteError(w, http.StatusUnprocessableEntity, "LOCALE_INVALID", "the tailored language is saved as it is")
+			return
+		}
 	}
 	if len(translate) > 0 && !h.translation.Enabled {
 		httpx.WriteError(w, http.StatusConflict, "TRANSLATION_DISABLED", "machine translation is turned off on this instance")
@@ -209,6 +218,15 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "CV_INVALID",
 			"the tailored CV has errors", map[string]any{"diagnostics": check.Diagnostics})
 		return
+	}
+	if result.translated() {
+		if result.BaseLocale != d.Locale {
+			httpx.WriteError(w, http.StatusConflict, "TAILORING_UNAVAILABLE", "the CV's base language changed; tailor again")
+			return
+		}
+		if !h.validTailoring(w, r, result.YAML) {
+			return
+		}
 	}
 
 	var created dbgen.CvVersion
@@ -249,6 +267,17 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		}); err != nil {
 			return err
 		}
+		linkedLocales := translate
+		if result.translated() {
+			sum := sha256.Sum256([]byte(result.YAML))
+			if err := q.CreateVersionContent(r.Context(), dbgen.CreateVersionContentParams{
+				VersionID: created.ID, Locale: result.Locale, Content: pgtype.Text{String: result.YAML, Valid: true},
+				ContentSha256: sum[:], Origin: "machine", TranslationStatus: "done",
+			}); err != nil {
+				return err
+			}
+			linkedLocales = append(slices.Clone(translate), result.Locale)
+		}
 		for _, locale := range translate {
 			if err := q.CreateTranslation(r.Context(), dbgen.CreateTranslationParams{
 				VersionID: created.ID, Locale: locale, Origin: "machine", TranslationStatus: "pending",
@@ -263,7 +292,7 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 			}
 			queued = append(queued, translationTask{ID: task.ID, Locale: locale})
 		}
-		linked, err = linkApplication(r, q, jdID, cvID, created, locked.PrimaryLocale, translate)
+		linked, err = linkApplication(r, q, result.jdID, cvID, created, locked.PrimaryLocale, linkedLocales)
 		if err != nil {
 			return err
 		}
@@ -307,14 +336,27 @@ func linkApplication(
 	return map[string]any{"id": jdID, "version": v.Number, "locale": locale}, nil
 }
 
-// tailoredContent returns the YAML of the user's done tailor task for this CV and the job
-// application it was made for, or writes 404 (no such task) or 409
-// TAILORING_UNAVAILABLE (failed, invalid or expired).
-func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID uuid.UUID) (string, uuid.UUID, bool) {
+// tailored is a done tailoring: YAML holds the content tailored, in Locale; when that is a
+// translation, BaseYAML holds the base content made from it.
+type tailored struct {
+	YAML       string `json:"yaml"`
+	Valid      bool   `json:"valid"`
+	Locale     string `json:"locale"`
+	BaseLocale string `json:"base_locale"`
+	BaseYAML   string `json:"base_yaml"`
+	jdID       uuid.UUID
+}
+
+// translated reports whether the tailoring was made on a translation.
+func (t tailored) translated() bool { return t.BaseYAML != "" && t.Locale != t.BaseLocale }
+
+// tailoredContent returns the user's done tailor task for this CV, or writes 404 (no such
+// task) or 409 TAILORING_UNAVAILABLE (failed, invalid or expired).
+func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID uuid.UUID) (tailored, bool) {
 	taskID, err := uuid.Parse(r.PathValue("taskId"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "task not found")
-		return "", uuid.Nil, false
+		return tailored{}, false
 	}
 	t, err := h.q.GetUserTask(r.Context(), dbgen.GetUserTaskParams{ID: taskID, UserID: pgtype.UUID{Bytes: userID(r), Valid: true}})
 	var payload tailorPayload
@@ -323,22 +365,36 @@ func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID 
 	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (t.Kind != string(tasks.KindTailor) || payload.CvID != cvID)) {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "task not found")
-		return "", uuid.Nil, false
+		return tailored{}, false
 	} else if err != nil {
 		h.internalError(w, r, "get tailor task", err)
-		return "", uuid.Nil, false
+		return tailored{}, false
 	}
-	var result struct {
-		YAML  string `json:"yaml"`
-		Valid bool   `json:"valid"`
-	}
+	var result tailored
 	if t.Status != "done" || json.Unmarshal(t.Result, &result) != nil || result.YAML == "" || !result.Valid {
 		httpx.WriteError(w, http.StatusConflict, "TAILORING_UNAVAILABLE", "this tailoring failed, has errors or expired; tailor again")
-		return "", uuid.Nil, false
+		return tailored{}, false
 	}
-	return result.YAML, payload.JobDescriptionID, true
+	result.jdID = payload.JobDescriptionID
+	return result, true
 }
 
 func jobDescriptionNotFound(w http.ResponseWriter) {
 	httpx.WriteError(w, http.StatusNotFound, "JOB_DESCRIPTION_NOT_FOUND", "job description not found")
+}
+
+// validTailoring checks a tailored translation with the engine, or writes the error.
+func (h *Handlers) validTailoring(w http.ResponseWriter, r *http.Request, content string) bool {
+	check, err := h.engine.Validate(r.Context(), content)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
+		httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
+		return false
+	}
+	if !check.Valid {
+		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "CV_INVALID",
+			"the tailored CV has errors", map[string]any{"diagnostics": check.Diagnostics})
+		return false
+	}
+	return true
 }

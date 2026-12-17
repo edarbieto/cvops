@@ -27,9 +27,11 @@ from typing import Any
 import psycopg
 import ruamel.yaml
 
-from cvops_engine import ai_quota, render
+from cvops_engine import ai_quota, locales, render
 from cvops_engine.queue import Task
+from cvops_engine.translation import batch
 from cvops_engine.translation.providers import Meter, ProviderError
+from cvops_engine.translation.task import TranslateHandler
 from cvops_engine.worker import PermanentError
 
 AI_UNAVAILABLE = "AI_UNAVAILABLE"
@@ -276,6 +278,49 @@ def apply_answer(content: str, answer: dict[str, Any]) -> str:
     return replace_cv_block(content, out.getvalue())
 
 
+def to_base(tailored: str, base: str, translated: dict[str, str], target: str) -> str:
+    """The base content with the headline and sections of ``tailored`` (a translation),
+    whose texts are replaced by ``translated`` (source text → base-language text). Name,
+    contact details, design and settings stay the base's own."""
+    doc = _yaml().load(tailored)
+    replacements = {
+        path: translated.get(text, text)
+        for path, text in locales.leaf_items(doc)
+        if path[:2] in (("cv", "headline"), ("cv", "sections"))
+    }
+    TranslateHandler._apply(doc, replacements, target)
+    base_doc = _yaml().load(base)
+    cv = base_doc["cv"]
+    for field in ("headline", "sections"):
+        if field in doc["cv"]:
+            cv[field] = doc["cv"][field]
+        else:
+            cv.pop(field, None)
+    out = io.StringIO()
+    _yaml().dump({"cv": cv}, out)
+    return replace_cv_block(base, out.getvalue())
+
+
+def known_translations(translation: str, base: str) -> dict[str, str]:
+    """Each text of a translation mapped to the base text at the same place (a machine
+    translation keeps the base's shape), so texts the tailoring left alone keep their
+    base wording instead of being translated back."""
+    base_at = dict(locales.leaf_items(_yaml().load(base)))
+    known: dict[str, str] = {}
+    for path, text in locales.leaf_items(_yaml().load(translation)):
+        if path in base_at:
+            known.setdefault(text, base_at[path])
+    return known
+
+
+def headline_and_section_texts(content: str) -> list[str]:
+    """The distinct translatable texts of the headline and sections, in order."""
+    items = locales.leaf_items(_yaml().load(content))
+    return list(
+        dict.fromkeys(t for p, t in items if p[:2] in (("cv", "headline"), ("cv", "sections")))
+    )
+
+
 _TOP_LEVEL = re.compile(r"^[^\s#]")
 
 
@@ -332,13 +377,19 @@ class TailorHandler:
         if self.provider is None or not hasattr(self.provider, "complete"):
             raise PermanentError(f"{AI_UNAVAILABLE}: AI assistance is off on this instance")
 
+        # The content tailored is the one the application uses: its language when the
+        # version has a finished translation in it, else the base content.
         row = conn.execute(
             """
-            SELECT vc.content, c.primary_locale, v.number, j.company, j.title, j.description
+            SELECT vc.content, c.primary_locale, v.number, j.company, j.title, j.description,
+                   tr.content, j.locale
             FROM cv_versions v
             JOIN cvs c ON c.id = v.cv_id
             JOIN cv_version_contents vc ON vc.version_id = v.id AND vc.locale = c.primary_locale
             JOIN job_descriptions j ON j.id = %(jd)s AND j.cv_id = c.id AND j.user_id = c.user_id
+            LEFT JOIN cv_version_contents tr
+              ON tr.version_id = v.id AND tr.locale = j.locale AND j.locale <> c.primary_locale
+             AND tr.translation_status IN ('none', 'done') AND tr.content IS NOT NULL
             WHERE v.id = %(version)s AND c.id = %(cv)s
               AND c.user_id IS NOT DISTINCT FROM %(user)s
             """,
@@ -346,16 +397,17 @@ class TailorHandler:
         ).fetchone()
         if row is None or not row[0]:
             raise PermanentError(f"{NOT_FOUND}: the version or the job application is gone")
-        content, locale, number, company, title, description = row
+        base, base_locale, number, company, title, description, translation, jd_locale = row
+        content, locale = (translation, jd_locale) if translation else (base, base_locale)
         others = [
             r[0]
             for r in conn.execute(
                 """
                 SELECT locale FROM cv_version_contents
-                WHERE version_id = %s AND locale <> %s AND content IS NOT NULL
+                WHERE version_id = %s AND locale <> ALL(%s) AND content IS NOT NULL
                 ORDER BY locale
                 """,
-                (version_id, locale),
+                (version_id, [locale, base_locale]),
             )
         ]
 
@@ -370,7 +422,10 @@ class TailorHandler:
         if task.user_id is not None:
             try:
                 ai_quota.check(
-                    conn, task.user_id, self.monthly_tokens, estimate_tokens(cv_json, request)
+                    conn,
+                    task.user_id,
+                    self.monthly_tokens,
+                    estimate_tokens(cv_json, request) * (2 if locale != base_locale else 1),
                 )
             except ai_quota.QuotaExceeded as exc:
                 raise PermanentError(str(exc)) from exc
@@ -399,6 +454,11 @@ class TailorHandler:
                 fit = again_fit if again_fit["requirements"] else fit
         if tailored is None:
             raise PermanentError(f"{AI_UNAVAILABLE}: the model's answer cannot be used")
+        base_yaml = None
+        if locale != base_locale:
+            # A new version needs its base content: the tailored texts, translated back.
+            base_yaml = self._to_base(tailored, content, base, locale, base_locale, meter)
+            errors += [f"{base_locale}: {e}" for e in _errors(base_yaml)]
         return {
             "tokens": meter.tokens,
             "yaml": tailored,
@@ -406,6 +466,8 @@ class TailorHandler:
             "version": number,
             "locale": locale,
             "locales": others,
+            "base_locale": base_locale,
+            "base_yaml": base_yaml,
             "job_description_id": str(jd_id),
             "repaired": repaired,
             "match": fit,
@@ -423,6 +485,22 @@ class TailorHandler:
         except (ValueError, TypeError, ruamel.yaml.YAMLError) as exc:
             return None, [f"the answer cannot be used: {exc}"], no_match
         return tailored, _errors(tailored), match(data, fixed, confirmed)
+
+    def _to_base(
+        self, tailored: str, original: str, base: str, source: str, target: str, meter: Meter
+    ) -> str:
+        translated = known_translations(original, base)
+        texts = [t for t in headline_and_section_texts(tailored) if t not in translated]
+        if texts:
+            try:
+                result = batch.translate(self.provider, texts, source, target)
+            except ProviderError as exc:
+                if exc.retryable:
+                    raise
+                raise PermanentError(f"{AI_UNAVAILABLE}: {exc}") from exc
+            meter.tokens += result.tokens
+            translated |= {s: t for s, t in zip(texts, result.texts, strict=True) if t is not None}
+        return to_base(tailored, base, translated, target)
 
     def _complete(self, messages: list[dict[str, Any]], meter: Meter) -> str:
         try:

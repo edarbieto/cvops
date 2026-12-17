@@ -101,8 +101,8 @@ AI (ADR-014). Nothing changes until the user saves the result, as a new version.
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| POST | /api/v1/job-descriptions/{id}/tailor | `{confirmed?, requirements?}` (body optional) → `202 {task_id}`: a `tailor` task adapts the base content of the linked version to the application's company, title and description; its result carries the YAML to review and the match with the job. `confirmed` lists skills the user confirms having that the CV lacks (at most 20), which the model adds where they fit; `requirements` the list of an earlier run (at most 15), kept so the match stays comparable; 200 characters each, else `422 LIST_INVALID`. `409 AI_DISABLED`, `422 VERSION_REQUIRED` (no version linked), `422 DESCRIPTION_REQUIRED` (description under 80 characters), `429 TAILOR_IN_PROGRESS` (one at a time per user), `429 AI_QUOTA_EXCEEDED`, `404 JOB_DESCRIPTION_NOT_FOUND` | owner |
-| POST | /api/v1/cvs/{cvId}/tailorings/{taskId}/apply | `{if_revision, message?, translate[]}` → `201 {number, translations: [{id, locale}], job_description}`: puts the tailored YAML in the draft and saves it as the next version (`message` defaults to "Tailored with AI"), then machine-translates it into each language of `translate`, and links the job application it was made for to the new version: `job_description` is `{id, version, locale}`, in the application's language when that is being translated, else the base language; `null` when the application was deleted. The draft must have no unsaved changes (`409 DRAFT_DIRTY`) and be at `if_revision` (`409 DRAFT_CONFLICT`); a failed, invalid or expired tailoring is `409 TAILORING_UNAVAILABLE`; the same content as the draft is `409 VERSION_NOTHING_TO_SAVE`; `translate` follows the rules of machine translations (`422 LOCALE_UNSUPPORTED`, `LOCALE_INVALID` for the base language, `409 TRANSLATION_DISABLED`, `429 AI_QUOTA_EXCEEDED`). Another user's task, or one for another CV, is `404 NOT_FOUND` | owner |
+| POST | /api/v1/job-descriptions/{id}/tailor | `{confirmed?, requirements?}` (body optional) → `202 {task_id}`: a `tailor` task adapts the linked version to the application's company, title and description, in the application's language when the version has a finished translation in it, else its base content; its result carries the YAML to review and the match with the job. `confirmed` lists skills the user confirms having that the CV lacks (at most 20), which the model adds where they fit; `requirements` the list of an earlier run (at most 15), kept so the match stays comparable; 200 characters each, else `422 LIST_INVALID`. `409 AI_DISABLED`, `422 VERSION_REQUIRED` (no version linked), `422 DESCRIPTION_REQUIRED` (description under 80 characters), `429 TAILOR_IN_PROGRESS` (one at a time per user), `429 AI_QUOTA_EXCEEDED`, `404 JOB_DESCRIPTION_NOT_FOUND` | owner |
+| POST | /api/v1/cvs/{cvId}/tailorings/{taskId}/apply | `{if_revision, message?, translate[]}` → `201 {number, translations: [{id, locale}], job_description}`: puts the tailored YAML in the draft and saves it as the next version (`message` defaults to "Tailored with AI"), then machine-translates it into each language of `translate`, and links the job application it was made for to the new version: `job_description` is `{id, version, locale}`, in the application's language when that is being translated, else the base language; `null` when the application was deleted. The draft must have no unsaved changes (`409 DRAFT_DIRTY`) and be at `if_revision` (`409 DRAFT_CONFLICT`); a failed, invalid or expired tailoring is `409 TAILORING_UNAVAILABLE`; the same content as the draft is `409 VERSION_NOTHING_TO_SAVE`; when the tailoring was made on a translation, the base content made from it goes to the draft and the tailored translation is saved as it is in the new version (it cannot be in `translate`: `422 LOCALE_INVALID`; a base language changed since is `409 TAILORING_UNAVAILABLE`); `translate` follows the rules of machine translations (`422 LOCALE_UNSUPPORTED`, `LOCALE_INVALID` for the base language, `409 TRANSLATION_DISABLED`, `429 AI_QUOTA_EXCEEDED`). Another user's task, or one for another CV, is `404 NOT_FOUND` | owner |
 
 `Translation`: `{locale, origin: "base"|"machine"|"manual", translation_status:
 "none"|"pending"|"done"|"failed", revision, provider, updated_at, content?}`. `revision`
@@ -257,15 +257,19 @@ starts with `IMPORT_UNREADABLE:` (damaged, password-protected, empty or longer t
 pages), `AI_UNAVAILABLE:` (the model refused the request, e.g. images on a text-only
 model) or `AI_QUOTA_EXCEEDED:`.
 
-Tailor `{"tokens", "yaml", "valid", "version", "locale", "locales", "job_description_id",
-"repaired", "match", "confirmed"}`: `yaml` is the version's base content with the headline
+Tailor `{"tokens", "yaml", "valid", "version", "locale", "locales", "base_locale",
+"base_yaml", "job_description_id", "repaired", "match", "confirmed"}`: `locale` is the
+language tailored (the application's, when the version has a finished translation in it,
+else the base); when it is not `base_locale`, `base_yaml` is the base content with the
+tailored headline and sections in the base language (texts the tailoring left alone keep
+their base wording; only changed ones are machine-translated), else `null`; `yaml` is the version's base content with the headline
 and sections the model rewrote (name, contact details, design and settings never go to
 the model, and the rest of the document keeps its text as written); `match` is
 `{"score", "requirements": [{"requirement", "met"}]}`, the job's key requirements (at most
 15) as the model judged them against the CV and `score` the percentage met, computed by
 the engine (`null` without requirements); what the user `confirmed` counts as met;
 `version` and `locale` name the content tailored, `locales` the version's other languages
-with content, which the client offers to translate the result into. A section the model
+with content besides the base, which the client offers to translate the result into. A section the model
 dropped comes back unchanged at the end. engine-worker drops `yaml` a day after the task
 ends. A failed tailoring's `tasks.error` starts with `TAILOR_SOURCE_NOT_FOUND:`,
 `AI_UNAVAILABLE:` (refused, or an answer that cannot be used twice) or

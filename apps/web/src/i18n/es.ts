@@ -595,6 +595,9 @@ const es: Messages = {
     unchanged: 'La IA no encontró nada que cambiar.',
     invalid: 'El CV adaptado tiene errores y no se puede guardar. Inténtalo de nuevo.',
     translateInto: 'Traducir también la nueva versión a',
+    baseLanguage: (language: string) => `${language} (base)`,
+    baseAlways:
+      'El idioma base se actualiza siempre: es donde se edita el CV y desde donde se traducen los demás idiomas. La versión actual queda como está.',
     message: 'Mensaje de la versión',
     defaultMessage: (title: string, company: string) => `Adaptado para ${title} en ${company}`,
     discard: 'Descartar',

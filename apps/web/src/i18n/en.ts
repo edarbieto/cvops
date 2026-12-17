@@ -602,6 +602,9 @@ const en = {
     unchanged: 'The AI found nothing to change.',
     invalid: 'The tailored CV has errors and cannot be saved. Try again.',
     translateInto: 'Also translate the new version into',
+    baseLanguage: (language: string) => `${language} (base)`,
+    baseAlways:
+      'The base language is always updated: it is where the CV is edited and where the other languages are translated from. The current version stays as it is.',
     message: 'Version message',
     defaultMessage: (title: string, company: string) => `Tailored for ${title} at ${company}`,
     discard: 'Discard',

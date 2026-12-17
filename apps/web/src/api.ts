@@ -169,7 +169,12 @@ export type Tailoring = {
   /** The version tailored, its base language and the other languages it has. */
   version: number
   locale: string
+  /** The version's other languages with content, besides the base. */
   locales: string[]
+  /** The CV's base language; when `locale` is a translation, `base_yaml` is the base
+   * content made from the tailored one, always saved with it. */
+  base_locale: string
+  base_yaml: string | null
   /** How much of the job the CV shows: score is the share of requirements met (0-100). */
   match: { score: number | null; requirements: Requirement[] }
   /** Skills the user confirmed having, added to the CV. */

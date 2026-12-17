@@ -201,3 +201,46 @@ func TestApplyWithoutTranslatingLinksTheBase(t *testing.T) {
 		t.Fatalf("application: version %d %s", *got.Version, *got.Locale)
 	}
 }
+
+func TestApplyATailoredTranslation(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID, jdID := hs.tailorJob(offer) // linked to version 2 in Spanish
+	decode[map[string]any](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/versions/2/translations", `{"locale":"fr","method":"machine"}`), http.StatusAccepted)
+	hs.finishTranslation(cvID, 2, "fr", "v2 fr")
+	task := decode[taskCreated](t, hs.api("POST", "/api/v1/job-descriptions/"+jdID+"/tailor", ""), http.StatusAccepted)
+	hs.finishTailor(task.TaskID, map[string]any{
+		"tokens": 10, "yaml": "v2 es tailored", "valid": true,
+		"locale": "es", "base_locale": "en", "base_yaml": "v2 en from es",
+	})
+	apply := "/api/v1/cvs/" + cvID + "/tailorings/" + task.TaskID + "/apply"
+	draft := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
+	rev := strconv.FormatInt(draft.Revision, 10)
+	// The tailored language is saved as it is, never translated again.
+	if rec := hs.api("POST", apply, `{"if_revision":`+rev+`,"translate":["es"]}`); !strings.Contains(rec.Body.String(), "LOCALE_INVALID") {
+		t.Fatalf("translate es: %d %s", rec.Code, rec.Body)
+	}
+	res := decode[struct {
+		Number       int `json:"number"`
+		Translations []struct {
+			Locale string `json:"locale"`
+		} `json:"translations"`
+	}](t, hs.api("POST", apply, `{"if_revision":`+rev+`,"translate":["fr"]}`), http.StatusCreated)
+	if res.Number != 3 || len(res.Translations) != 1 || res.Translations[0].Locale != "fr" {
+		t.Fatalf("apply: %+v", res)
+	}
+	var base, es, esStatus string
+	_ = hs.pool.QueryRow(context.Background(), `
+		SELECT b.content, s.content, s.translation_status
+		FROM cv_versions v
+		JOIN cv_version_contents b ON b.version_id = v.id AND b.locale = 'en'
+		JOIN cv_version_contents s ON s.version_id = v.id AND s.locale = 'es'
+		WHERE v.cv_id = $1 AND v.number = 3`, cvID).Scan(&base, &es, &esStatus)
+	if base != "v2 en from es" || es != "v2 es tailored" || esStatus != "done" {
+		t.Fatalf("version 3: base %q, es %q %s", base, es, esStatus)
+	}
+	got := decode[jobBody](t, hs.api("GET", "/api/v1/job-descriptions/"+jdID, ""), http.StatusOK)
+	if *got.Version != 3 || *got.Locale != "es" {
+		t.Fatalf("application: version %d %s", *got.Version, *got.Locale)
+	}
+}

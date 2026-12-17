@@ -81,7 +81,11 @@ Learned in the trial below, and to be followed when the features are built:
   missing ones can be added only after the user confirms having them (a warning asks to
   check before applying); the model then mentions them in skills or the summary, never as
   experience or achievements, and a re-run keeps the same requirements so the percentage
-  is comparable. Saving the tailoring links the job application to the new version. The user reviews a diff against the
+  is comparable. Saving the tailoring links the job application to the new version.
+  An application in a translation's language tailors that translation, so the user
+  reviews what they send; the base content of the new version is made from it (only the
+  changed texts are translated back, the rest keep their base wording), since a version
+  always needs its base, and the tailored translation is saved as it is. The user reviews a diff against the
   version and saves it as a new version, through a draft without unsaved changes; the
   new version is then machine-translated into the languages the user keeps checked, by
   default all of the source version's other languages. 1 900–4 600 tokens and 2–6 s per
