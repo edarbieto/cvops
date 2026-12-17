@@ -33,7 +33,16 @@ function failure(t: Messages, err: unknown) {
  * as a change against that version, and saving it makes a new version, translated into
  * the languages the user keeps checked (all of the version's other languages at first).
  */
-export default function TailorPanel({ job, onClose }: { job: JobDescription; onClose: () => void }) {
+export default function TailorPanel({
+  job,
+  onClose,
+  onSaved,
+}: {
+  job: JobDescription
+  onClose: () => void
+  /** Called after saving instead of opening the CV (the CV view is already open). */
+  onSaved?: () => void
+}) {
   const t = useT()
   const toast = useToast()
   const dialog = useDialog()
@@ -147,8 +156,11 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
             .filter(Boolean)
             .join(' ') || undefined,
       })
-      onClose()
-      navigate(`/cvs/${job.cv_id}`)
+      if (onSaved) onSaved()
+      else {
+        onClose()
+        navigate(`/cvs/${job.cv_id}`)
+      }
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'DRAFT_DIRTY' ? t.tailor.draftDirty : failure(t, err))
       setSaving(false)

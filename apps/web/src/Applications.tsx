@@ -20,12 +20,12 @@ import ExportMenu from './ExportMenu'
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { app, navigate } from './router'
+import { tailorBlocker } from './tailoring'
 import TailorPanel from './TailorPanel'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 
 /** The shortest job description the API tailors to (DESCRIPTION_REQUIRED). */
-const MIN_DESCRIPTION = 80
 
 /** Errors worded for this page; the rest come from the shared catalogue. */
 function message(t: Messages, err: unknown) {
@@ -291,12 +291,7 @@ export default function Applications() {
    * application opens for editing and says what to add. */
   function startTailoring(j: JobDescription) {
     setError(null)
-    const missing =
-      j.version === null
-        ? t.tailor.needsVersion
-        : (j.description?.trim().length ?? 0) < MIN_DESCRIPTION
-          ? t.errors.DESCRIPTION_REQUIRED
-          : null
+    const missing = tailorBlocker(t, j)
     if (missing) {
       setFormError(missing)
       setEditing({ id: j.id, draft: toDraft(j) })

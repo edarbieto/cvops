@@ -8,6 +8,7 @@ import {
   LinkSimple,
   PaintBrush,
   PencilSimple,
+  Sparkle,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
@@ -36,7 +37,9 @@ import FormView from './form/FormView'
 import Paper from './preview/Paper'
 import { usePreview } from './preview/usePreview'
 import { navigate } from './router'
+import TailorDialog from './TailorDialog'
 import { useDialog } from './ui/dialogs'
+import { useInstance } from './ui/instance'
 import { COMPACT, useMedia } from './ui/media'
 import Menu from './ui/Menu'
 import Tabs from './ui/Tabs'
@@ -96,6 +99,8 @@ export default function CvPage({ id }: { id: string }) {
   const [historyKey, setHistoryKey] = useState(0)
   const [busy, setBusy] = useState(false)
   const [pickTheme, setPickTheme] = useState(false)
+  const [tailoring, setTailoring] = useState(false)
+  const instance = useInstance()
   // Rename and theme are buttons in the header while there is room, menu items otherwise.
   const compact = useMedia(COMPACT)
 
@@ -225,6 +230,25 @@ export default function CvPage({ id }: { id: string }) {
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Tailoring starts from a saved version and reads the saved draft: save typing first. */
+  async function openTailoring() {
+    if (!cv) return
+    if (cv.latest_version === null) {
+      toast({ kind: 'error', title: t.tailorFrom.needsVersion })
+      return
+    }
+    if (!(await flush())) return
+    setTailoring(true)
+  }
+
+  /** After a tailored version is saved, the draft holds it: show it and its history. */
+  function closeTailoring(saved: boolean) {
+    setTailoring(false)
+    if (!saved) return
+    load().catch((err) => toast({ kind: 'error', title: errorText(t, err) }))
+    setHistoryKey((k) => k + 1)
   }
 
   async function onRestore(n: number) {
@@ -373,6 +397,9 @@ export default function CvPage({ id }: { id: string }) {
                   { label: t.editor.themeItem, icon: <PaintBrush size={16} />, onSelect: () => setPickTheme(true) },
                 ]
               : []),
+            ...(instance?.ai?.enabled
+              ? [{ label: t.tailorFrom.menuItem, icon: <Sparkle size={16} />, onSelect: () => void openTailoring() }]
+              : []),
             {
               label: t.common.discardChangesItem,
               icon: <ArrowCounterClockwise size={16} />,
@@ -383,6 +410,7 @@ export default function CvPage({ id }: { id: string }) {
         />
       </div>
       {pickTheme && <ThemeDialog current={currentTheme} onClose={applyTheme} />}
+      {tailoring && <TailorDialog cv={cv} onClose={closeTailoring} />}
       {state === 'conflict' && (
         <div className="alert warning">
           {t.editor.conflict}{' '}

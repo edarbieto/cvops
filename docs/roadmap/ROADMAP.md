@@ -223,5 +223,5 @@ serves them and who pays for it.
 - [ ] Tailor a CV to the user's own request without a job offer (a free-form instruction
       such as "make it shorter" or "focus it on leadership"), from the CV view, reviewed
       and saved the same way
-- [ ] Tailor to a job offer from the CV view: pick a job application or create one by
+- [x] Tailor to a job offer from the CV view: pick a job application or create one by
       pasting the offer, then the same review panel (match, missing skills, link)

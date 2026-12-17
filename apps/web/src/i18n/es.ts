@@ -628,6 +628,19 @@ const es: Messages = {
     overwriteConfirm: 'Sobrescribir y guardar',
   },
 
+  tailorFrom: {
+    menuItem: 'Adaptar a una oferta…',
+    title: 'Adaptar a una oferta',
+    body: 'Elige una de las postulaciones de este CV o pega una oferta nueva. La IA adapta la versión que usa; revisas los cambios antes de guardarlos como versión nueva.',
+    which: 'Oferta',
+    newOffer: 'Una oferta nueva',
+    notReady: 'le falta la versión o la descripción',
+    pasteOffer: 'Pega la oferta completa: cuanto más detalle, mejor la adaptación.',
+    version: 'Versión a adaptar',
+    savedAsApplication: 'La oferta se guarda como postulación de este CV, para que le hagas seguimiento y sepas qué versión enviaste.',
+    start: 'Adaptar',
+    needsVersion: 'Guarda primero una versión de este CV: la adaptación parte de una versión guardada.',
+  },
   applications: {
     heading: 'Postulaciones',
     count: (n: number) => f.plural(n, { one: '# postulación', other: '# postulaciones' }),

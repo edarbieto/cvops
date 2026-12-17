@@ -218,6 +218,40 @@
 .theme-dialog {
   width: min(720px, calc(100vw - 2 * var(--space-4)));
 }
+/* Tailor to a job offer (CV view): the picker, then the same review as the applications
+   page, wide enough for the side-by-side diff. */
+.tailor-dialog {
+  width: min(1100px, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
+}
+.tailor-dialog > .panel {
+  margin: 0;
+  border: 0;
+}
+.tailor-choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tailor-choices legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.tailor-offer {
+  display: grid;
+  gap: var(--space-3);
+}
+.tailor-offer .panel-row > .field {
+  flex: 1 1 14rem;
+}
+.tailor-offer textarea {
+  min-height: 8rem;
+}
 .theme-dialog .theme-grid {
   max-height: min(60vh, 560px);
   overflow-y: auto;

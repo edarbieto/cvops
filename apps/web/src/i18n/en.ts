@@ -635,6 +635,19 @@ const en = {
     overwriteConfirm: 'Overwrite and save',
   },
 
+  tailorFrom: {
+    menuItem: 'Tailor to a job offer…',
+    title: 'Tailor to a job offer',
+    body: 'Pick one of this CV’s job applications, or paste a new offer. The AI tailors the version it uses; you review the changes before saving them as a new version.',
+    which: 'Job offer',
+    newOffer: 'A new offer',
+    notReady: 'missing the version or the description',
+    pasteOffer: 'Paste the whole offer: the more detail, the better the tailoring.',
+    version: 'Version to tailor',
+    savedAsApplication: 'The offer is saved as an application of this CV, so you can track it and see which version you sent.',
+    start: 'Tailor',
+    needsVersion: 'Save a version of this CV first: tailoring starts from a saved version.',
+  },
   applications: {
     heading: 'Applications',
     count: (n: number) => f.plural(n, { one: '# application', other: '# applications' }),
