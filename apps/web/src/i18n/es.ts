@@ -372,6 +372,7 @@ const es: Messages = {
     format: 'Formatear',
     formatTitle: 'Reindentar y ordenar el YAML (también se hace al guardar)',
     wrap: 'Ajustar',
+    unwrap: 'No ajustar',
     schemaExamples: 'Ejemplos',
     zoom: 'Zoom',
     zoomIn: 'Acercar',

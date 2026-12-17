@@ -160,12 +160,9 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
       {state.step === 'failed' && <p className="alert danger">{state.error}</p>}
       {state.step === 'review' && (
         <>
-          <div className="tailor-review-head">
-            <p className="muted small">
-              {t.tailor.review(state.result.version, t.fmt.language(state.result.locale))}
-            </p>
-            {state.before !== state.result.yaml && <WrapButton wrap={wrap} onWrap={toggleWrap} />}
-          </div>
+          <p className="muted small">
+            {t.tailor.review(state.result.version, t.fmt.language(state.result.locale))}
+          </p>
           <Match
             result={state.result}
             picked={picked}
@@ -175,7 +172,12 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
           {state.before === state.result.yaml ? (
             <p className="alert">{t.tailor.unchanged}</p>
           ) : (
-            <DiffView before={state.before} after={state.result.yaml} wrap={wrap} />
+            <div className="tailor-diff">
+              <div className="diff-tools">
+                <WrapButton wrap={wrap} onWrap={toggleWrap} />
+              </div>
+              <DiffView before={state.before} after={state.result.yaml} wrap={wrap} />
+            </div>
           )}
           {!state.result.valid && <p className="alert danger">{t.tailor.invalid}</p>}
           {(state.result.locales.length > 0 || state.result.base_yaml) && (

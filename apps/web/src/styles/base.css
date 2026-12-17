@@ -618,13 +618,10 @@ input[type='radio'] {
   margin: var(--space-1) 0 0;
 }
 
-.tailor-review-head {
+/* The diff's own tool bar, on its top edge (word wrap). */
+.diff-tools {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.tailor-review-head p {
-  margin: 0;
+  justify-content: flex-end;
+  border: 1px solid var(--border);
+  border-bottom: 0;
 }

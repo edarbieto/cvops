@@ -377,6 +377,7 @@ const en = {
     format: 'Format',
     formatTitle: 'Re-indent and tidy the YAML (also done when saving)',
     wrap: 'Wrap',
+    unwrap: 'Unwrap',
     schemaExamples: 'Examples',
     zoom: 'Zoom',
     zoomIn: 'Zoom in',
