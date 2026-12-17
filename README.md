@@ -1,20 +1,46 @@
 # CVOps
 
 Self-hosted CV editor with git-like version history, translations of each version and
-job-application tracking. Built on the open-source [rendercv](https://github.com/rendercv/rendercv) engine.
+job-application tracking, with optional AI help to import, translate and tailor a CV.
+Built on the open-source [rendercv](https://github.com/rendercv/rendercv) engine.
 
-> Status: early development (pre-MVP). Not ready for use.
+> Status: release candidate (`v1.0.0-rc`). Images on GHCR; see the
+> [roadmap](docs/roadmap/ROADMAP.md) for what is left before 1.0.
 
-## Features (planned for MVP)
+![The editor: YAML on the left, the live preview on the right](docs/images/editor.webp)
 
-- Form and YAML editor with live preview
-- Versions with messages, git-style diffs and auto-saved drafts
-- Translations of saved versions, by machine on request or by hand, edited freely
-- Job descriptions linked to the exact CV version and language you sent
-- Export to PDF, PNG, Typst, Markdown and HTML
-- Public share links
-- Download all your data, or delete your account
-- One-command self-hosting with docker compose
+## Features
+
+- **Editor with live preview**: YAML with completion and checks, or a form, rendered as
+  you type in the browser
+- **Versions** with messages, side-by-side or one-column diffs, restore, and an
+  auto-saved draft
+- **Translations** of each saved version, by machine on request or by hand, edited freely
+  and kept apart from the base
+- **Applications**: each job linked to the exact CV version and language you sent, with
+  its status
+- **AI help** (optional, any OpenAI-compatible provider):
+  - import a CV from a PDF or an image
+  - tailor a version to a job offer, with a match score and the requirements your CV
+    does not show yet
+  - tailor it to your own instruction ("shorter", "focus on leadership")
+  - every change is a diff you review before it becomes a new version
+- **Export** to PDF, PNG, Typst, Markdown and HTML; **public share links** that follow a
+  version or the latest one
+- **Your data**: download all of it, or delete your account
+- English and Spanish interface; works on phones and installs as an app
+- **One-command self-hosting** with docker compose
+
+| | |
+|---|---|
+| ![Comparing two versions](docs/images/history.webp) | ![A Spanish translation of a version](docs/images/translation.webp) |
+| Comparing two versions | A translation, side by side with its preview |
+| ![Tailoring a CV to a job offer](docs/images/tailor.webp) | ![Applications and the CV version each one got](docs/images/applications.webp) |
+| Tailoring to a job offer: the match and the changes to review | Applications and the version each one got |
+
+<p align="center"><img src="docs/images/phone.webp" alt="The form editor and the preview on a phone" width="520"></p>
+
+The CV in these screenshots belongs to a fictional person.
 
 ## Running an instance
 
