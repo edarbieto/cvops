@@ -10,16 +10,24 @@ export default function EditorTools({ wrap, onWrap, onFormat }: { wrap: boolean;
         <TextIndent size={14} />
         <span className="tool-label">{t.editor.format}</span>
       </button>
-      <button
-        type="button"
-        className="ghost sm"
-        aria-pressed={wrap}
-        onClick={onWrap}
-        title={wrap ? t.editor.wrapOn : t.editor.wrapOff}
-      >
-        <ArrowUDownLeft size={14} />
-        <span className="tool-label">{t.editor.wrap}</span>
-      </button>
+      <WrapButton wrap={wrap} onWrap={onWrap} />
     </span>
+  )
+}
+
+/** Toggles word wrap: the account preference, shared by every YAML editor and diff. */
+export function WrapButton({ wrap, onWrap }: { wrap: boolean; onWrap: () => void }) {
+  const t = useT()
+  return (
+    <button
+      type="button"
+      className="ghost sm"
+      aria-pressed={wrap}
+      onClick={onWrap}
+      title={wrap ? t.editor.wrapOn : t.editor.wrapOff}
+    >
+      <ArrowUDownLeft size={14} />
+      <span className="tool-label">{t.editor.wrap}</span>
+    </button>
   )
 }

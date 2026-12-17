@@ -220,4 +220,8 @@ serves them and who pays for it.
 - [x] Show how well a tailored CV matches the job (percentage, missing requirements) and
       add the missing skills the user confirms having; the saved version becomes the
       application's version
-- [ ] Tailor a CV to the user's own request (a free-form prompt) the same way
+- [ ] Tailor a CV to the user's own request without a job offer (a free-form instruction
+      such as "make it shorter" or "focus it on leadership"), from the CV view, reviewed
+      and saved the same way
+- [ ] Tailor to a job offer from the CV view: pick a job application or create one by
+      pasting the offer, then the same review panel (match, missing skills, link)

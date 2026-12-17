@@ -5,6 +5,7 @@ import { EditorView, lineNumbers } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import { useT } from '../i18n/i18n'
 import { PHONE, useMedia } from '../ui/media'
+import { hangingIndent } from './hangingIndent'
 import { inkHighlighting } from './highlight'
 
 const readOnly = [
@@ -35,21 +36,23 @@ const side = (label: string, phrases: Record<string, string>) => [
 
 /**
  * Read-only YAML diff; unchanged stretches are collapsed like `git diff`. Side by side,
- * or in one column (deleted lines above the ones that replace them) on a phone.
+ * or in one column (deleted lines above the ones that replace them) on a phone. `wrap`
+ * soft-wraps long lines, like the editor (the account's word wrap preference).
  */
-export default function DiffView({ before, after }: { before: string; after: string }) {
+export default function DiffView({ before, after, wrap = false }: { before: string; after: string; wrap?: boolean }) {
   const t = useT()
   const host = useRef<HTMLDivElement>(null)
   const narrow = useMedia(PHONE)
   const [beforeLabel, afterLabel, diffLabel] = [t.history.before, t.history.after, t.history.diff]
   useEffect(() => {
     const collapseUnchanged = { margin: 3, minSize: 6 }
+    const shown = wrap ? [readOnly, EditorView.lineWrapping, hangingIndent] : readOnly
     if (narrow) {
       const view = new EditorView({
         parent: host.current!,
         doc: after,
         extensions: [
-          readOnly,
+          shown,
           side(diffLabel, t.editorPhrases),
           unifiedMergeView({ original: before, mergeControls: false, collapseUnchanged, syntaxHighlightDeletions: true }),
         ],
@@ -60,13 +63,13 @@ export default function DiffView({ before, after }: { before: string; after: str
       parent: host.current!,
       // Read-only sides are not editable, so give each a Tab stop and a name: keyboard
       // users can then scroll them.
-      a: { doc: before, extensions: [readOnly, side(beforeLabel, t.editorPhrases)] },
-      b: { doc: after, extensions: [readOnly, side(afterLabel, t.editorPhrases)] },
+      a: { doc: before, extensions: [shown, side(beforeLabel, t.editorPhrases)] },
+      b: { doc: after, extensions: [shown, side(afterLabel, t.editorPhrases)] },
       collapseUnchanged,
       gutter: true,
       highlightChanges: true,
     })
     return () => view.destroy()
-  }, [before, after, beforeLabel, afterLabel, diffLabel, narrow, t.editorPhrases])
+  }, [before, after, wrap, beforeLabel, afterLabel, diffLabel, narrow, t.editorPhrases])
   return <div className="diff" ref={host} />
 }

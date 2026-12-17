@@ -617,3 +617,14 @@ input[type='radio'] {
 .match-met p {
   margin: var(--space-1) 0 0;
 }
+
+.tailor-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.tailor-review-head p {
+  margin: 0;
+}

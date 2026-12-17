@@ -10,6 +10,8 @@ import {
   type Tailoring,
 } from './api'
 import DiffView from './editor/DiffView'
+import { WrapButton } from './editor/EditorTools'
+import { useWrap } from './editor/wrap'
 import type { Messages } from './i18n/en'
 import { errorText, useT } from './i18n/i18n'
 import { navigate } from './router'
@@ -36,6 +38,7 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
   const t = useT()
   const toast = useToast()
   const dialog = useDialog()
+  const [wrap, toggleWrap] = useWrap()
   const [state, setState] = useState<State>({ step: 'working' })
   const [translate, setTranslate] = useState<string[]>([])
   const [message, setMessage] = useState(t.tailor.defaultMessage(job.title, job.company))
@@ -157,9 +160,12 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
       {state.step === 'failed' && <p className="alert danger">{state.error}</p>}
       {state.step === 'review' && (
         <>
-          <p className="muted small">
-            {t.tailor.review(state.result.version, t.fmt.language(state.result.locale))}
-          </p>
+          <div className="tailor-review-head">
+            <p className="muted small">
+              {t.tailor.review(state.result.version, t.fmt.language(state.result.locale))}
+            </p>
+            {state.before !== state.result.yaml && <WrapButton wrap={wrap} onWrap={toggleWrap} />}
+          </div>
           <Match
             result={state.result}
             picked={picked}
@@ -169,7 +175,7 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
           {state.before === state.result.yaml ? (
             <p className="alert">{t.tailor.unchanged}</p>
           ) : (
-            <DiffView before={state.before} after={state.result.yaml} />
+            <DiffView before={state.before} after={state.result.yaml} wrap={wrap} />
           )}
           {!state.result.valid && <p className="alert danger">{t.tailor.invalid}</p>}
           {state.result.locales.length > 0 && (
