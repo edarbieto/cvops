@@ -50,15 +50,20 @@ SYSTEM = """You edit résumés (CVs). You receive the headline and sections of a
 and a job description to tailor the CV to. Return the edited headline and sections as \
 JSON in the same shape, and nothing else.
 
-Tailor it actively, so a recruiter for this job sees the fit at once: point the \
-headline and the summary at this job, rephrase bullets with the job's own terms where the \
-CV supports them, put the most relevant bullets, entries and sections first, and shorten \
-what matters little for this job.
+Do all of these, so a recruiter for this job sees the fit at once:
+1. Headline: name the person's own role and the skills from the CV that this job asks for.
+2. Summary (if the CV has one): rewrite it to open with what this job asks for that the \
+CV shows, using the job's own terms.
+3. In every entry with highlights, order the bullets from most to least relevant to this \
+job, and reword the relevant ones with the job's terms where the CV supports them.
+4. Skills and similar lists: put first what the job asks for.
+5. Sections: order them from most to least relevant, keeping the summary first.
 
 Rules:
 - Never invent facts: no new employers, job titles, dates, degrees, numbers, tools or \
 achievements. Rewording, reordering and shortening are fine.
 - Keep every section and every entry (you may drop single bullets that do not matter).
+- Never change, merge or add date fields (date, start_date, end_date).
 - The headline may only use a role the person holds or held in the CV, plus skills the CV \
 shows. Never use the job description's job title as the headline.
 - A summary may only use facts already in the CV.
@@ -113,14 +118,67 @@ def _plain(node: Any) -> Any:
     return json.loads(json.dumps(node, default=str, ensure_ascii=False))
 
 
+def _filled(entry: Any) -> Any:
+    """An entry without its empty fields (an empty ``date:`` next to start and end dates
+    made the model merge them into one free-text date)."""
+    if isinstance(entry, dict):
+        return {k: v for k, v in entry.items() if v not in (None, "", [])}
+    return entry
+
+
 def to_model(cv: Any) -> dict[str, Any]:
     """The part of a ``cv`` mapping the model edits: headline and sections as a list."""
     out: dict[str, Any] = {}
     if cv.get("headline"):
         out["headline"] = str(cv["headline"])
     sections = cv.get("sections") or {}
-    out["sections"] = [{"title": str(t), "entries": _plain(e)} for t, e in sections.items()]
+    out["sections"] = [
+        {"title": str(t), "entries": [_filled(e) for e in _plain(entries)]}
+        for t, entries in sections.items()
+    ]
     return out
+
+
+DATE_FIELDS = ("date", "start_date", "end_date")
+# Fields that tell entries apart, most specific first.
+_IDENTITY = (("company", "position"), ("institution", "area"), ("company",), ("institution",),
+             ("name",), ("title",), ("label",))  # fmt: skip
+
+
+def _identity(entry: dict[str, Any], fields: tuple[str, ...]) -> tuple[str, ...] | None:
+    values = tuple(str(entry.get(f) or "").strip().casefold() for f in fields)
+    return values if all(values) else None
+
+
+def restore_dates(sections: dict[str, Any], source: Any) -> None:
+    """Give every entry the model kept its source dates back, exactly: dates are facts, and
+    the model sometimes merged or reformatted them. Entries are matched by company and
+    position, institution and area, or name, title or label."""
+    originals = [e for entries in (source or {}).values() for e in entries if isinstance(e, dict)]
+    for entries in sections.values():
+        for i, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                continue
+            match = None
+            for fields in _IDENTITY:
+                key = _identity(entry, fields)
+                found = [o for o in originals if key and _identity(o, fields) == key]
+                if len(found) == 1:
+                    match = found[0]
+                    break
+            if match is None:
+                continue
+            # The source's fields in the source's order (its dates, even empty ones, as
+            # they were), so the diff shows only what the model changed.
+            restored = {
+                k: match[k] if k in DATE_FIELDS else entry[k]
+                for k in match
+                if k in DATE_FIELDS or k in entry
+            }
+            restored |= {
+                k: v for k, v in entry.items() if k not in restored and k not in DATE_FIELDS
+            }
+            entries[i] = restored
 
 
 def apply_answer(content: str, answer: dict[str, Any]) -> str:
@@ -148,9 +206,10 @@ def apply_answer(content: str, answer: dict[str, Any]) -> str:
             sections[title] = entries
     if not sections:
         raise ValueError("the answer has no sections")
+    source = cv.get("sections") or {}
+    restore_dates(sections, source)
     # Every section stays (ADR-014): one the model dropped comes back, unchanged, at the
     # end. Titles may be renamed, so only as many as are missing, by title.
-    source = cv.get("sections") or {}
     missing = len(source) - len(sections)
     for title, entries in source.items():
         if missing <= 0:

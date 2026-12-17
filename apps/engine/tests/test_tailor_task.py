@@ -75,6 +75,24 @@ def test_apply_answer_keeps_the_rest_and_brings_back_dropped_sections() -> None:
     assert "# keep this comment" in out and out.startswith("# my CV")
 
 
+def test_dates_always_come_from_the_source() -> None:
+    answer = json.loads(json.dumps(TAILORED))
+    entry = answer["sections"][0]["entries"][0]
+    # The model merged the dates into one free-text date: the source's come back.
+    for f in ("start_date", "end_date"):
+        del entry[f]
+    entry["date"] = "2021 – now"
+    acme = tl._yaml().load(tl.apply_answer(SOURCE, answer))["cv"]["sections"]["experience"][0]
+    assert "date" not in acme and str(acme["start_date"]) == "2021-01"
+    assert acme["end_date"] == "present"
+    # The model never sees empty fields.
+    source = SOURCE.replace(
+        "        start_date: 2021-01", "        date:\n        start_date: 2021-01"
+    )
+    sent = tl.to_model(tl._yaml().load(source)["cv"])["sections"][1]["entries"][0]
+    assert "date" not in sent and sent["start_date"] == "2021-01"
+
+
 def test_apply_answer_renames_duplicates_and_rejects_empty_answers() -> None:
     answer = {"sections": [{"title": "a", "entries": ["x"]}, {"title": "a", "entries": ["y"]}]}
     cv = tl._yaml().load(tl.apply_answer(SOURCE, answer))["cv"]
@@ -156,7 +174,8 @@ def test_tailors_the_version_to_the_job(fx: Fixture) -> None:
 
 def test_one_repair_turn(fx: Fixture) -> None:
     broken = json.loads(json.dumps(TAILORED))
-    broken["sections"][0]["entries"][0]["start_date"] = "someday"
+    # A text and an experience entry in one section: rendercv rejects mixed entry types.
+    broken["sections"][0]["entries"].append("a stray paragraph")
     model = Model("not json", json.dumps(broken), json.dumps(TAILORED))
     result = tl.TailorHandler(model, 0)(fx.conn, fx.task())
     assert result["repaired"] and result["tokens"] == 1000
