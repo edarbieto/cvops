@@ -166,6 +166,10 @@ select {
   background-size: 4px 4px;
   background-repeat: no-repeat;
   text-overflow: ellipsis;
+  /* A select is as wide as its longest option (a version's message, a job title): never
+     wider than its container (in a wrapping row it takes a line of its own); the text
+     ends in an ellipsis. */
+  max-width: 100%;
 }
 textarea {
   height: auto;

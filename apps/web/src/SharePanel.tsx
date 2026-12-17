@@ -143,31 +143,33 @@ export default function SharePanel({ cvId, locales }: Props) {
               <span className="muted small" title={t.fmt.dateTime(l.created_at)}>
                 <Eye size={12} /> {t.share.stats(l.view_count, t.fmt.timeAgo(l.created_at))}
               </span>
-              <label className="share-toggle">
-                <input
-                  type="checkbox"
-                  checked={l.enabled}
-                  onChange={(e) => act(() => updateShareLink(l.id, { enabled: e.target.checked }))}
-                />
-                {l.enabled ? t.share.on : t.share.off}
-              </label>
-              <button
-                type="button"
-                className="ghost sm icon remove"
-                aria-label={t.share.delete}
-                title={t.share.delete}
-                onClick={async () => {
-                  const ok = await dialog.confirm({
-                    title: t.share.deleteTitle,
-                    body: t.share.deleteBody,
-                    confirmLabel: t.share.delete,
-                    danger: true,
-                  })
-                  if (ok) act(() => deleteShareLink(l.id))
-                }}
-              >
-                <Trash size={14} />
-              </button>
+              <span className="share-actions">
+                <label className="share-toggle">
+                  <input
+                    type="checkbox"
+                    checked={l.enabled}
+                    onChange={(e) => act(() => updateShareLink(l.id, { enabled: e.target.checked }))}
+                  />
+                  {l.enabled ? t.share.on : t.share.off}
+                </label>
+                <button
+                  type="button"
+                  className="ghost sm icon remove"
+                  aria-label={t.share.delete}
+                  title={t.share.delete}
+                  onClick={async () => {
+                    const ok = await dialog.confirm({
+                      title: t.share.deleteTitle,
+                      body: t.share.deleteBody,
+                      confirmLabel: t.share.delete,
+                      danger: true,
+                    })
+                    if (ok) act(() => deleteShareLink(l.id))
+                  }}
+                >
+                  <Trash size={14} />
+                </button>
+              </span>
             </div>
           </li>
         ))}

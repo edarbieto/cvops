@@ -37,11 +37,13 @@
   }
   /* Small inline links keep their look; an invisible 44 px box around them takes the tap. */
   .apps-table td a,
+  .applications a.ext,
   .version-apps,
   .version-translations .language-tag {
     position: relative;
   }
   .apps-table td a::after,
+  .applications a.ext::after,
   .version-apps::after,
   .version-translations .language-tag::after {
     content: '';
@@ -293,5 +295,17 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+/* The narrowest phones (360 px): the top bar's logo, links and buttons fit only with less
+   space between them. */
+@media (max-width: 380px) {
+  .topbar,
+  .nav {
+    gap: var(--space-2);
+  }
+  .topbar .user {
+    gap: 0;
   }
 }
