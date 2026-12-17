@@ -26,6 +26,17 @@ lint-engine:
 lint-web:
 	cd $(WEB_DIR) && pnpm lint && pnpm typecheck
 
+# License checks of what each app ships: the Go modules in the API binary and the
+# engine's runtime Python packages (the web app's runs in its build, scripts/licenses.ts).
+.PHONY: licenses licenses-api licenses-engine
+licenses: licenses-api licenses-engine ## Check third-party licenses
+
+licenses-api:
+	cd $(API_DIR) && go run ./cmd/licenses
+
+licenses-engine:
+	cd $(ENGINE_DIR) && uv run python scripts/licenses.py
+
 .PHONY: test test-api test-engine test-web
 test: test-api test-engine test-web ## Test all apps
 

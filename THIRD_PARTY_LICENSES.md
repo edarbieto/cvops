@@ -8,6 +8,27 @@ Direct dependencies of each app are declared in `apps/api/go.mod`,
 `apps/engine/pyproject.toml` and `apps/web/package.json`. This file lists components
 whose notices must be reproduced, plus any bundled assets (fonts, Typst packages).
 
+## How the dependencies are checked
+
+Every dependency each app ships is checked in CI against licenses compatible with the
+AGPL-3.0 (MIT, ISC, Apache-2.0, BSD, MPL-2.0; LGPL-3.0, PSF-2.0, MIT-CMU/HPND and the
+Unlicense for the engine's Python packages); a dependency outside them, or one whose
+license cannot be told, fails the build. Run them with `make licenses`.
+
+- **API** (`apps/api/cmd/licenses`): the Go modules compiled into `cvops-api`, from
+  their license files. The API image ships their notices, and the Go standard
+  library's, in `/usr/share/doc/cvops-api/THIRD_PARTY_NOTICES.txt`. Today: Apache-2.0
+  (go-oidc, go-jose), BSD-3-Clause (google/uuid, golang.org/x/oauth2, sync, text, time)
+  and MIT (pgx, pgpassfile, pgservicefile, puddle, goose, interpolate, multierr).
+- **Engine** (`apps/engine/scripts/licenses.py`): the runtime Python packages
+  (`pyproject.toml` dependencies and what they pull in, not dev tools), from their
+  metadata. The engine image keeps each package's license files in its `*.dist-info`.
+  Packages with notable terms are listed below (psycopg, pypdfium2, Pillow, rendercv and
+  its fonts); the rest are MIT, BSD, Apache-2.0, ISC, PSF-2.0 or the Unlicense.
+- **Web** (`apps/web/scripts/licenses.ts`): the packages bundled for the browser; the
+  build fails on a license outside its list, and the About page shows every one with
+  its full text.
+
 ## rendercv
 
 - Source: https://github.com/rendercv/rendercv

@@ -20,9 +20,15 @@ COPY --from=web /web/dist ./internal/web/dist
 ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /cvops-api ./cmd/cvops-api
+# The notices of the Go modules in the binary (MIT and BSD ask copies to carry them);
+# fails the build on a license outside the allowed ones.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go run ./cmd/licenses -o /THIRD_PARTY_NOTICES.txt
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=api /cvops-api /usr/local/bin/cvops-api
+COPY --from=api /THIRD_PARTY_NOTICES.txt /usr/share/doc/cvops-api/THIRD_PARTY_NOTICES.txt
+COPY LICENSE /usr/share/doc/cvops-api/LICENSE
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["cvops-api", "healthcheck"]
 ENTRYPOINT ["cvops-api"]

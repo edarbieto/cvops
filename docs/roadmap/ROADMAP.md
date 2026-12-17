@@ -196,7 +196,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] Landing page for visitors (features, sign in, About) and an About page: versions, source code and AGPL-3.0, no-warranty notice, credits, third-party licenses with full texts
 - [x] "Source code" link on every page (AGPL §13), configurable with `SOURCE_URL` for modified instances
 - [x] Web license check: the build lists the browser bundle's dependencies with their license texts and fails on a license outside the allowlist or a missing license file
-- [ ] License compliance, server side: license check for the Go and Python dependencies in CI, `THIRD_PARTY_LICENSES.md` audit
+- [x] License compliance, server side: license check for the Go and Python dependencies in CI, `THIRD_PARTY_LICENSES.md` audit (`make licenses`; the API image ships the Go modules' notices)
 - [x] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY` (scripts: `deploy/load/`). 4 cores: no errors at 100 visitors + 50 signed-in users (server time ~3 ms, visitors bound by bandwidth); previews were capped at one core by a single engine process, so `engine-http` now runs `ENGINE_HTTP_WORKERS=2` (+55% throughput); exports ~0.6 s each with `WORKER_CONCURRENCY=2`, kept
 - [ ] Maintainer's real CV in EN + ES; README with screenshots
 

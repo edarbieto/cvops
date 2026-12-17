@@ -30,7 +30,7 @@ jobs:
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
-      - run: make lint-api test-api build-api
+      - run: make lint-api test-api build-api licenses-api
 
   engine:
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
         with:
           working-directory: apps/engine
           enable-cache: true
-      - run: make lint-engine test-engine
+      - run: make lint-engine test-engine licenses-engine
 
   web:
     runs-on: ubuntu-latest
