@@ -46,6 +46,18 @@ type ValidateResult struct {
 	Valid         bool            `json:"valid"`
 	Diagnostics   json.RawMessage `json:"diagnostics"`
 	EngineVersion string          `json:"engine_version"`
+	// Content is the validated text in the canonical layout: what is stored when it is
+	// saved (the text unchanged when it is not valid YAML).
+	Content string `json:"content"`
+}
+
+// Formatted is the canonical text of what was validated; content itself from an engine
+// that does not return it.
+func (v ValidateResult) Formatted(content string) string {
+	if v.Content == "" {
+		return content
+	}
+	return v.Content
 }
 
 // RenderTypst converts CV YAML into Typst source.
@@ -60,6 +72,14 @@ func (c *Client) Validate(ctx context.Context, content string) (ValidateResult, 
 	var out ValidateResult
 	err := c.post(ctx, "/internal/validate", content, &out)
 	return out, err
+}
+
+// Format returns content in the canonical layout every saved CV text is stored in (the
+// text unchanged when it is not valid YAML).
+func (c *Client) Format(ctx context.Context, content string) (string, error) {
+	var out struct{ Content string }
+	err := c.post(ctx, "/internal/format", content, &out)
+	return out.Content, err
 }
 
 // Sample returns starter CV YAML for a new CV in the given locale and rendercv theme

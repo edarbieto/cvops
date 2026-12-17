@@ -31,7 +31,7 @@ from typing import Any
 import psycopg
 import ruamel.yaml
 
-from cvops_engine import ai_quota, locales, render
+from cvops_engine import ai_quota, canonical, locales, render
 from cvops_engine.queue import Task
 from cvops_engine.translation import batch
 from cvops_engine.translation.providers import Meter, ProviderError
@@ -187,12 +187,8 @@ def match(
 _FENCE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
 
 
-def _yaml() -> ruamel.yaml.YAML:
-    y = ruamel.yaml.YAML()  # round-trip: the rest of the document keeps its comments
-    y.preserve_quotes = True
-    y.width = 4096
-    y.indent(mapping=2, sequence=4, offset=2)  # rendercv's own layout
-    return y
+# The canonical layout: every text the engine writes is stored as is.
+_yaml = canonical.yaml
 
 
 def _plain(node: Any) -> Any:

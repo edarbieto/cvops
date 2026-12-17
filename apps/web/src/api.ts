@@ -252,9 +252,15 @@ export type Version = {
 
 export const getVersion = (id: string, n: number) => request<Version>('GET', `/cvs/${id}/versions/${n}`)
 export const listVersions = (id: string) => request<{ items: Version[] }>('GET', `/cvs/${id}/versions`).then((r) => r.items)
-/** Throws CV_INVALID (details.diagnostics), VERSION_NOTHING_TO_SAVE or DRAFT_CONFLICT. */
+/**
+ * Saves the draft as a version, formatted by the server; `revision` is the draft's after it
+ * took the formatted text. Throws CV_INVALID (details.diagnostics), DRAFT_CONFLICT, or
+ * VERSION_NOTHING_TO_SAVE (with details.revision when the draft only took the formatting).
+ */
 export const createVersion = (id: string, message: string, ifRevision: number) =>
-  request<{ number: number }>('POST', `/cvs/${id}/versions`, { message, if_revision: ifRevision })
+  request<{ number: number; revision: number }>('POST', `/cvs/${id}/versions`, { message, if_revision: ifRevision })
+/** content in the canonical layout saved texts are stored in (the Format button). */
+export const formatContent = (content: string) => request<{ content: string }>('POST', '/format', { content }).then((r) => r.content)
 /** Throws VERSION_NOT_FOUND, or CONTENT_PENDING while a machine translation has no content. */
 export const getTranslation = (id: string, n: number, locale: string) =>
   request<Translation>('GET', `/cvs/${id}/versions/${n}/content/${encodeURIComponent(locale)}`)

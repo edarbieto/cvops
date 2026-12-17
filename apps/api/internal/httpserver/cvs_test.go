@@ -93,8 +93,8 @@ func TestCVCreateWithContentAndValidation(t *testing.T) {
 	hs.login("good")
 	calls := hs.engineCalls.Load()
 	cv := decode[cvBody](t, hs.api("POST", "/api/v1/cvs", `{"title":"Imported","primary_locale":"pt","content":"cv: {}"}`), http.StatusCreated)
-	if hs.engineCalls.Load() != calls {
-		t.Fatal("explicit content must not ask the engine for a sample")
+	if hs.engineCalls.Load() != calls+1 {
+		t.Fatal("explicit content is only formatted, not replaced by a sample")
 	}
 	d := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cv.ID+"/draft", ""), http.StatusOK)
 	if d.Content != "cv: {}" {

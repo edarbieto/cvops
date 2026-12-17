@@ -291,10 +291,6 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 	if len(translate) > 0 && h.quotaExhausted(w, r) {
 		return
 	}
-	if content == d.Content {
-		httpx.WriteError(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE", "the tailored CV is the same as the draft")
-		return
-	}
 	check, err := h.engine.Validate(r.Context(), content)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
@@ -306,12 +302,18 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 			"the tailored CV has errors", map[string]any{"diagnostics": check.Diagnostics})
 		return
 	}
+	// Stored in the canonical layout, like every saved text.
+	content = check.Formatted(content)
+	if content == d.Content {
+		httpx.WriteError(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE", "the tailored CV is the same as the draft")
+		return
+	}
 	if result.translated() {
 		if result.BaseLocale != d.Locale {
 			httpx.WriteError(w, http.StatusConflict, "TAILORING_UNAVAILABLE", "the CV's base language changed; tailor again")
 			return
 		}
-		if !h.validTailoring(w, r, result.YAML) {
+		if result.YAML, ok = h.validTailoring(w, r, result.YAML); !ok {
 			return
 		}
 	}
@@ -474,18 +476,19 @@ func jobDescriptionNotFound(w http.ResponseWriter) {
 	httpx.WriteError(w, http.StatusNotFound, "JOB_DESCRIPTION_NOT_FOUND", "job description not found")
 }
 
-// validTailoring checks a tailored translation with the engine, or writes the error.
-func (h *Handlers) validTailoring(w http.ResponseWriter, r *http.Request, content string) bool {
+// validTailoring checks a tailored translation with the engine and returns it in the
+// canonical layout, or writes the error.
+func (h *Handlers) validTailoring(w http.ResponseWriter, r *http.Request, content string) (string, bool) {
 	check, err := h.engine.Validate(r.Context(), content)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
-		return false
+		return "", false
 	}
 	if !check.Valid {
 		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "CV_INVALID",
 			"the tailored CV has errors", map[string]any{"diagnostics": check.Diagnostics})
-		return false
+		return "", false
 	}
-	return true
+	return check.Formatted(content), true
 }

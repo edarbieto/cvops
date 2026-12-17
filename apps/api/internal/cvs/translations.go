@@ -290,6 +290,8 @@ func (h *Handlers) saveTranslation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	content := check.Formatted(*req.Content)
+
 	var saved dbgen.CvVersionContent
 	err = pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		q := h.q.WithTx(tx)
@@ -318,9 +320,9 @@ func (h *Handlers) saveTranslation(w http.ResponseWriter, r *http.Request) {
 				"this translation was sent with a job application and cannot change", map[string]any{"applications": usage.Applications})
 			return errRequestHandled
 		}
-		sum := sha256.Sum256([]byte(*req.Content))
+		sum := sha256.Sum256([]byte(content))
 		if saved, err = q.SaveTranslation(r.Context(), dbgen.SaveTranslationParams{
-			Content: pgtype.Text{String: *req.Content, Valid: true}, ContentSha256: sum[:],
+			Content: pgtype.Text{String: content, Valid: true}, ContentSha256: sum[:],
 			VersionID: versionID, Locale: locale, IfRevision: *req.IfRevision,
 		}); err != nil {
 			return err

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -78,6 +79,11 @@ var newTranslation = func() cvs.Translation { return cvs.Translation{Enabled: tr
 // itself swap it for a tight one.
 var newShareLimiter = func() *ratelimit.Limiter { return ratelimit.New(1000, 1000) }
 
+// fakeFormat stands for the engine's canonical layout: one space after a key's colon.
+func fakeFormat(content string) string { return extraSpaces.ReplaceAllString(content, ": ") }
+
+var extraSpaces = regexp.MustCompile(`: {2,}`)
+
 // fakeEngine answers like engine-http: typst for any content except "bad".
 func (hs *harness) fakeEngine() *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -94,7 +100,13 @@ func (hs *harness) fakeEngine() *httptest.Server {
 			if req.Content == "bad" {
 				diagnostics = append(diagnostics, map[string]any{"severity": "error", "path": "cv", "message": "nope", "line": 1})
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"valid": req.Content != "bad", "diagnostics": diagnostics, "engine_version": "9.9"})
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"valid": req.Content != "bad", "diagnostics": diagnostics, "engine_version": "9.9", "content": fakeFormat(req.Content),
+			})
+			return
+		}
+		if r.URL.Path == "/internal/format" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"content": fakeFormat(req.Content)})
 			return
 		}
 		if r.URL.Path == "/internal/sample" {

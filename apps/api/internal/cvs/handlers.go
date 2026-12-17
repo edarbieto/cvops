@@ -69,6 +69,7 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 	for pattern, fn := range map[string]http.HandlerFunc{
 		"GET /api/v1/cvs":                                              h.list,
 		"POST /api/v1/cvs":                                             h.create,
+		"POST /api/v1/format":                                          h.format,
 		"POST /api/v1/cvs/import":                                      h.importYAML,
 		"POST /api/v1/cvs/import/ai":                                   h.importWithAI,
 		"POST /api/v1/job-descriptions/{jdId}/tailor":                  h.requestTailoring,
@@ -222,7 +223,12 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) {
 		if contentTooLarge(w, *req.Content) {
 			return
 		}
-		content = *req.Content
+		formatted, err := h.engine.Format(r.Context(), *req.Content)
+		if err != nil {
+			h.engineError(w, r, err)
+			return
+		}
+		content = formatted
 	} else {
 		sample, err := h.engine.Sample(r.Context(), user.DisplayName, req.PrimaryLocale, req.Theme)
 		if errors.Is(err, engine.ErrThemeInvalid) {
@@ -295,7 +301,7 @@ func (h *Handlers) importYAML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := auth.UserFrom(r.Context())
-	cv, err := h.createCV(r.Context(), user.ID, title, req.PrimaryLocale, content)
+	cv, err := h.createCV(r.Context(), user.ID, title, req.PrimaryLocale, check.Formatted(content))
 	if err != nil {
 		h.internalError(w, r, "import cv", err)
 		return
@@ -307,6 +313,42 @@ func (h *Handlers) importYAML(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
 		"cv": toCV(cv, nil, 0), "valid": check.Valid, "diagnostics": diagnostics,
 	})
+}
+
+// engineError writes the error of a failed engine call: 413 for content over its limit,
+// else 502.
+func (h *Handlers) engineError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, engine.ErrContentTooLarge) {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "CONTENT_TOO_LARGE", "YAML exceeds 256 KB")
+		return
+	}
+	h.logger.ErrorContext(r.Context(), "engine call", "error", err)
+	httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
+}
+
+// format: POST /format {content} → {content}: the text in the canonical layout every
+// saved CV text is stored in (the editor's Format button). Text that is not valid YAML
+// comes back unchanged.
+func (h *Handlers) format(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Content *string `json:"content"`
+	}
+	if !httpx.DecodeJSON(w, r, maxBody, &req) {
+		return
+	}
+	if req.Content == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "content is required")
+		return
+	}
+	if contentTooLarge(w, *req.Content) {
+		return
+	}
+	content, err := h.engine.Format(r.Context(), *req.Content)
+	if err != nil {
+		h.engineError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"content": content})
 }
 
 // normalizeYAML drops a UTF-8 byte order mark and converts CRLF/CR line endings to LF, as

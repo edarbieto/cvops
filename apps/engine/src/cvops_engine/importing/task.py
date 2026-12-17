@@ -27,9 +27,8 @@ import textwrap
 from typing import Any
 
 import psycopg
-import ruamel.yaml
 
-from cvops_engine import ai_quota, render, sample
+from cvops_engine import ai_quota, canonical, render, sample
 from cvops_engine.importing import extract
 from cvops_engine.queue import Task
 from cvops_engine.translation.providers import IMAGE_TOKENS, Meter, ProviderError
@@ -109,11 +108,8 @@ _ITEM = re.compile(r"^(\s*- )(?!['\"|>\[{&*!])([^:\n]*[^\s:][^\n]*:\s.*)$")
 _ITEM_KEY = re.compile(r"^\s*- [A-Za-z_][\w ]*:\s")
 
 
-def _yaml() -> ruamel.yaml.YAML:
-    y = ruamel.yaml.YAML()
-    y.width = 4096
-    y.indent(mapping=2, sequence=4, offset=2)  # rendercv's own layout
-    return y
+# The canonical layout: every text the engine writes is stored as is.
+_yaml = canonical.yaml
 
 
 def extract_answer(answer: str) -> tuple[str, str | None]:

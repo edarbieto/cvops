@@ -69,6 +69,8 @@ const theme = EditorView.theme({
 /** Imperative handle for changes made outside the editor (the form view). */
 export type EditorApi = {
   replace: (text: string) => void
+  /** The editor's text now. */
+  text: () => string
   /** Moves the cursor to a 1-based line (and column) and scrolls it into view. */
   goTo: (line: number, column?: number) => void
 }
@@ -145,6 +147,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
         const current = v.state.doc.toString()
         if (current !== text) v.dispatch({ changes: minimalChange(current, text) })
       },
+      text: () => v.state.doc.toString(),
       goTo(line, column) {
         const l = v.state.doc.line(Math.min(Math.max(line, 1), v.state.doc.lines))
         const pos = Math.min(l.from + Math.max((column ?? 1) - 1, 0), l.to)

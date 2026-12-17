@@ -3,7 +3,6 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, getInstance, importCv, importWithAI, validateYaml, type AIImport, type RenderDiagnostic } from './api'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
-import { formatYaml } from './form/yamlEdit'
 import { errorText, useT } from './i18n/i18n'
 import { CV_LANGUAGES } from './locales'
 import { navigate } from './router'
@@ -101,7 +100,7 @@ export default function ImportCv({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      const res = await importCv(title.trim(), locale, formatYaml(content))
+      const res = await importCv(title.trim(), locale, content)
       navigate(`/cvs/${res.cv.id}`)
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'CONTENT_TOO_LARGE' ? t.importCv.yamlTooLarge : errorText(t, err))

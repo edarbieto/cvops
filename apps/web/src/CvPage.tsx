@@ -14,6 +14,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   ApiError,
   createVersion,
+  formatContent,
   discardDraft,
   getCv,
   getDraft,
@@ -29,7 +30,7 @@ import SharePanel from './SharePanel'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import EditorTools from './editor/EditorTools'
-import { formatYaml, parseCv, readText, setScalar } from './form/yamlEdit'
+import { parseCv, readText, setScalar } from './form/yamlEdit'
 import ThemeDialog from './editor/ThemeDialog'
 import { themeLabel } from './ui/themes'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
@@ -112,16 +113,16 @@ export default function CvPage({ id }: { id: string }) {
   /** Replaces the editor content with a draft from the server. */
   const applyDraft = useCallback(
     (d: Draft) => {
-      // Content enters the editor in canonical layout; a changed layout is autosaved.
-      const text = formatYaml(d.content)
+      // Shown as stored: the server formats content when it is saved, never the browser.
+      const text = d.content
       revision.current = d.revision
       latest.current = text
-      savedContent.current = d.content
+      savedContent.current = text
       setInitial(text)
       setContent(text)
       setDocKey((k) => k + 1)
       setBase({ version: d.base_version, dirty: d.dirty })
-      setState(text === d.content ? 'saved' : 'pending')
+      setState('saved')
       showPreview(text)
     },
     [showPreview],
@@ -203,14 +204,17 @@ export default function CvPage({ id }: { id: string }) {
     if (!versionMessage) return
     setBusy(true)
     try {
-      format()
       if (!(await flush())) return
       const v = await createVersion(cv.id, versionMessage, revision.current)
+      if (v.revision !== revision.current) await adoptDraft()
       setBase({ version: v.number, dirty: false })
       setCv({ ...cv, latest_version: v.number })
       setHistoryKey((k) => k + 1)
       toast({ title: t.editor.versionSaved(v.number), description: versionMessage })
     } catch (err) {
+      // Only the layout changed: the server formatted the draft, which now matches its version.
+      if (err instanceof ApiError && err.code === 'VERSION_NOTHING_TO_SAVE' && err.details.revision !== undefined)
+        await adoptDraft().catch(() => {})
       const text = err instanceof ApiError && err.code === 'CV_INVALID' ? t.editor.fixBeforeVersion : errorText(t, err)
       toast({ kind: 'error', title: t.editor.versionNotSaved, description: text })
     } finally {
@@ -275,10 +279,32 @@ export default function CvPage({ id }: { id: string }) {
 
   const draftText = useCallback(() => latest.current, [])
 
-  /** Rewrites the editor text in canonical layout (undoable). */
-  function format() {
-    const text = formatYaml(latest.current)
-    if (text !== latest.current) editorApi.current?.replace(text)
+  /** Rewrites the editor text in the canonical layout, as the server formats it (undoable).
+   * Typing while the request runs wins: the answer is then dropped. */
+  async function format() {
+    const sent = latest.current
+    try {
+      const text = await formatContent(sent)
+      if (text !== sent && latest.current === sent) editorApi.current?.replace(text)
+    } catch (err) {
+      toast({ kind: 'error', title: errorText(t, err) })
+    }
+  }
+
+  /** Takes the saved draft's text into the editor after the server formatted it on a save:
+   * an undoable edit that leaves the draft saved, or a reload without the editor. */
+  async function adoptDraft() {
+    if (!cv) return
+    const d = await getDraft(cv.id)
+    if (d.content !== latest.current && !editorApi.current) return applyDraft(d)
+    revision.current = d.revision
+    savedContent.current = d.content
+    if (d.content !== latest.current) {
+      latest.current = d.content
+      editorApi.current?.replace(d.content)
+    }
+    setBase({ version: d.base_version, dirty: d.dirty })
+    setState('saved')
   }
 
   const onChange = useCallback(

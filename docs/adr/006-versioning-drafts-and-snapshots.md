@@ -37,13 +37,11 @@ Chosen option: **A**.
   with message and `committed_locale`, the base language) and its base
   `cv_version_contents` row. Translations are added to a version later, on request
   (ADR-007). The draft is then reset to match version N.
-- Content is stored as **YAML text exactly as written** (comments and ordering preserved);
-  the form view edits it through the `yaml` library's document API so comments survive.
-  Value edits replace only that value's characters (using the node's source range), so
-  the rest of the file stays byte for byte. Structural edits (add, remove or move an
-  entry) re-serialize the document: comments survive, but unusual formatting elsewhere
-  may be normalized (e.g. rendercv's sample has over-indented bullets that YAML reads as
-  one multi-line string; they are rewritten on one line with the same value).
+- Content is stored as **YAML text**, comments and ordering preserved; saved texts are in
+  one canonical layout, applied by the server (see "Canonical YAML layout" below). The
+  form view never rewrites the file: each edit splices only the value, entry or list
+  item it changed (using the `yaml` library's source ranges), and every other character
+  stays byte for byte.
 - Versions are immutable. Each records the `engine_version` (pinned rendercv version) that
   validated it, to handle upstream schema changes.
 - **Diff** is computed client-side with `@codemirror/merge` (unified and side-by-side),
@@ -60,16 +58,25 @@ Chosen option: **A**.
   × 15 KB ≈ 1.5 GB worst case, fine (and Postgres TOAST compresses text).
 - Diff UI reuses the editor component.
 
-### Canonical YAML layout (2026-12-15)
+### Canonical YAML layout (2026-12-15, server-side since 2026-12-17)
 
-The draft is compared with its version byte for byte, but the form re-serializes YAML
-(`yaml` library, `lineWidth: 0`), so a draft edited back to the same data could still look
-changed. The web app therefore keeps one layout, the form's: content is formatted when it
-enters the editor (new-CV samples, restores, older drafts; a changed layout is autosaved),
-on import, before saving a version and before saving a translation. Formatting never runs
-while typing, since it would move the cursor; the YAML pane has a Format button instead.
-The formatter is idempotent and keeps comments; text with syntax errors is left as is.
-Versions saved before this rule keep their original layout.
+The draft is compared with its version byte for byte, so a draft edited back to the same
+data must not look changed because of layout. There is one layout, and one formatter: the
+engine's (`canonical.py`, ruamel round-trip: comments, order and quoting kept, no line
+wrapping, two-space mappings, sequences indented under their key). The API applies it to
+every text it saves (a version, and the draft with it; an edited translation; an import;
+a CV created with content; an applied tailoring), in the same engine call that validates
+it, and the engine writes machine translations, AI imports and tailorings in it. A draft
+differing from its version only in layout is formatted instead of saved as a new version.
+
+The browser never formats: the draft is stored as typed (formatting while typing would
+move the cursor), the form splices only what it changes, and the YAML pane's Format
+button asks the API (`POST /format`). After a save the editor takes the server's text as
+an undoable edit. The formatter is idempotent; text with syntax errors is left as is.
+
+Until 2026-12-17 the web app formatted with the `yaml` library (`lineWidth: 0`); its
+output is the same as the engine's except for spaces inside flow lists (`[ "a" ]` became
+`["a"]`), so a CV with such a list shows that one line changed in its next version.
 
 ### Negative consequences
 

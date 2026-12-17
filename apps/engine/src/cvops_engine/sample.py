@@ -3,6 +3,8 @@
 from rendercv.schema.models.design.built_in_design import available_themes
 from rendercv.schema.sample_generator import create_sample_yaml_input_file
 
+from cvops_engine import canonical
+
 # BCP 47 primary language subtag -> rendercv built-in locale.
 LANGUAGES = {
     "ar": "arabic",
@@ -70,4 +72,4 @@ def sample_yaml(name: str, locale: str, theme: str = "classic") -> str:
         "  website: https://example.com/" if line.startswith("  website:") else line
         for line in lines
     ]
-    return "\n".join(lines) + "\n"
+    return canonical.format_yaml("\n".join(lines) + "\n")

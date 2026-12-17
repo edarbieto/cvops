@@ -5,7 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
-from cvops_engine import assets, engine_version, render, sample
+from cvops_engine import assets, canonical, engine_version, render, sample
 
 
 class ContentRequest(BaseModel):
@@ -51,7 +51,15 @@ def create_app() -> FastAPI:
             "valid": result.valid,
             "diagnostics": [d.as_dict() for d in result.diagnostics],
             "engine_version": engine_version(),
+            # What the API stores when it saves this content (see canonical.py).
+            "content": canonical.format_yaml(req.content),
         }
+
+    @app.post("/internal/format")
+    async def format_content(req: ContentRequest):
+        if len(req.content.encode()) > render.MAX_CONTENT_BYTES:
+            return _too_large()
+        return {"content": await run_in_threadpool(canonical.format_yaml, req.content)}
 
     @app.post("/internal/sample")
     def new_sample(req: SampleRequest):

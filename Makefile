@@ -49,7 +49,7 @@ test-engine:
 	cd $(ENGINE_DIR) && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" uv run pytest
 
 test-web:
-	cd $(WEB_DIR) && pnpm typecheck
+	cd $(WEB_DIR) && pnpm typecheck && pnpm test
 
 .PHONY: build build-api build-web
 build: build-web build-api ## Build web assets and the API binary

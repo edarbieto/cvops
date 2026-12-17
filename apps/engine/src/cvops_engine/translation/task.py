@@ -22,9 +22,8 @@ import uuid
 from typing import Any
 
 import psycopg
-import ruamel.yaml
 
-from cvops_engine import ai_quota, locales, sample
+from cvops_engine import ai_quota, canonical, locales, sample
 from cvops_engine.queue import Task
 from cvops_engine.translation import batch
 from cvops_engine.translation.providers import ProviderError, TranslationProvider
@@ -33,12 +32,8 @@ from cvops_engine.worker import PermanentError
 QUOTA_EXCEEDED = ai_quota.QUOTA_EXCEEDED
 
 
-def _yaml() -> ruamel.yaml.YAML:
-    y = ruamel.yaml.YAML()  # round-trip: keeps comments, order and scalar styles
-    y.preserve_quotes = True
-    y.width = 4096  # never re-wrap long lines
-    y.indent(mapping=2, sequence=4, offset=2)  # rendercv's own layout
-    return y
+# The canonical layout: every text the engine writes is stored as is.
+_yaml = canonical.yaml
 
 
 class TranslateHandler:

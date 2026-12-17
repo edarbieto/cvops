@@ -17,6 +17,7 @@ import {
   ApiError,
   createTranslation,
   deleteTranslation,
+  formatContent,
   getCv,
   getInstance,
   getTranslation,
@@ -30,7 +31,6 @@ import ExportMenu from './ExportMenu'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import EditorTools from './editor/EditorTools'
-import { formatYaml } from './form/yamlEdit'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import type { Messages } from './i18n/en'
@@ -184,13 +184,14 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
 
   function onSave(ifRevision = translation?.revision) {
     if (ifRevision === undefined) return
-    // Saved in canonical layout, like versions.
-    const text = formatYaml(content)
-    if (text !== content) editorApi.current?.replace(text)
+    const text = content
     void act(async () => {
       try {
+        // Stored formatted by the server, like versions: the editor takes that text.
         const next = await saveTranslation(cvId, number, locale, text, ifRevision)
-        setSaved(text)
+        const stored = next.content ?? text
+        if (stored !== text) editorApi.current?.replace(stored)
+        setSaved(stored)
         setTranslation(next)
         setConflict(null)
         toast({ title: t.translation.saved })
@@ -403,8 +404,13 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             {leftTab === 'yaml' && (
               <EditorTools
                 onFormat={() => {
-                  const text = formatYaml(content)
-                  if (text !== content) editorApi.current?.replace(text)
+                  // As the server formats it; typing while the request runs wins.
+                  const sent = content
+                  formatContent(sent)
+                    .then((text) => {
+                      if (text !== sent && editorApi.current?.text() === sent) editorApi.current?.replace(text)
+                    })
+                    .catch((err) => toast({ kind: 'error', title: errorText(t, err) }))
                 }}
               />
             )}
