@@ -362,3 +362,35 @@ def test_an_unfinished_translation_falls_back_to_the_base(fx: Fixture) -> None:
     )
     result = tl.TailorHandler(Model(json.dumps(TAILORED)), 0)(fx.conn, fx.task())
     assert result["locale"] == "en" and result["base_yaml"] is None
+
+
+def test_tailors_to_an_instruction(fx: Fixture) -> None:
+    # "Drop the hobbies": an instruction may remove a section, unlike a job offer.
+    model = Model(json.dumps(TAILORED))
+    task = fx.task(job_description_id=None, instruction="  Drop the hobbies  ", locale="en")
+    result = tl.TailorHandler(model, 0)(fx.conn, task)
+    messages, schema = model.calls[0]
+    assert schema == tl.SCHEMA_INSTRUCTION and "requirements" not in schema["properties"]
+    assert "Instruction:\nDrop the hobbies" in messages[1]["content"]
+    assert "Job description" not in messages[1]["content"]
+    assert "hobbies" not in result["yaml"] and "Chess" not in result["yaml"]
+    assert result["job_description_id"] is None and result["instruction"] == "Drop the hobbies"
+    assert result["match"] == {"score": None, "requirements": []}
+    assert result["locale"] == "en" and result["base_yaml"] is None
+
+
+def test_an_instruction_tailors_the_chosen_language(fx: Fixture) -> None:
+    fx.conn.execute(
+        "UPDATE cv_version_contents SET content = %s WHERE version_id = %s AND locale = 'es'",
+        (SOURCE_ES, fx.version),
+    )
+    model = Translator(json.dumps(TAILORED_ES))
+    task = fx.task(job_description_id=None, instruction="Más corto", locale="es")
+    result = tl.TailorHandler(model, 0)(fx.conn, task)
+    assert result["locale"] == "es" and result["base_locale"] == "en"
+    assert "Reduje la latencia con caché" in model.calls[0][0][1]["content"]
+    assert "Cut payment API latency with caching" in result["base_yaml"]
+    # A language without a finished translation falls back to the base.
+    task = fx.task(job_description_id=None, instruction="Shorter", locale="de")
+    result = tl.TailorHandler(Model(json.dumps(TAILORED)), 0)(fx.conn, task)
+    assert result["locale"] == "en"

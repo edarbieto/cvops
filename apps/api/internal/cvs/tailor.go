@@ -30,9 +30,13 @@ const (
 
 // tailorPayload is the payload of a tailor task (api.md "Task payloads").
 type tailorPayload struct {
-	CvID             uuid.UUID `json:"cv_id"`
-	VersionID        uuid.UUID `json:"version_id"`
-	JobDescriptionID uuid.UUID `json:"job_description_id"`
+	CvID      uuid.UUID `json:"cv_id"`
+	VersionID uuid.UUID `json:"version_id"`
+	// JobDescriptionID names the job application tailored to; nil for an instruction,
+	// which names the Locale to tailor instead.
+	JobDescriptionID *uuid.UUID `json:"job_description_id,omitempty"`
+	Locale           string     `json:"locale,omitempty"`
+	Instruction      string     `json:"instruction,omitempty"`
 	// Confirmed are skills the user confirms having beyond the CV; Requirements the list
 	// of an earlier run, kept so the match stays comparable.
 	Confirmed    []string `json:"confirmed,omitempty"`
@@ -98,6 +102,69 @@ func (h *Handlers) requestTailoring(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "DESCRIPTION_REQUIRED", "the job application needs a job description of at least 80 characters")
 		return
 	}
+	h.enqueueTailoring(w, r, tailorPayload{
+		CvID: jd.CvID, VersionID: jd.CvVersionID.Bytes, JobDescriptionID: &jd.ID,
+		Confirmed: confirmed, Requirements: requirements,
+	})
+}
+
+// Length of a tailoring instruction, in characters.
+const (
+	minInstructionRunes = 3
+	maxInstructionRunes = 1000
+)
+
+// requestInstructionTailoring: POST /cvs/{cvId}/versions/{n}/tailor {instruction, locale?}
+// → 202 {task_id}. Adapts a saved version to the user's own instruction ("make it
+// shorter"), in `locale` when the version has a finished translation in it, else in its
+// base language. Reviewed and saved like a tailoring to a job application.
+func (h *Handlers) requestInstructionTailoring(w http.ResponseWriter, r *http.Request) {
+	if !h.translation.Enabled {
+		httpx.WriteError(w, http.StatusConflict, "AI_DISABLED", "AI assistance is turned off on this instance")
+		return
+	}
+	cvID, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	n, ok := versionNumber(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Instruction string `json:"instruction"`
+		Locale      string `json:"locale"`
+	}
+	if !httpx.DecodeJSON(w, r, 8192, &req) {
+		return
+	}
+	req.Instruction = strings.TrimSpace(req.Instruction)
+	if l := utf8.RuneCountInString(req.Instruction); l < minInstructionRunes || l > maxInstructionRunes {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "INSTRUCTION_INVALID", "the instruction must have 3 to 1000 characters")
+		return
+	}
+	if req.Locale != "" && !supportedLocale(w, req.Locale) {
+		return
+	}
+	if !h.ownsCV(r.Context(), w, r, cvID) {
+		return
+	}
+	v, err := h.q.GetVersion(r.Context(), dbgen.GetVersionParams{CvID: cvID, Number: n})
+	if errors.Is(err, pgx.ErrNoRows) {
+		versionNotFound(w)
+		return
+	} else if err != nil {
+		h.internalError(w, r, "get version", err)
+		return
+	}
+	h.enqueueTailoring(w, r, tailorPayload{
+		CvID: cvID, VersionID: v.ID, Locale: req.Locale, Instruction: req.Instruction,
+	})
+}
+
+// enqueueTailoring queues a tailor task after the quota and one-at-a-time checks and
+// writes 202 {task_id}, or the error.
+func (h *Handlers) enqueueTailoring(w http.ResponseWriter, r *http.Request, payload tailorPayload) {
 	if h.quotaExhausted(w, r) {
 		return
 	}
@@ -112,11 +179,9 @@ func (h *Handlers) requestTailoring(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var task dbgen.Task
-	err = pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
-		task, err = tasks.Enqueue(r.Context(), tx, ptr(userID(r)), tasks.KindTailor, tailorPayload{
-			CvID: jd.CvID, VersionID: jd.CvVersionID.Bytes, JobDescriptionID: jd.ID,
-			Confirmed: confirmed, Requirements: requirements,
-		})
+	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		var err error
+		task, err = tasks.Enqueue(r.Context(), tx, ptr(userID(r)), tasks.KindTailor, payload)
 		return err
 	})
 	if err != nil {
@@ -295,9 +360,11 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 			}
 			queued = append(queued, translationTask{ID: task.ID, Locale: locale})
 		}
-		linked, err = linkApplication(r, q, result.jdID, cvID, created, locked.PrimaryLocale, linkedLocales)
-		if err != nil {
-			return err
+		if result.jdID != uuid.Nil {
+			linked, err = linkApplication(r, q, result.jdID, cvID, created, locked.PrimaryLocale, linkedLocales)
+			if err != nil {
+				return err
+			}
 		}
 		return q.TouchCV(r.Context(), cvID)
 	})
@@ -378,7 +445,9 @@ func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID 
 		httpx.WriteError(w, http.StatusConflict, "TAILORING_UNAVAILABLE", "this tailoring failed, has errors or expired; tailor again")
 		return tailored{}, false
 	}
-	result.jdID = payload.JobDescriptionID
+	if payload.JobDescriptionID != nil {
+		result.jdID = *payload.JobDescriptionID
+	}
 	return result, true
 }
 

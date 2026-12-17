@@ -5,6 +5,7 @@ import {
   applyTailoring,
   getDraft,
   getVersionContent,
+  requestInstructionTailoring,
   requestTailoring,
   type JobDescription,
   type Tailoring,
@@ -28,17 +29,24 @@ function failure(t: Messages, err: unknown) {
   return errorText(t, err)
 }
 
+/** What to tailor to: a job application (its linked version), or the user's instruction
+ * for a version in one of its languages. */
+export type TailorSource =
+  | { kind: 'job'; job: JobDescription }
+  | { kind: 'instruction'; cvId: string; version: number; locale: string; instruction: string }
+
 /**
- * Tailors the version linked to a job application with AI (ADR-014): the result is shown
- * as a change against that version, and saving it makes a new version, translated into
- * the languages the user keeps checked (all of the version's other languages at first).
+ * Tailors a version with AI (ADR-014), to a job application or to an instruction: the
+ * result is shown as a change against that version, and saving it makes a new version,
+ * translated into the languages the user keeps checked (all of the version's other
+ * languages at first).
  */
 export default function TailorPanel({
-  job,
+  source,
   onClose,
   onSaved,
 }: {
-  job: JobDescription
+  source: TailorSource
   onClose: () => void
   /** Called after saving instead of opening the CV (the CV view is already open). */
   onSaved?: () => void
@@ -46,9 +54,15 @@ export default function TailorPanel({
   const t = useT()
   const toast = useToast()
   const dialog = useDialog()
+  const cvId = source.kind === 'job' ? source.job.cv_id : source.cvId
+  const heading = source.kind === 'job' ? t.tailor.heading(source.job.company) : t.tailor.instructionHeading
   const [state, setState] = useState<State>({ step: 'working' })
   const [translate, setTranslate] = useState<string[]>([])
-  const [message, setMessage] = useState(t.tailor.defaultMessage(job.title, job.company))
+  const [message, setMessage] = useState(() =>
+    source.kind === 'job'
+      ? t.tailor.defaultMessage(source.job.title, source.job.company)
+      : t.tailor.instructionMessage(source.instruction),
+  )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const elapsed = useElapsed(state.step === 'working')
@@ -70,14 +84,20 @@ export default function TailorPanel({
       const body = attempt.confirmed.length
         ? { confirmed: attempt.confirmed, requirements: attempt.requirements }
         : undefined
-      const { task_id } = await requestTailoring(job.id, body)
+      const { task_id } =
+        source.kind === 'job'
+          ? await requestTailoring(source.job.id, body)
+          : await requestInstructionTailoring(source.cvId, source.version, {
+              instruction: source.instruction,
+              locale: source.locale,
+            })
       const task = await waitForTask(task_id)
       if (task.status === 'failed') {
         const code = taskErrorCode(task.error)
         return { step: 'failed', error: code && t.errors[code] ? t.errors[code] : t.tailor.failed }
       }
       const result = task.result as Tailoring
-      const before = await getVersionContent(job.cv_id, result.version, result.locale)
+      const before = await getVersionContent(cvId, result.version, result.locale)
       return { step: 'review', taskId: task_id, result, before }
     }
     if (inFlight.current?.n !== attempt.n) inFlight.current = { n: attempt.n, promise: tailor() }
@@ -95,7 +115,9 @@ export default function TailorPanel({
     return () => {
       live = false
     }
-  }, [attempt, job.id, job.cv_id, t])
+    // The source never changes while the panel is open (it is keyed by it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, cvId, t])
 
   function retry(confirmed = attempt.confirmed, requirements = attempt.requirements) {
     setState({ step: 'working' })
@@ -124,7 +146,7 @@ export default function TailorPanel({
     setSaving(true)
     setError(null)
     try {
-      const draft = await getDraft(job.cv_id)
+      const draft = await getDraft(cvId)
       // Unsaved changes in the draft are lost only when the user says so.
       if (draft.dirty) {
         const overwrite = await dialog.confirm({
@@ -139,7 +161,7 @@ export default function TailorPanel({
           return
         }
       }
-      const res = await applyTailoring(job.cv_id, state.taskId, {
+      const res = await applyTailoring(cvId, state.taskId, {
         if_revision: draft.revision,
         message: message.trim(),
         translate,
@@ -159,7 +181,7 @@ export default function TailorPanel({
       if (onSaved) onSaved()
       else {
         onClose()
-        navigate(`/cvs/${job.cv_id}`)
+        navigate(`/cvs/${cvId}`)
       }
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'DRAFT_DIRTY' ? t.tailor.draftDirty : failure(t, err))
@@ -171,10 +193,10 @@ export default function TailorPanel({
     setTranslate((cur) => (cur.includes(locale) ? cur.filter((l) => l !== locale) : [...cur, locale]))
 
   return (
-    <form className="panel tailor-panel" onSubmit={save} aria-label={t.tailor.heading(job.company)} aria-busy={state.step === 'working'}>
+    <form className="panel tailor-panel" onSubmit={save} aria-label={heading} aria-busy={state.step === 'working'}>
       <div className="panel-head">
-        <h2>{t.tailor.heading(job.company)}</h2>
-        <span className="muted small">{job.title}</span>
+        <h2>{heading}</h2>
+        <span className="muted small">{source.kind === 'job' ? source.job.title : `“${source.instruction}”`}</span>
       </div>
       {state.step === 'working' && (
         <p className="muted" role="status">

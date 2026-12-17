@@ -73,6 +73,7 @@ const es: Messages = {
     FORMAT_INVALID: 'Ese formato de exportación no está disponible.',
     RATE_LIMITED: 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.',
     DESCRIPTION_REQUIRED: 'Primero pega la descripción de la oferta en la postulación (al menos 80 caracteres).',
+    INSTRUCTION_INVALID: 'Escribe qué debe cambiar, entre 3 y 1000 caracteres.',
     TAILOR_IN_PROGRESS: 'Ya hay una adaptación en curso. Espera a que termine.',
     TAILORING_UNAVAILABLE: 'Esta adaptación ya no se puede guardar. Vuelve a adaptar.',
     TAILOR_SOURCE_NOT_FOUND: 'La versión o la postulación fue eliminada.',
@@ -589,7 +590,10 @@ const es: Messages = {
 
   tailor: {
     heading: (company: string) => `Adaptar el CV para ${company}`,
-    working: (seconds: number) => `Adaptando el CV a esta oferta… ${seconds} s`,
+    instructionHeading: 'Adaptar el CV a tu instrucción',
+    instructionMessage: (instruction: string) =>
+      `Adaptado con IA: ${instruction.length > 80 ? `${instruction.slice(0, 79)}…` : instruction}`,
+    working: (seconds: number) => `Adaptando el CV… ${seconds} s`,
     failed: 'La IA no pudo adaptar el CV. Inténtalo de nuevo.',
     review: (version: number, language: string) =>
       `Cambios frente a la versión ${version} (${language}). Revísalos antes de guardar: la IA puede equivocarse.`,
@@ -629,11 +633,17 @@ const es: Messages = {
   },
 
   tailorFrom: {
-    menuItem: 'Adaptar a una oferta…',
-    title: 'Adaptar a una oferta',
-    body: 'Elige una de las postulaciones de este CV o pega una oferta nueva. La IA adapta la versión que usa; revisas los cambios antes de guardarlos como versión nueva.',
-    which: 'Oferta',
+    menuItem: 'Adaptar con IA…',
+    title: 'Adaptar con IA',
+    body: 'Adapta el CV a una de sus postulaciones, a una oferta nueva o a tu propia instrucción. Revisas los cambios antes de guardarlos como versión nueva.',
+    which: 'Adaptar a',
     newOffer: 'Una oferta nueva',
+    instruction: 'Tu instrucción',
+    instructionHint: 'sin oferta',
+    instructionLabel: '¿Qué debe cambiar?',
+    instructionPlaceholder: 'Ej.: «Hazlo más corto, tres viñetas por trabajo», «Enfócalo en liderazgo», «Usa un tono más formal».',
+    instructionNote:
+      'La IA solo trabaja con lo que tu CV ya dice: puede reformular, reordenar, acortar y quitar, pero nunca inventa experiencia, aptitudes ni fechas.',
     notReady: 'le falta la versión o la descripción',
     pasteOffer: 'Pega la oferta completa: cuanto más detalle, mejor la adaptación.',
     version: 'Versión a adaptar',

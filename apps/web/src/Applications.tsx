@@ -339,7 +339,7 @@ export default function Applications() {
           onCancel={() => setEditing(null)}
         />
       )}
-      {tailoring && <TailorPanel key={tailoring.id} job={tailoring} onClose={() => setTailoring(null)} />}
+      {tailoring && <TailorPanel key={tailoring.id} source={{ kind: 'job', job: tailoring }} onClose={() => setTailoring(null)} />}
       <div className="apps-filters">
         <label className="search">
           <MagnifyingGlass size={16} />

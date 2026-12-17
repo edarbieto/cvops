@@ -249,3 +249,40 @@ func TestApplyATailoredTranslation(t *testing.T) {
 		t.Fatalf("application: version %d %s", *got.Version, *got.Locale)
 	}
 }
+
+func TestTailorToAnInstruction(t *testing.T) {
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID := hs.cvWithVersions(2)
+	tailor := "/api/v1/cvs/" + cvID + "/versions/2/tailor"
+	if rec := hs.api("POST", tailor, `{"instruction":" a "}`); !strings.Contains(rec.Body.String(), "INSTRUCTION_INVALID") {
+		t.Fatalf("short: %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.api("POST", tailor, `{"instruction":"Make it shorter","locale":"xx"}`); !strings.Contains(rec.Body.String(), "LOCALE_UNSUPPORTED") {
+		t.Fatalf("locale: %d %s", rec.Code, rec.Body)
+	}
+	if rec := hs.api("POST", "/api/v1/cvs/"+cvID+"/versions/9/tailor", `{"instruction":"Make it shorter"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("no version: %d %s", rec.Code, rec.Body)
+	}
+	created := decode[taskCreated](t, hs.api("POST", tailor, `{"instruction":"  Make it shorter ","locale":"es"}`), http.StatusAccepted)
+	var payload map[string]any
+	_ = hs.pool.QueryRow(context.Background(), `SELECT payload FROM tasks WHERE id = $1 AND kind = 'tailor'`, created.TaskID).Scan(&payload)
+	if payload["instruction"] != "Make it shorter" || payload["locale"] != "es" || payload["version_id"] == nil {
+		t.Fatalf("payload: %v", payload)
+	}
+	if _, ok := payload["job_description_id"]; ok {
+		t.Fatalf("an instruction has no job application: %v", payload)
+	}
+	// One tailoring at a time, whatever it tailors to.
+	if rec := hs.api("POST", tailor, `{"instruction":"Make it shorter"}`); !strings.Contains(rec.Body.String(), "TAILOR_IN_PROGRESS") {
+		t.Fatalf("in progress: %d %s", rec.Code, rec.Body)
+	}
+	// Saved like any tailoring, with no application to link.
+	hs.finishTailor(created.TaskID, map[string]any{"tokens": 10, "yaml": "v2 shorter", "valid": true, "locale": "en", "base_locale": "en"})
+	draft := decode[draftBody](t, hs.api("GET", "/api/v1/cvs/"+cvID+"/draft", ""), http.StatusOK)
+	res := decode[map[string]any](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/tailorings/"+created.TaskID+"/apply",
+		`{"if_revision":`+strconv.FormatInt(draft.Revision, 10)+`}`), http.StatusCreated)
+	if res["number"] != float64(3) || res["job_description"] != nil {
+		t.Fatalf("apply: %v", res)
+	}
+}

@@ -78,6 +78,7 @@ const en = {
     FORMAT_INVALID: 'That export format is not supported.',
     RATE_LIMITED: 'Too many requests. Wait a moment and try again.',
     DESCRIPTION_REQUIRED: 'Paste the job description into the application first (at least 80 characters).',
+    INSTRUCTION_INVALID: 'Write what should change, in 3 to 1000 characters.',
     TAILOR_IN_PROGRESS: 'A tailoring is already in progress. Wait for it to finish.',
     TAILORING_UNAVAILABLE: 'This tailoring cannot be saved any more. Tailor again.',
     TAILOR_SOURCE_NOT_FOUND: 'The version or the application was deleted.',
@@ -596,7 +597,10 @@ const en = {
 
   tailor: {
     heading: (company: string) => `Tailor the CV for ${company}`,
-    working: (seconds: number) => `Tailoring the CV to this job… ${seconds} s`,
+    instructionHeading: 'Tailor the CV to your instruction',
+    instructionMessage: (instruction: string) =>
+      `Tailored with AI: ${instruction.length > 80 ? `${instruction.slice(0, 79)}…` : instruction}`,
+    working: (seconds: number) => `Tailoring the CV… ${seconds} s`,
     failed: 'The AI could not tailor the CV. Try again.',
     review: (version: number, language: string) =>
       `Changes against version ${version} (${language}). Check them before saving: the AI can make mistakes.`,
@@ -636,11 +640,17 @@ const en = {
   },
 
   tailorFrom: {
-    menuItem: 'Tailor to a job offer…',
-    title: 'Tailor to a job offer',
-    body: 'Pick one of this CV’s job applications, or paste a new offer. The AI tailors the version it uses; you review the changes before saving them as a new version.',
-    which: 'Job offer',
+    menuItem: 'Tailor with AI…',
+    title: 'Tailor with AI',
+    body: 'Tailor the CV to one of its job applications, to a new offer, or to your own instruction. You review the changes before saving them as a new version.',
+    which: 'Tailor to',
     newOffer: 'A new offer',
+    instruction: 'Your instruction',
+    instructionHint: 'no job offer',
+    instructionLabel: 'What should change?',
+    instructionPlaceholder: 'E.g. “Make it shorter, three bullets per job”, “Focus it on leadership”, “Use a more formal tone”.',
+    instructionNote:
+      'The AI only works with what your CV already says: it can reword, reorder, shorten and remove, but never invents experience, skills or dates.',
     notReady: 'missing the version or the description',
     pasteOffer: 'Paste the whole offer: the more detail, the better the tailoring.',
     version: 'Version to tailor',

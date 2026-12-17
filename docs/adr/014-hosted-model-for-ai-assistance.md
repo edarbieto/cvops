@@ -85,7 +85,11 @@ Learned in the trial below, and to be followed when the features are built:
   An application in a translation's language tailors that translation, so the user
   reviews what they send; the base content of the new version is made from it (only the
   changed texts are translated back, the rest keep their base wording), since a version
-  always needs its base, and the tailored translation is saved as it is. The user reviews a diff against the
+  always needs its base, and the tailored translation is saved as it is.
+  The same task tailors a version to the user's own instruction ("make it shorter"), from
+  the CV view, which also tailors to an application or a pasted offer: a prompt without
+  requirements, the same rules against inventing facts and touching dates, and sections
+  may go when the instruction asks for it. The user reviews a diff against the
   version and saves it as a new version, through a draft without unsaved changes; the
   new version is then machine-translated into the languages the user keeps checked, by
   default all of the source version's other languages. 1 900–4 600 tokens and 2–6 s per

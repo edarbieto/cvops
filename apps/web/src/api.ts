@@ -159,6 +159,12 @@ export const importWithAI = (file: File, locale: string) => {
 export const requestTailoring = (jobId: string, body?: { confirmed: string[]; requirements: string[] }) =>
   request<{ task_id: string }>('POST', `/job-descriptions/${jobId}/tailor`, body)
 
+/** Queues an AI tailoring of a saved version to the user's own instruction, in `locale`
+ * when the version has a finished translation in it. Throws INSTRUCTION_INVALID,
+ * TAILOR_IN_PROGRESS, AI_QUOTA_EXCEEDED or VERSION_NOT_FOUND. */
+export const requestInstructionTailoring = (cvId: string, version: number, body: { instruction: string; locale: string }) =>
+  request<{ task_id: string }>('POST', `/cvs/${cvId}/versions/${version}/tailor`, body)
+
 /** One of the job's requirements and whether the CV shows it. */
 export type Requirement = { requirement: string; met: boolean }
 
@@ -179,6 +185,9 @@ export type Tailoring = {
   match: { score: number | null; requirements: Requirement[] }
   /** Skills the user confirmed having, added to the CV. */
   confirmed: string[]
+  /** What it was tailored to: a job application, or the user's instruction. */
+  job_description_id: string | null
+  instruction: string | null
 }
 
 /** Saves a tailoring as the next version and machine-translates it. Throws DRAFT_DIRTY,

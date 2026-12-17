@@ -1,8 +1,12 @@
-"""The ``tailor`` task (ADR-014): adapt a saved version of a CV to a job description.
+"""The ``tailor`` task (ADR-014): adapt a saved version of a CV to a job description, or
+to the user's own instruction.
 
-Payload: ``{cv_id, version_id, job_description_id}``. The source is the version's base
-content (the CV's base language); the request is the job application's company, title
-and description.
+Payload: ``{cv_id, version_id, job_description_id, confirmed?, requirements?}`` for a job
+application: the source is the version's content in the application's language (its base
+when that translation is not finished) and the request the application's company, title
+and description. Or ``{cv_id, version_id, locale, instruction}`` for an instruction ("make
+it shorter"): the source is the version's content in ``locale``; there is no match, and
+sections may go when the instruction asks for it.
 
 1. The per-user monthly AI quota is checked (``ai_quota``).
 2. The model gets the CV's headline and sections as JSON and returns them in the same
@@ -87,12 +91,29 @@ REPAIR = """The CV you returned has problems that the rendercv engine reported:
 Return the whole corrected JSON in the same shape. Fix only these problems; keep all \
 other content as is."""
 
+# The user's own instruction instead of a job offer.
+SYSTEM_INSTRUCTION = """You edit résumés (CVs). You receive the headline and sections of a \
+CV as JSON and the person's instruction about how to change it. Return the edited headline \
+and sections as JSON in the same shape, and nothing else.
+
+Follow the instruction as closely as these rules allow:
+- Never invent facts: no new employers, job titles, dates, degrees, numbers, tools or \
+achievements. Rewording, reordering, shortening and removing are fine.
+- Keep every section and entry the instruction does not ask to remove.
+- Never change, merge or add date fields (date, start_date, end_date).
+- Keep the CV's language ({language}) unless the instruction says otherwise about wording; \
+never translate the CV.
+- Keep entry fields and Markdown (**bold**, *italic*, [links](url)) as they are; section \
+titles may be renamed or reordered.
+- If the instruction asks for something these rules forbid, do only the allowed part."""
+MAX_INSTRUCTION_CHARS = 1000
+
 _STR = {"type": "string"}
 _LIST = {"type": "array", "items": _STR}
 # Entries keep whatever fields they have (experience, education, publication…): an entry
 # is a text or an object of text and text-list fields.
 _ENTRY = {"anyOf": [_STR, {"type": "object", "additionalProperties": {"anyOf": [_STR, _LIST]}}]}
-SCHEMA = {
+SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "requirements": {
@@ -117,6 +138,12 @@ SCHEMA = {
     },
     "required": ["requirements", "sections"],
     "additionalProperties": False,
+}
+# An instruction has no job to match: the same shape without requirements.
+SCHEMA_INSTRUCTION: dict[str, Any] = {
+    **SCHEMA,
+    "properties": {k: v for k, v in SCHEMA["properties"].items() if k != "requirements"},
+    "required": ["sections"],
 }
 
 # What the person confirms they have beyond the CV (the review's "add the ones I have").
@@ -236,8 +263,10 @@ def restore_dates(sections: dict[str, Any], source: Any) -> None:
             entries[i] = restored
 
 
-def apply_answer(content: str, answer: dict[str, Any]) -> str:
-    """``content`` with its headline and sections replaced by the model's ``answer``."""
+def apply_answer(content: str, answer: dict[str, Any], keep_sections: bool = True) -> str:
+    """``content`` with its headline and sections replaced by the model's ``answer``.
+    With ``keep_sections`` a section the model dropped comes back (a job offer never
+    removes one; an instruction may)."""
     doc = _yaml().load(content)
     cv = doc["cv"]
     headline = answer.get("headline")
@@ -265,7 +294,7 @@ def apply_answer(content: str, answer: dict[str, Any]) -> str:
     restore_dates(sections, source)
     # Every section stays (ADR-014): one the model dropped comes back, unchanged, at the
     # end. Titles may be renamed, so only as many as are missing, by title.
-    missing = len(source) - len(sections)
+    missing = len(source) - len(sections) if keep_sections else 0
     for title, entries in source.items():
         if missing <= 0:
             break
@@ -369,7 +398,8 @@ class TailorHandler:
         p = task.payload
         try:
             cv_id, version_id = uuid.UUID(p["cv_id"]), uuid.UUID(p["version_id"])
-            jd_id = uuid.UUID(p["job_description_id"])
+            instruction = str(p.get("instruction") or "").strip()[:MAX_INSTRUCTION_CHARS]
+            jd_id = None if instruction else uuid.UUID(p["job_description_id"])
             confirmed = [str(c).strip()[:200] for c in p.get("confirmed") or [] if str(c).strip()]
             fixed = [str(r).strip()[:200] for r in p.get("requirements") or [] if str(r).strip()]
         except (KeyError, TypeError, ValueError) as exc:
@@ -377,28 +407,54 @@ class TailorHandler:
         if self.provider is None or not hasattr(self.provider, "complete"):
             raise PermanentError(f"{AI_UNAVAILABLE}: AI assistance is off on this instance")
 
-        # The content tailored is the one the application uses: its language when the
-        # version has a finished translation in it, else the base content.
-        row = conn.execute(
-            """
-            SELECT vc.content, c.primary_locale, v.number, j.company, j.title, j.description,
-                   tr.content, j.locale
-            FROM cv_versions v
-            JOIN cvs c ON c.id = v.cv_id
-            JOIN cv_version_contents vc ON vc.version_id = v.id AND vc.locale = c.primary_locale
-            JOIN job_descriptions j ON j.id = %(jd)s AND j.cv_id = c.id AND j.user_id = c.user_id
-            LEFT JOIN cv_version_contents tr
-              ON tr.version_id = v.id AND tr.locale = j.locale AND j.locale <> c.primary_locale
-             AND tr.translation_status IN ('none', 'done') AND tr.content IS NOT NULL
-            WHERE v.id = %(version)s AND c.id = %(cv)s
-              AND c.user_id IS NOT DISTINCT FROM %(user)s
-            """,
-            {"version": version_id, "cv": cv_id, "jd": jd_id, "user": task.user_id},
-        ).fetchone()
+        if jd_id is not None:
+            # The content tailored is the one the application uses: its language when the
+            # version has a finished translation in it, else the base content.
+            row = conn.execute(
+                """
+                SELECT vc.content, c.primary_locale, v.number, tr.content, j.locale,
+                       j.company, j.title, j.description
+                FROM cv_versions v
+                JOIN cvs c ON c.id = v.cv_id
+                JOIN cv_version_contents vc
+                  ON vc.version_id = v.id AND vc.locale = c.primary_locale
+                JOIN job_descriptions j
+                  ON j.id = %(jd)s AND j.cv_id = c.id AND j.user_id = c.user_id
+                LEFT JOIN cv_version_contents tr
+                  ON tr.version_id = v.id AND tr.locale = j.locale AND j.locale <> c.primary_locale
+                 AND tr.translation_status IN ('none', 'done') AND tr.content IS NOT NULL
+                WHERE v.id = %(version)s AND c.id = %(cv)s
+                  AND c.user_id IS NOT DISTINCT FROM %(user)s
+                """,
+                {"version": version_id, "cv": cv_id, "jd": jd_id, "user": task.user_id},
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT vc.content, c.primary_locale, v.number, tr.content, tr.locale,
+                       NULL, NULL, NULL
+                FROM cv_versions v
+                JOIN cvs c ON c.id = v.cv_id
+                JOIN cv_version_contents vc
+                  ON vc.version_id = v.id AND vc.locale = c.primary_locale
+                LEFT JOIN cv_version_contents tr
+                  ON tr.version_id = v.id AND tr.locale = %(locale)s
+                 AND tr.locale <> c.primary_locale
+                 AND tr.translation_status IN ('none', 'done') AND tr.content IS NOT NULL
+                WHERE v.id = %(version)s AND c.id = %(cv)s
+                  AND c.user_id IS NOT DISTINCT FROM %(user)s
+                """,
+                {
+                    "version": version_id,
+                    "cv": cv_id,
+                    "locale": str(p.get("locale") or ""),
+                    "user": task.user_id,
+                },
+            ).fetchone()
         if row is None or not row[0]:
             raise PermanentError(f"{NOT_FOUND}: the version or the job application is gone")
-        base, base_locale, number, company, title, description, translation, jd_locale = row
-        content, locale = (translation, jd_locale) if translation else (base, base_locale)
+        base, base_locale, number, translation, tr_locale, company, title, description = row
+        content, locale = (translation, tr_locale) if translation else (base, base_locale)
         others = [
             r[0]
             for r in conn.execute(
@@ -412,13 +468,22 @@ class TailorHandler:
         ]
 
         cv_json = json.dumps(to_model(_yaml().load(content)["cv"]), ensure_ascii=False, indent=1)
-        request = f"{title} at {company}\n\n{(description or '').strip()[:MAX_REQUEST_CHARS]}"
-        confirmed, fixed = confirmed[:MAX_CONFIRMED], fixed[:MAX_REQUIREMENTS]
-        extra = ""
-        if fixed:
-            extra += "\n\n" + SAME_REQUIREMENTS.format(items="\n".join(f"- {r}" for r in fixed))
-        if confirmed:
-            extra += "\n\n" + CONFIRMED.format(items="\n".join(f"- {c}" for c in confirmed))
+        language = LANGUAGE_NAMES.get(locale.split("-")[0], locale)
+        if instruction:
+            request = instruction
+            system, schema = SYSTEM_INSTRUCTION, SCHEMA_INSTRUCTION
+            user = f"CV:\n{cv_json}\n\nInstruction:\n{instruction}"
+            confirmed, fixed = [], []
+        else:
+            request = f"{title} at {company}\n\n{(description or '').strip()[:MAX_REQUEST_CHARS]}"
+            system, schema = SYSTEM, SCHEMA
+            confirmed, fixed = confirmed[:MAX_CONFIRMED], fixed[:MAX_REQUIREMENTS]
+            extra = ""
+            if fixed:
+                extra += "\n\n" + SAME_REQUIREMENTS.format(items="\n".join(f"- {r}" for r in fixed))
+            if confirmed:
+                extra += "\n\n" + CONFIRMED.format(items="\n".join(f"- {c}" for c in confirmed))
+            user = f"CV:\n{cv_json}\n\nJob description:\n{request}{extra}"
         if task.user_id is not None:
             try:
                 ai_quota.check(
@@ -431,13 +496,13 @@ class TailorHandler:
                 raise PermanentError(str(exc)) from exc
 
         meter = Meter()
-        language = LANGUAGE_NAMES.get(locale.split("-")[0], locale)
+        keep = not instruction
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": SYSTEM.format(language=language)},
-            {"role": "user", "content": f"CV:\n{cv_json}\n\nJob description:\n{request}{extra}"},
+            {"role": "system", "content": system.format(language=language)},
+            {"role": "user", "content": user},
         ]
-        answer = self._complete(messages, meter)
-        tailored, errors, fit = self._build(content, answer, fixed, confirmed)
+        answer = self._complete(messages, meter, schema)
+        tailored, errors, fit = self._build(content, answer, fixed, confirmed, keep)
         repaired = False
         if errors:
             repaired = True
@@ -447,7 +512,7 @@ class TailorHandler:
                 {"role": "user", "content": REPAIR.format(errors=listed)},
             ]
             again, again_errors, again_fit = self._build(
-                content, self._complete(messages, meter), fixed, confirmed
+                content, self._complete(messages, meter, schema), fixed, confirmed, keep
             )
             if again is not None or tailored is None:
                 tailored, errors = again, again_errors
@@ -468,7 +533,8 @@ class TailorHandler:
             "locales": others,
             "base_locale": base_locale,
             "base_yaml": base_yaml,
-            "job_description_id": str(jd_id),
+            "job_description_id": str(jd_id) if jd_id else None,
+            "instruction": instruction or None,
             "repaired": repaired,
             "match": fit,
             "confirmed": confirmed,
@@ -476,12 +542,12 @@ class TailorHandler:
 
     @staticmethod
     def _build(
-        content: str, answer: str, fixed: list[str], confirmed: list[str]
+        content: str, answer: str, fixed: list[str], confirmed: list[str], keep_sections: bool
     ) -> tuple[str | None, list[str], dict[str, Any]]:
         no_match: dict[str, Any] = {"score": None, "requirements": []}
         try:
             data = parse_answer(answer)
-            tailored = apply_answer(content, data)
+            tailored = apply_answer(content, data, keep_sections)
         except (ValueError, TypeError, ruamel.yaml.YAMLError) as exc:
             return None, [f"the answer cannot be used: {exc}"], no_match
         return tailored, _errors(tailored), match(data, fixed, confirmed)
@@ -502,10 +568,12 @@ class TailorHandler:
             translated |= {s: t for s, t in zip(texts, result.texts, strict=True) if t is not None}
         return to_base(tailored, base, translated, target)
 
-    def _complete(self, messages: list[dict[str, Any]], meter: Meter) -> str:
+    def _complete(
+        self, messages: list[dict[str, Any]], meter: Meter, schema: dict[str, Any]
+    ) -> str:
         try:
             return self.provider.complete(
-                messages, meter, max_tokens=MAX_ANSWER_TOKENS, schema=SCHEMA
+                messages, meter, max_tokens=MAX_ANSWER_TOKENS, schema=schema
             )
         except ProviderError as exc:
             if exc.retryable:
