@@ -124,6 +124,32 @@ func (q *Queries) GetJobDescription(ctx context.Context, arg GetJobDescriptionPa
 	return i, err
 }
 
+const linkJobDescriptionVersion = `-- name: LinkJobDescriptionVersion :exec
+UPDATE job_descriptions
+SET cv_version_id = $1, locale = $2, updated_at = now()
+WHERE id = $3 AND user_id = $4 AND cv_id = $5
+`
+
+type LinkJobDescriptionVersionParams struct {
+	CvVersionID pgtype.UUID
+	Locale      pgtype.Text
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	CvID        uuid.UUID
+}
+
+// Points a job application at another version of its CV (a tailoring saved for it).
+func (q *Queries) LinkJobDescriptionVersion(ctx context.Context, arg LinkJobDescriptionVersionParams) error {
+	_, err := q.db.Exec(ctx, linkJobDescriptionVersion,
+		arg.CvVersionID,
+		arg.Locale,
+		arg.ID,
+		arg.UserID,
+		arg.CvID,
+	)
+	return err
+}
+
 const listJobDescriptions = `-- name: ListJobDescriptions :many
 SELECT j.id, j.user_id, j.cv_id, j.cv_version_id, j.locale, j.company, j.title, j.url, j.description, j.status, j.status_changed_at, j.notes, j.created_at, j.updated_at, c.title AS cv_title, v.number AS version_number
 FROM job_descriptions j

@@ -21,20 +21,60 @@ import (
 // minDescriptionRunes is the shortest job description worth tailoring to.
 const minDescriptionRunes = 80
 
+// Limits of a tailoring request's lists.
+const (
+	maxConfirmed     = 20
+	maxRequirements  = 15
+	maxListItemRunes = 200
+)
+
 // tailorPayload is the payload of a tailor task (api.md "Task payloads").
 type tailorPayload struct {
 	CvID             uuid.UUID `json:"cv_id"`
 	VersionID        uuid.UUID `json:"version_id"`
 	JobDescriptionID uuid.UUID `json:"job_description_id"`
+	// Confirmed are skills the user confirms having beyond the CV; Requirements the list
+	// of an earlier run, kept so the match stays comparable.
+	Confirmed    []string `json:"confirmed,omitempty"`
+	Requirements []string `json:"requirements,omitempty"`
 }
 
-// requestTailoring: POST /job-descriptions/{jdId}/tailor → 202 {task_id}
-// Adapts the version linked to the job application to its description with AI
-// (ADR-014). The tailor task's result carries the YAML for the user to review; nothing
-// changes until applyTailoring.
+// cleanList trims the items, drops empty ones and refuses lists or items over the limits.
+func cleanList(items []string, max int) ([]string, bool) {
+	out := []string{}
+	for _, s := range items {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if utf8.RuneCountInString(s) > maxListItemRunes {
+			return nil, false
+		}
+		out = append(out, s)
+	}
+	return out, len(out) <= max
+}
+
+// requestTailoring: POST /job-descriptions/{jdId}/tailor {confirmed?, requirements?}
+// → 202 {task_id}. Adapts the version linked to the job application to its description
+// with AI (ADR-014). The tailor task's result carries the YAML and the match for the user
+// to review; nothing changes until applyTailoring.
 func (h *Handlers) requestTailoring(w http.ResponseWriter, r *http.Request) {
 	if !h.translation.Enabled {
 		httpx.WriteError(w, http.StatusConflict, "AI_DISABLED", "AI assistance is turned off on this instance")
+		return
+	}
+	var req struct {
+		Confirmed    []string `json:"confirmed"`
+		Requirements []string `json:"requirements"`
+	}
+	if r.ContentLength != 0 && !httpx.DecodeJSON(w, r, 16384, &req) {
+		return
+	}
+	confirmed, okConfirmed := cleanList(req.Confirmed, maxConfirmed)
+	requirements, okRequirements := cleanList(req.Requirements, maxRequirements)
+	if !okConfirmed || !okRequirements {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "LIST_INVALID", "at most 20 confirmed skills and 15 requirements, 200 characters each")
 		return
 	}
 	jdID, err := uuid.Parse(r.PathValue("jdId"))
@@ -75,6 +115,7 @@ func (h *Handlers) requestTailoring(w http.ResponseWriter, r *http.Request) {
 	err = pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		task, err = tasks.Enqueue(r.Context(), tx, ptr(userID(r)), tasks.KindTailor, tailorPayload{
 			CvID: jd.CvID, VersionID: jd.CvVersionID.Bytes, JobDescriptionID: jd.ID,
+			Confirmed: confirmed, Requirements: requirements,
 		})
 		return err
 	})
@@ -86,9 +127,11 @@ func (h *Handlers) requestTailoring(w http.ResponseWriter, r *http.Request) {
 }
 
 // applyTailoring: POST /cvs/{cvId}/tailorings/{taskId}/apply {if_revision, message?, translate[]}
-// → 201 {number, translations: [{id, locale}]}. Saves a done tailoring as the next
-// version, through the draft (which must have no unsaved changes, 409 DRAFT_DIRTY), and
-// machine-translates it into the languages in `translate`.
+// → 201 {number, translations: [{id, locale}], job_description}. Saves a done tailoring
+// as the next version, through the draft (which must have no unsaved changes, 409
+// DRAFT_DIRTY), machine-translates it into the languages in `translate`, and links the
+// job application it was made for to the new version: in the language it had when that
+// one is the base or is being translated, else in the base language.
 func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 	cvID, ok := cvID(w, r)
 	if !ok {
@@ -115,7 +158,7 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	content, ok := h.tailoredContent(w, r, cvID)
+	content, jdID, ok := h.tailoredContent(w, r, cvID)
 	if !ok {
 		return
 	}
@@ -169,6 +212,7 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var created dbgen.CvVersion
+	var linked map[string]any
 	queued := []translationTask{}
 	err = pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
 		q := h.q.WithTx(tx)
@@ -219,6 +263,10 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 			}
 			queued = append(queued, translationTask{ID: task.ID, Locale: locale})
 		}
+		linked, err = linkApplication(r, q, jdID, cvID, created, locked.PrimaryLocale, translate)
+		if err != nil {
+			return err
+		}
 		return q.TouchCV(r.Context(), cvID)
 	})
 	if errors.Is(err, errRequestHandled) {
@@ -230,16 +278,43 @@ func (h *Handlers) applyTailoring(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "apply tailoring", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"number": created.Number, "translations": queued})
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+		"number": created.Number, "translations": queued, "job_description": linked,
+	})
 }
 
-// tailoredContent returns the YAML of the user's done tailor task for this CV, or writes
-// 404 (no such task) or 409 TAILORING_UNAVAILABLE (failed, invalid or expired).
-func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID uuid.UUID) (string, bool) {
+// linkApplication points the job application a tailoring was made for at the new
+// version. It returns {id, version, locale}, or nil when the application is gone.
+func linkApplication(
+	r *http.Request, q *dbgen.Queries, jdID, cvID uuid.UUID, v dbgen.CvVersion, base string, translated []string,
+) (map[string]any, error) {
+	jd, err := q.GetJobDescription(r.Context(), dbgen.GetJobDescriptionParams{ID: jdID, UserID: userID(r)})
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && jd.CvID != cvID) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	locale := base
+	if jd.Locale.Valid && slices.Contains(translated, jd.Locale.String) {
+		locale = jd.Locale.String
+	}
+	if err := q.LinkJobDescriptionVersion(r.Context(), dbgen.LinkJobDescriptionVersionParams{
+		CvVersionID: pgtype.UUID{Bytes: v.ID, Valid: true}, Locale: pgtype.Text{String: locale, Valid: true},
+		ID: jdID, UserID: userID(r), CvID: cvID,
+	}); err != nil {
+		return nil, err
+	}
+	return map[string]any{"id": jdID, "version": v.Number, "locale": locale}, nil
+}
+
+// tailoredContent returns the YAML of the user's done tailor task for this CV and the job
+// application it was made for, or writes 404 (no such task) or 409
+// TAILORING_UNAVAILABLE (failed, invalid or expired).
+func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID uuid.UUID) (string, uuid.UUID, bool) {
 	taskID, err := uuid.Parse(r.PathValue("taskId"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "task not found")
-		return "", false
+		return "", uuid.Nil, false
 	}
 	t, err := h.q.GetUserTask(r.Context(), dbgen.GetUserTaskParams{ID: taskID, UserID: pgtype.UUID{Bytes: userID(r), Valid: true}})
 	var payload tailorPayload
@@ -248,10 +323,10 @@ func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID 
 	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (t.Kind != string(tasks.KindTailor) || payload.CvID != cvID)) {
 		httpx.WriteError(w, http.StatusNotFound, "NOT_FOUND", "task not found")
-		return "", false
+		return "", uuid.Nil, false
 	} else if err != nil {
 		h.internalError(w, r, "get tailor task", err)
-		return "", false
+		return "", uuid.Nil, false
 	}
 	var result struct {
 		YAML  string `json:"yaml"`
@@ -259,9 +334,9 @@ func (h *Handlers) tailoredContent(w http.ResponseWriter, r *http.Request, cvID 
 	}
 	if t.Status != "done" || json.Unmarshal(t.Result, &result) != nil || result.YAML == "" || !result.Valid {
 		httpx.WriteError(w, http.StatusConflict, "TAILORING_UNAVAILABLE", "this tailoring failed, has errors or expired; tailor again")
-		return "", false
+		return "", uuid.Nil, false
 	}
-	return result.YAML, true
+	return result.YAML, payload.JobDescriptionID, true
 }
 
 func jobDescriptionNotFound(w http.ResponseWriter) {

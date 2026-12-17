@@ -47,11 +47,17 @@ LANGUAGE_NAMES = {
 }
 
 SYSTEM = """You edit résumés (CVs). You receive the headline and sections of a CV as JSON \
-and a job description to tailor the CV to. Return the edited headline and sections as \
-JSON in the same shape, and nothing else.
+and a job description to tailor the CV to. Return JSON with the job's requirements and the \
+edited headline and sections in the same shape, and nothing else.
 
-Do all of these, so a recruiter for this job sees the fit at once:
-1. Headline: name the person's own role and the skills from the CV that this job asks for.
+First, requirements: the job's key requirements (skills, tools, experience, languages, \
+education), at most 15, each in a few words in the CV's language, with met: true when the \
+CV shows it (counting what the person confirms below) and false otherwise. Judge \
+strictly: a related skill is not the same skill.
+
+Then edit the CV. Do all of these, so a recruiter for this job sees the fit at once:
+1. Headline: name the person's own role and the skills from the CV that this job asks for \
+(never the ones the person confirms below: those go only where that note says).
 2. Summary (if the CV has one): rewrite it to open with what this job asks for that the \
 CV shows, using the job's own terms.
 3. In every entry with highlights, order the bullets from most to least relevant to this \
@@ -87,6 +93,15 @@ _ENTRY = {"anyOf": [_STR, {"type": "object", "additionalProperties": {"anyOf": [
 SCHEMA = {
     "type": "object",
     "properties": {
+        "requirements": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"requirement": _STR, "met": {"type": "boolean"}},
+                "required": ["requirement", "met"],
+                "additionalProperties": False,
+            },
+        },
         "headline": _STR,
         "sections": {
             "type": "array",
@@ -98,9 +113,47 @@ SCHEMA = {
             },
         },
     },
-    "required": ["sections"],
+    "required": ["requirements", "sections"],
     "additionalProperties": False,
 }
+
+# What the person confirms they have beyond the CV (the review's "add the ones I have").
+CONFIRMED = """The person confirms they also have these, which the CV does not show yet:
+{items}
+Add each one where it fits: in a skills-like list (a "Skills" section in the CV's \
+language if there is none) or in the summary, not in the headline. Mention them only; \
+never write achievements, numbers, employers or experience about them."""
+
+# The requirements of an earlier run, kept on a re-run so the match stays comparable.
+SAME_REQUIREMENTS = """Use exactly these requirements, in this order, judging met again:
+{items}"""
+MAX_CONFIRMED = 20
+MAX_REQUIREMENTS = 15
+
+
+def match(
+    answer: dict[str, Any], fixed: list[str] | None = None, confirmed: list[str] | None = None
+) -> dict[str, Any]:
+    """The job's requirements as the model judged them, and the share the CV meets,
+    computed here rather than taken from the model. ``fixed`` keeps an earlier run's list
+    (a requirement the model left out counts as not met); what the person ``confirmed``
+    counts as met."""
+    items = []
+    for r in answer.get("requirements") or []:
+        if isinstance(r, dict) and str(r.get("requirement") or "").strip():
+            items.append(
+                {"requirement": str(r["requirement"]).strip()[:200], "met": r.get("met") is True}
+            )
+    if fixed:
+        judged = {r["requirement"].casefold(): r["met"] for r in items}
+        items = [{"requirement": f, "met": judged.get(f.casefold(), False)} for f in fixed]
+    yes = {c.casefold() for c in confirmed or []}
+    for r in items:
+        r["met"] = r["met"] or r["requirement"].casefold() in yes
+    items = items[:MAX_REQUIREMENTS]
+    met = sum(1 for r in items if r["met"])
+    return {"score": round(100 * met / len(items)) if items else None, "requirements": items}
+
 
 _FENCE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
 
@@ -219,8 +272,27 @@ def apply_answer(content: str, answer: dict[str, Any]) -> str:
             missing -= 1
     cv["sections"] = sections
     out = io.StringIO()
-    _yaml().dump(doc, out)
-    return out.getvalue()
+    _yaml().dump({"cv": cv}, out)
+    return replace_cv_block(content, out.getvalue())
+
+
+_TOP_LEVEL = re.compile(r"^[^\s#]")
+
+
+def replace_cv_block(content: str, cv_block: str) -> str:
+    """``content`` with its top-level ``cv:`` block replaced by ``cv_block``; the rest of
+    the document stays as written (dumping it again would, for one, fold a flow list
+    written over many lines into one line). Comments and blank lines just above the next
+    top-level key belong to that key and stay."""
+    lines = content.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if re.match(r"^cv:(\s|$)", line)), None)
+    if start is None:
+        raise ValueError("the document has no top-level cv key")
+    end = next((i for i in range(start + 1, len(lines)) if _TOP_LEVEL.match(lines[i])), len(lines))
+    while end > start + 1 and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
+        end -= 1
+    block = cv_block if cv_block.endswith("\n") else cv_block + "\n"
+    return "".join(lines[:start]) + block + "".join(lines[end:])
 
 
 def parse_answer(text: str) -> dict[str, Any]:
@@ -253,6 +325,8 @@ class TailorHandler:
         try:
             cv_id, version_id = uuid.UUID(p["cv_id"]), uuid.UUID(p["version_id"])
             jd_id = uuid.UUID(p["job_description_id"])
+            confirmed = [str(c).strip()[:200] for c in p.get("confirmed") or [] if str(c).strip()]
+            fixed = [str(r).strip()[:200] for r in p.get("requirements") or [] if str(r).strip()]
         except (KeyError, TypeError, ValueError) as exc:
             raise PermanentError(f"invalid tailor payload: {exc}") from exc
         if self.provider is None or not hasattr(self.provider, "complete"):
@@ -287,6 +361,12 @@ class TailorHandler:
 
         cv_json = json.dumps(to_model(_yaml().load(content)["cv"]), ensure_ascii=False, indent=1)
         request = f"{title} at {company}\n\n{(description or '').strip()[:MAX_REQUEST_CHARS]}"
+        confirmed, fixed = confirmed[:MAX_CONFIRMED], fixed[:MAX_REQUIREMENTS]
+        extra = ""
+        if fixed:
+            extra += "\n\n" + SAME_REQUIREMENTS.format(items="\n".join(f"- {r}" for r in fixed))
+        if confirmed:
+            extra += "\n\n" + CONFIRMED.format(items="\n".join(f"- {c}" for c in confirmed))
         if task.user_id is not None:
             try:
                 ai_quota.check(
@@ -299,10 +379,10 @@ class TailorHandler:
         language = LANGUAGE_NAMES.get(locale.split("-")[0], locale)
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": SYSTEM.format(language=language)},
-            {"role": "user", "content": f"CV:\n{cv_json}\n\nJob description:\n{request}"},
+            {"role": "user", "content": f"CV:\n{cv_json}\n\nJob description:\n{request}{extra}"},
         ]
         answer = self._complete(messages, meter)
-        tailored, errors = self._build(content, answer)
+        tailored, errors, fit = self._build(content, answer, fixed, confirmed)
         repaired = False
         if errors:
             repaired = True
@@ -311,9 +391,12 @@ class TailorHandler:
                 {"role": "assistant", "content": answer},
                 {"role": "user", "content": REPAIR.format(errors=listed)},
             ]
-            fixed, fixed_errors = self._build(content, self._complete(messages, meter))
-            if fixed is not None or tailored is None:
-                tailored, errors = fixed, fixed_errors
+            again, again_errors, again_fit = self._build(
+                content, self._complete(messages, meter), fixed, confirmed
+            )
+            if again is not None or tailored is None:
+                tailored, errors = again, again_errors
+                fit = again_fit if again_fit["requirements"] else fit
         if tailored is None:
             raise PermanentError(f"{AI_UNAVAILABLE}: the model's answer cannot be used")
         return {
@@ -325,15 +408,21 @@ class TailorHandler:
             "locales": others,
             "job_description_id": str(jd_id),
             "repaired": repaired,
+            "match": fit,
+            "confirmed": confirmed,
         }
 
     @staticmethod
-    def _build(content: str, answer: str) -> tuple[str | None, list[str]]:
+    def _build(
+        content: str, answer: str, fixed: list[str], confirmed: list[str]
+    ) -> tuple[str | None, list[str], dict[str, Any]]:
+        no_match: dict[str, Any] = {"score": None, "requirements": []}
         try:
-            tailored = apply_answer(content, parse_answer(answer))
+            data = parse_answer(answer)
+            tailored = apply_answer(content, data)
         except (ValueError, TypeError, ruamel.yaml.YAMLError) as exc:
-            return None, [f"the answer cannot be used: {exc}"]
-        return tailored, _errors(tailored)
+            return None, [f"the answer cannot be used: {exc}"], no_match
+        return tailored, _errors(tailored), match(data, fixed, confirmed)
 
     def _complete(self, messages: list[dict[str, Any]], meter: Meter) -> str:
         try:

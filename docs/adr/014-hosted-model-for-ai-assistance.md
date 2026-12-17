@@ -76,7 +76,12 @@ Learned in the trial below, and to be followed when the features are built:
   "tailor actively" made different changes on each run. Code enforces what the prompt
   cannot: a dropped section comes back at the end, and every entry gets its source dates
   back in their place (the model merged an empty `date` with `start_date` and
-  `end_date`), so empty fields are not sent at all. The user reviews a diff against the
+  `end_date`), so empty fields are not sent at all. The same answer lists the job's key
+  requirements, each met or not; the engine computes the match percentage from them. The
+  missing ones can be added only after the user confirms having them (a warning asks to
+  check before applying); the model then mentions them in skills or the summary, never as
+  experience or achievements, and a re-run keeps the same requirements so the percentage
+  is comparable. Saving the tailoring links the job application to the new version. The user reviews a diff against the
   version and saves it as a new version, through a draft without unsaved changes; the
   new version is then machine-translated into the languages the user keeps checked, by
   default all of the source version's other languages. 1 900–4 600 tokens and 2–6 s per

@@ -217,3 +217,55 @@ def test_forget_drops_old_yaml(fx: Fixture) -> None:
         "SELECT result ? 'yaml', result ->> 'tokens' FROM tasks ORDER BY updated_at"
     ).fetchall()
     assert rows == [(False, "5"), (True, "5")]
+
+
+def test_match_is_computed_from_the_requirements() -> None:
+    answer = {
+        "requirements": [
+            {"requirement": "Go", "met": True},
+            {"requirement": "Kafka", "met": False},
+            {"requirement": "Python", "met": False},
+            {"requirement": " ", "met": True},  # ignored
+        ]
+    }
+    assert tl.match(answer) == {
+        "score": 33,
+        "requirements": [
+            {"requirement": "Go", "met": True},
+            {"requirement": "Kafka", "met": False},
+            {"requirement": "Python", "met": False},
+        ],
+    }
+    # A re-run keeps the earlier list; what the person confirmed counts as met.
+    fit = tl.match(answer, fixed=["Go", "Kafka", "Rust"], confirmed=["kafka"])
+    assert [r["met"] for r in fit["requirements"]] == [True, True, False]
+    assert fit["score"] == 67
+    assert tl.match({}) == {"score": None, "requirements": []}
+
+
+def test_only_the_cv_block_is_rewritten() -> None:
+    source = SOURCE + 'settings:\n  bold_keywords: [\n    "Go",\n    "Kafka"\n  ]\n'
+    out = tl.apply_answer(source, TAILORED)
+    assert out.endswith('settings:\n  bold_keywords: [\n    "Go",\n    "Kafka"\n  ]\n')
+    assert "design:\n  theme: classic  # keep this comment\n" in out
+    commented = "cv:\n  name: A\n\n# about the design\ndesign:\n  theme: classic\n"
+    assert tl.replace_cv_block(commented, "cv:\n  name: B\n") == (
+        "cv:\n  name: B\n\n# about the design\ndesign:\n  theme: classic\n"
+    )
+    with pytest.raises(ValueError):
+        tl.replace_cv_block("design: {}\n", "cv: {}\n")
+
+
+def test_confirmed_skills_and_earlier_requirements_reach_the_model(fx: Fixture) -> None:
+    answer = TAILORED | {"requirements": [{"requirement": "Kafka", "met": False}]}
+    model = Model(json.dumps(answer))
+    task = fx.task(confirmed=["Kafka"], requirements=["Kafka", "Go"])
+    result = tl.TailorHandler(model, 0)(fx.conn, task)
+    prompt = model.calls[0][0][1]["content"]
+    assert "confirms they also have" in prompt and "- Kafka" in prompt
+    assert "Use exactly these requirements" in prompt
+    assert result["confirmed"] == ["Kafka"]
+    assert result["match"]["requirements"] == [
+        {"requirement": "Kafka", "met": True},
+        {"requirement": "Go", "met": False},
+    ]

@@ -217,4 +217,7 @@ serves them and who pays for it.
       PDFs with text, a vision model for scans; validated by the engine, reviewed by the user)
 - [x] Tailor a CV with a model to a job application's description, shown as a reviewable
       change, saved as a new version and translated into its other languages
+- [x] Show how well a tailored CV matches the job (percentage, missing requirements) and
+      add the missing skills the user confirms having; the saved version becomes the
+      application's version
 - [ ] Tailor a CV to the user's own request (a free-form prompt) the same way

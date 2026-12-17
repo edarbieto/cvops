@@ -156,8 +156,11 @@ export const importWithAI = (file: File, locale: string) => {
 /** Queues an AI tailoring of the version linked to a job application; the done task's
  * result carries the YAML to review. Throws AI_DISABLED, VERSION_REQUIRED,
  * DESCRIPTION_REQUIRED, TAILOR_IN_PROGRESS or AI_QUOTA_EXCEEDED. */
-export const requestTailoring = (jobId: string) =>
-  request<{ task_id: string }>('POST', `/job-descriptions/${jobId}/tailor`)
+export const requestTailoring = (jobId: string, body?: { confirmed: string[]; requirements: string[] }) =>
+  request<{ task_id: string }>('POST', `/job-descriptions/${jobId}/tailor`, body)
+
+/** One of the job's requirements and whether the CV shows it. */
+export type Requirement = { requirement: string; met: boolean }
 
 /** The result of a done tailor task. */
 export type Tailoring = {
@@ -167,6 +170,10 @@ export type Tailoring = {
   version: number
   locale: string
   locales: string[]
+  /** How much of the job the CV shows: score is the share of requirements met (0-100). */
+  match: { score: number | null; requirements: Requirement[] }
+  /** Skills the user confirmed having, added to the CV. */
+  confirmed: string[]
 }
 
 /** Saves a tailoring as the next version and machine-translates it. Throws DRAFT_DIRTY,
@@ -176,7 +183,12 @@ export const applyTailoring = (
   taskId: string,
   body: { if_revision: number; message: string; translate: string[] },
 ) =>
-  request<{ number: number; translations: { id: string; locale: string }[] }>(
+  request<{
+    number: number
+    translations: { id: string; locale: string }[]
+    /** The job application, now linked to the new version; null when it was deleted. */
+    job_description: { id: string; version: number; locale: string } | null
+  }>(
     'POST',
     `/cvs/${cvId}/tailorings/${taskId}/apply`,
     body,

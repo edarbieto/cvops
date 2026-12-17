@@ -562,3 +562,58 @@ input[type='radio'] {
     background: var(--fg);
   }
 }
+
+/* Match with the job (TailorPanel): score, bar in ink, what is missing. */
+.match {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+}
+.match-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.match-bar {
+  flex: 1;
+  min-width: 8rem;
+  max-width: 16rem;
+  height: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.match-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--fg);
+}
+.match-missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.match-missing legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+.match-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  margin-top: var(--space-1);
+}
+.match-met summary {
+  cursor: pointer;
+  font-size: var(--text-md);
+}
+.match-met p {
+  margin: var(--space-1) 0 0;
+}

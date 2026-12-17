@@ -15,6 +15,7 @@ import { errorText, useT } from './i18n/i18n'
 import { navigate } from './router'
 import { taskErrorCode, waitForTask } from './tasks'
 import { SLOW_SECONDS, useElapsed } from './ui/elapsed'
+import { useDialog } from './ui/dialogs'
 import { useToast } from './ui/toasts'
 
 type State =
@@ -34,6 +35,7 @@ function failure(t: Messages, err: unknown) {
 export default function TailorPanel({ job, onClose }: { job: JobDescription; onClose: () => void }) {
   const t = useT()
   const toast = useToast()
+  const dialog = useDialog()
   const [state, setState] = useState<State>({ step: 'working' })
   const [translate, setTranslate] = useState<string[]>([])
   const [message, setMessage] = useState(t.tailor.defaultMessage(job.title, job.company))
@@ -41,14 +43,24 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
   const [saving, setSaving] = useState(false)
   const elapsed = useElapsed(state.step === 'working')
 
-  // Each attempt tailors once; the state starts as 'working' and retry() resets it.
-  const [attempt, setAttempt] = useState(0)
+  // Each attempt tailors once; the state starts as 'working' and retry() resets it. An
+  // attempt after "add the ones I have" carries the confirmed skills and the earlier
+  // requirements, so the match stays comparable.
+  const [attempt, setAttempt] = useState<{ n: number; confirmed: string[]; requirements: string[] }>({
+    n: 0,
+    confirmed: [],
+    requirements: [],
+  })
+  const [picked, setPicked] = useState<string[]>([])
   // One request per attempt, even when StrictMode runs the effect twice.
-  const inFlight = useRef<{ attempt: number; promise: Promise<State> } | null>(null)
+  const inFlight = useRef<{ n: number; promise: Promise<State> } | null>(null)
   useEffect(() => {
     let live = true
     const tailor = async (): Promise<State> => {
-      const { task_id } = await requestTailoring(job.id)
+      const body = attempt.confirmed.length
+        ? { confirmed: attempt.confirmed, requirements: attempt.requirements }
+        : undefined
+      const { task_id } = await requestTailoring(job.id, body)
       const task = await waitForTask(task_id)
       if (task.status === 'failed') {
         const code = taskErrorCode(task.error)
@@ -58,11 +70,14 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
       const before = await getVersionContent(job.cv_id, result.version, result.locale)
       return { step: 'review', taskId: task_id, result, before }
     }
-    if (inFlight.current?.attempt !== attempt) inFlight.current = { attempt, promise: tailor() }
+    if (inFlight.current?.n !== attempt.n) inFlight.current = { n: attempt.n, promise: tailor() }
     inFlight.current.promise.then(
       (next) => {
         if (!live) return
-        if (next.step === 'review') setTranslate(next.result.locales)
+        if (next.step === 'review') {
+          setTranslate(next.result.locales)
+          setPicked([])
+        }
         setState(next)
       },
       (err: unknown) => live && setState({ step: 'failed', error: failure(t, err) }),
@@ -72,10 +87,25 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
     }
   }, [attempt, job.id, job.cv_id, t])
 
-  function retry() {
+  function retry(confirmed = attempt.confirmed, requirements = attempt.requirements) {
     setState({ step: 'working' })
     setError(null)
-    setAttempt((n) => n + 1)
+    setAttempt((a) => ({ n: a.n + 1, confirmed, requirements }))
+  }
+
+  /** Adds the missing skills the user has, after a warning not to claim what they lack. */
+  async function addPicked() {
+    if (state.step !== 'review' || picked.length === 0) return
+    const ok = await dialog.confirm({
+      title: t.tailor.addWarningTitle,
+      body: t.tailor.addWarningBody(picked),
+      confirmLabel: t.tailor.addConfirm,
+    })
+    if (!ok) return
+    retry(
+      [...new Set([...attempt.confirmed, ...picked])],
+      state.result.match.requirements.map((r) => r.requirement),
+    )
   }
 
   async function save(e: FormEvent) {
@@ -93,7 +123,13 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
       toast({
         kind: 'success',
         title: t.tailor.saved(res.number),
-        description: res.translations.length > 0 ? t.tailor.translating(res.translations.length) : undefined,
+        description:
+          [
+            res.job_description && t.tailor.linked(res.job_description.version),
+            res.translations.length > 0 && t.tailor.translating(res.translations.length),
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
       })
       onClose()
       navigate(`/cvs/${job.cv_id}`)
@@ -124,6 +160,12 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
           <p className="muted small">
             {t.tailor.review(state.result.version, t.fmt.language(state.result.locale))}
           </p>
+          <Match
+            result={state.result}
+            picked={picked}
+            onPick={(r) => setPicked((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]))}
+            onAdd={() => void addPicked()}
+          />
           {state.before === state.result.yaml ? (
             <p className="alert">{t.tailor.unchanged}</p>
           ) : (
@@ -153,7 +195,7 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
           {t.tailor.discard}
         </button>
         {state.step !== 'working' && (
-          <button type="button" onClick={retry} disabled={saving}>
+          <button type="button" onClick={() => retry()} disabled={saving}>
             <ArrowCounterClockwise size={16} />
             {t.tailor.retry}
           </button>
@@ -170,5 +212,59 @@ export default function TailorPanel({ job, onClose }: { job: JobDescription; onC
         )}
       </div>
     </form>
+  )
+}
+
+/** How much of the job the CV shows, what it lacks, and a way to add what the user has. */
+function Match({
+  result,
+  picked,
+  onPick,
+  onAdd,
+}: {
+  result: Tailoring
+  picked: string[]
+  onPick: (requirement: string) => void
+  onAdd: () => void
+}) {
+  const t = useT()
+  const { score, requirements } = result.match
+  if (score === null) return null
+  const missing = requirements.filter((r) => !r.met)
+  const met = requirements.filter((r) => r.met)
+  return (
+    <section className="match" aria-label={t.tailor.matchHeading}>
+      <div className="match-score">
+        <b>{t.tailor.matchScore(score)}</b>
+        <span className="match-bar" aria-hidden="true">
+          <span style={{ width: `${score}%` }} />
+        </span>
+        <span className="muted small">{t.tailor.matchOf(met.length, requirements.length)}</span>
+      </div>
+      {missing.length > 0 && (
+        <fieldset className="match-missing">
+          <legend>{t.tailor.missing}</legend>
+          {missing.map((r) => (
+            <label key={r.requirement} className="check">
+              <input type="checkbox" checked={picked.includes(r.requirement)} onChange={() => onPick(r.requirement)} />
+              {r.requirement}
+            </label>
+          ))}
+          <div className="match-add">
+            <button type="button" onClick={onAdd} disabled={picked.length === 0}>
+              {t.tailor.addPicked(picked.length)}
+            </button>
+            <span className="muted small">{t.tailor.addHint}</span>
+          </div>
+        </fieldset>
+      )}
+      {met.length > 0 && (
+        <details className="match-met">
+          <summary>{t.tailor.met(met.length)}</summary>
+          <p className="small">{met.map((r) => r.requirement).join(' · ')}</p>
+        </details>
+      )}
+      {result.confirmed.length > 0 && <p className="muted small">{t.tailor.added(result.confirmed)}</p>}
+    </section>
   )
 }

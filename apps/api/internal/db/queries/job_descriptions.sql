@@ -50,5 +50,11 @@ SET cv_id             = @cv_id,
     updated_at        = now()
 WHERE id = @id AND user_id = @user_id;
 
+-- name: LinkJobDescriptionVersion :exec
+-- Points a job application at another version of its CV (a tailoring saved for it).
+UPDATE job_descriptions
+SET cv_version_id = @cv_version_id, locale = @locale, updated_at = now()
+WHERE id = @id AND user_id = @user_id AND cv_id = @cv_id;
+
 -- name: DeleteJobDescription :execrows
 DELETE FROM job_descriptions WHERE id = @id AND user_id = @user_id;
