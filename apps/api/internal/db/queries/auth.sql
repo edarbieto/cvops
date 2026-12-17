@@ -66,4 +66,4 @@ DELETE FROM sessions WHERE token_hash = $1;
 DELETE FROM sessions WHERE expires_at <= now();
 
 -- name: SetUserSettings :exec
-UPDATE users SET ui_locale = $2, editor_view = $3, yaml_wrap = $4, updated_at = now() WHERE id = $1;
+UPDATE users SET ui_locale = $2, editor_view = $3, yaml_wrap = $4, diff_view = $5, updated_at = now() WHERE id = $1;

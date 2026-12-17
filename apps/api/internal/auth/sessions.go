@@ -35,6 +35,8 @@ type User struct {
 	EditorView string
 	// YAMLWrap soft-wraps long lines in the YAML editor.
 	YAMLWrap bool
+	// DiffView shows diffs side by side ("split") or in one column ("unified").
+	DiffView string
 }
 
 type ctxKey struct{}
@@ -116,7 +118,7 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			}
 		}
 		u := User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName.String, AvatarURL: row.AvatarUrl.String, UILocale: row.UiLocale.String,
-			EditorView: row.EditorView, YAMLWrap: row.YamlWrap}
+			EditorView: row.EditorView, YAMLWrap: row.YamlWrap, DiffView: row.DiffView}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 	})
 }

@@ -24,6 +24,8 @@ export type Me = {
   editor_view: 'yaml' | 'form'
   /** Soft-wraps long lines in the YAML editor. */
   yaml_wrap: boolean
+  /** Diffs side by side, or in one column (phones always use one column). */
+  diff_view: 'split' | 'unified'
   identities: { provider: string; email?: string }[]
 }
 
@@ -103,7 +105,7 @@ export const logout = () => request<void>('POST', '/auth/logout')
 export const ACCOUNT_EXPORT_URL = '/api/v1/me/export'
 /** Throws CONFIRMATION_INVALID unless `confirm` is the account's email. */
 export const deleteAccount = (confirm: string) => request<void>('DELETE', '/me', { confirm })
-export const updateMe = (patch: Partial<Pick<Me, 'ui_locale' | 'editor_view' | 'yaml_wrap'>>) =>
+export const updateMe = (patch: Partial<Pick<Me, 'ui_locale' | 'editor_view' | 'yaml_wrap' | 'diff_view'>>) =>
   request<Me>('PATCH', '/me', patch)
 
 export const unlinkIdentity = (provider: string) => request<Me>('DELETE', `/me/identities/${encodeURIComponent(provider)}`)

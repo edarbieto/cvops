@@ -11,6 +11,7 @@ import {
   type Tailoring,
 } from './api'
 import DiffView from './editor/DiffView'
+import DiffViewButton from './editor/DiffViewButton'
 import { formatYaml } from './form/yamlEdit'
 import WrapButton from './editor/WrapButton'
 import type { Messages } from './i18n/en'
@@ -231,6 +232,7 @@ export default function TailorPanel({
           ) : (
             <div className="tailor-diff">
               <div className="diff-tools">
+                <DiffViewButton />
                 <WrapButton />
               </div>
               <DiffView before={state.before} after={state.result.yaml} />

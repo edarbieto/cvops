@@ -250,7 +250,7 @@ func TestUpdateEditorPreferences(t *testing.T) {
 		return m
 	}
 
-	if m := me(hs.do("GET", "/api/v1/me", nil)); m["editor_view"] != "yaml" || m["yaml_wrap"] != false {
+	if m := me(hs.do("GET", "/api/v1/me", nil)); m["editor_view"] != "yaml" || m["yaml_wrap"] != false || m["diff_view"] != "split" {
 		t.Fatalf("defaults: %v %v", m["editor_view"], m["yaml_wrap"])
 	}
 	hs.api("PATCH", "/api/v1/me", `{"ui_locale":"es"}`)
@@ -261,6 +261,9 @@ func TestUpdateEditorPreferences(t *testing.T) {
 	if m := me(hs.api("PATCH", "/api/v1/me", `{"yaml_wrap":true}`)); m["editor_view"] != "form" || m["yaml_wrap"] != true || m["ui_locale"] != "es" {
 		t.Fatalf("after yaml_wrap: %v", m)
 	}
+	if m := me(hs.api("PATCH", "/api/v1/me", `{"diff_view":"unified"}`)); m["diff_view"] != "unified" || m["yaml_wrap"] != true {
+		t.Fatalf("after diff_view: %v", m)
+	}
 	if m := me(hs.do("GET", "/api/v1/me", nil)); m["editor_view"] != "form" || m["yaml_wrap"] != true {
 		t.Fatalf("GET after PATCHes: %v", m)
 	}
@@ -270,6 +273,7 @@ func TestUpdateEditorPreferences(t *testing.T) {
 		`{"editor_view":null}`,
 		`{"yaml_wrap":"yes"}`,
 		`{"yaml_wrap":null}`,
+		`{"diff_view":"inline"}`,
 		`{"editor_view":"yaml","yaml_wrap":1}`, // one bad field rejects the whole request
 	} {
 		if rec := hs.api("PATCH", "/api/v1/me", body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "REQUEST_INVALID") {

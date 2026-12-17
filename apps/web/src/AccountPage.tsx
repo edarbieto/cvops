@@ -193,6 +193,16 @@ export default function AccountPage({ me, onMeChange }: { me: Me; onMeChange: (m
           />
           {t.account.wrapLines}
         </label>
+        <label className="field editor-pick">
+          <span>{t.account.diffView}</span>
+          <select
+            value={prefs.diff_view}
+            onChange={(e) => void onPrefs({ diff_view: e.target.value as Prefs['diff_view'] })}
+          >
+            <option value="split">{t.account.diffSplit}</option>
+            <option value="unified">{t.account.diffUnified}</option>
+          </select>
+        </label>
       </section>
 
       <section className="panel">

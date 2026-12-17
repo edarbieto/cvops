@@ -62,7 +62,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, display_name, avatar_url)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, display_name, avatar_url, created_at, updated_at, ui_locale, editor_view, yaml_wrap
+RETURNING id, email, display_name, avatar_url, created_at, updated_at, ui_locale, editor_view, yaml_wrap, diff_view
 `
 
 type CreateUserParams struct {
@@ -90,6 +90,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.UiLocale,
 		&i.EditorView,
 		&i.YamlWrap,
+		&i.DiffView,
 	)
 	return i, err
 }
@@ -152,7 +153,7 @@ func (q *Queries) GetIdentityOwner(ctx context.Context, arg GetIdentityOwnerPara
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.ui_locale, u.editor_view, u.yaml_wrap, s.expires_at AS session_expires_at, s.last_seen_at AS session_last_seen_at
+SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.ui_locale, u.editor_view, u.yaml_wrap, u.diff_view, s.expires_at AS session_expires_at, s.last_seen_at AS session_last_seen_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
@@ -168,6 +169,7 @@ type GetSessionUserRow struct {
 	UiLocale          pgtype.Text
 	EditorView        string
 	YamlWrap          bool
+	DiffView          string
 	SessionExpiresAt  time.Time
 	SessionLastSeenAt time.Time
 }
@@ -185,6 +187,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.UiLocale,
 		&i.EditorView,
 		&i.YamlWrap,
+		&i.DiffView,
 		&i.SessionExpiresAt,
 		&i.SessionLastSeenAt,
 	)
@@ -192,7 +195,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.ui_locale, u.editor_view, u.yaml_wrap
+SELECT u.id, u.email, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.ui_locale, u.editor_view, u.yaml_wrap, u.diff_view
 FROM users u
 JOIN identities i ON i.user_id = u.id
 WHERE i.provider = $1 AND i.subject = $2
@@ -216,6 +219,7 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.UiLocale,
 		&i.EditorView,
 		&i.YamlWrap,
+		&i.DiffView,
 	)
 	return i, err
 }
@@ -264,7 +268,7 @@ func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const setUserSettings = `-- name: SetUserSettings :exec
-UPDATE users SET ui_locale = $2, editor_view = $3, yaml_wrap = $4, updated_at = now() WHERE id = $1
+UPDATE users SET ui_locale = $2, editor_view = $3, yaml_wrap = $4, diff_view = $5, updated_at = now() WHERE id = $1
 `
 
 type SetUserSettingsParams struct {
@@ -272,6 +276,7 @@ type SetUserSettingsParams struct {
 	UiLocale   pgtype.Text
 	EditorView string
 	YamlWrap   bool
+	DiffView   string
 }
 
 func (q *Queries) SetUserSettings(ctx context.Context, arg SetUserSettingsParams) error {
@@ -280,6 +285,7 @@ func (q *Queries) SetUserSettings(ctx context.Context, arg SetUserSettingsParams
 		arg.UiLocale,
 		arg.EditorView,
 		arg.YamlWrap,
+		arg.DiffView,
 	)
 	return err
 }

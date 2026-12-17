@@ -7,6 +7,7 @@ import { useT } from '../i18n/i18n'
 import { PHONE, useMedia } from '../ui/media'
 import { hangingIndent } from './hangingIndent'
 import { inkHighlighting } from './highlight'
+import { useDiffView } from './diffLayout'
 import { useWrap } from './wrap'
 
 const readOnly = [
@@ -37,19 +38,21 @@ const side = (label: string, phrases: Record<string, string>) => [
 
 /**
  * Read-only YAML diff; unchanged stretches are collapsed like `git diff`. Side by side,
- * or in one column (deleted lines above the ones that replace them) on a phone. Long lines
- * soft-wrap by the account's word wrap preference, like the editor (see WrapButton).
+ * or in one column (deleted lines above the ones that replace them) by the account's
+ * preference (see DiffViewButton) and always on a phone. Long lines soft-wrap by the
+ * account's word wrap preference, like the editor (see WrapButton).
  */
 export default function DiffView({ before, after }: { before: string; after: string }) {
   const t = useT()
   const [wrap] = useWrap()
+  const [layout] = useDiffView()
   const host = useRef<HTMLDivElement>(null)
   const narrow = useMedia(PHONE)
   const [beforeLabel, afterLabel, diffLabel] = [t.history.before, t.history.after, t.history.diff]
   useEffect(() => {
     const collapseUnchanged = { margin: 3, minSize: 6 }
     const shown = wrap ? [readOnly, EditorView.lineWrapping, hangingIndent] : readOnly
-    if (narrow) {
+    if (narrow || layout === 'unified') {
       const view = new EditorView({
         parent: host.current!,
         doc: after,
@@ -72,6 +75,6 @@ export default function DiffView({ before, after }: { before: string; after: str
       highlightChanges: true,
     })
     return () => view.destroy()
-  }, [before, after, wrap, beforeLabel, afterLabel, diffLabel, narrow, t.editorPhrases])
+  }, [before, after, wrap, layout, beforeLabel, afterLabel, diffLabel, narrow, t.editorPhrases])
   return <div className="diff" ref={host} />
 }

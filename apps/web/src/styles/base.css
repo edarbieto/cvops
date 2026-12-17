@@ -627,6 +627,7 @@ input[type='radio'] {
 .diff-tools {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-1);
   border: 1px solid var(--border);
   border-bottom: 0;
 }

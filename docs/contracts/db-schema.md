@@ -47,6 +47,7 @@ erDiagram
 | ui_locale | text | CHECK in (`en`, `es`) | Interface language chosen on the account page; NULL follows the browser (ADR-012) |
 | editor_view | text | NOT NULL DEFAULT `yaml`, CHECK in (`yaml`, `form`) | The view a CV opens in (account page) |
 | yaml_wrap | boolean | NOT NULL DEFAULT false | Soft-wrap long lines in the YAML editor (account page) |
+| diff_view | text | NOT NULL DEFAULT `split`, CHECK in (`split`, `unified`) | Diffs side by side or in one column (toggle above a diff, account page); phones always use one column |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
 ### identities

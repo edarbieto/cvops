@@ -427,6 +427,7 @@ func (s *Service) HandleMe(w http.ResponseWriter, r *http.Request) {
 		"ui_locale":    uiLocale,
 		"editor_view":  u.EditorView,
 		"yaml_wrap":    u.YAMLWrap,
+		"diff_view":    u.DiffView,
 		"identities":   out,
 	})
 }
@@ -438,9 +439,13 @@ var UILocales = []string{"en", "es"}
 // EditorViews are the views a CV can open in (also the CHECK on users.editor_view).
 var EditorViews = []string{"yaml", "form"}
 
-// HandleUpdateMe: PATCH /api/v1/me {ui_locale?, editor_view?, yaml_wrap?}. Fields left out
-// keep their value; at least one is required. ui_locale is one of UILocales, or null to
-// follow the browser; editor_view one of EditorViews; yaml_wrap a boolean.
+// DiffViews are the ways a diff is shown (also the CHECK on users.diff_view).
+var DiffViews = []string{"split", "unified"}
+
+// HandleUpdateMe: PATCH /api/v1/me {ui_locale?, editor_view?, yaml_wrap?, diff_view?}.
+// Fields left out keep their value; at least one is required. ui_locale is one of
+// UILocales, or null to follow the browser; editor_view one of EditorViews; yaml_wrap a
+// boolean; diff_view one of DiffViews.
 // → 200 with the GET /me body.
 func (s *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	u, _ := UserFrom(r.Context())
@@ -448,11 +453,12 @@ func (s *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) {
 		UILocale   json.RawMessage `json:"ui_locale"`
 		EditorView json.RawMessage `json:"editor_view"`
 		YAMLWrap   json.RawMessage `json:"yaml_wrap"`
+		DiffView   json.RawMessage `json:"diff_view"`
 	}
 	if !httpx.DecodeJSON(w, r, 4<<10, &req) {
 		return
 	}
-	if len(req.UILocale) == 0 && len(req.EditorView) == 0 && len(req.YAMLWrap) == 0 {
+	if len(req.UILocale) == 0 && len(req.EditorView) == 0 && len(req.YAMLWrap) == 0 && len(req.DiffView) == 0 {
 		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "nothing to update")
 		return
 	}
@@ -488,8 +494,16 @@ func (s *Service) HandleUpdateMe(w http.ResponseWriter, r *http.Request) {
 		}
 		u.YAMLWrap = *wrap
 	}
+	if len(req.DiffView) > 0 {
+		var view string
+		if json.Unmarshal(req.DiffView, &view) != nil || !slices.Contains(DiffViews, view) {
+			httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "diff_view must be split or unified")
+			return
+		}
+		u.DiffView = view
+	}
 	if err := s.q.SetUserSettings(r.Context(), dbgen.SetUserSettingsParams{
-		ID: u.ID, UiLocale: text(u.UILocale), EditorView: u.EditorView, YamlWrap: u.YAMLWrap,
+		ID: u.ID, UiLocale: text(u.UILocale), EditorView: u.EditorView, YamlWrap: u.YAMLWrap, DiffView: u.DiffView,
 	}); err != nil {
 		s.internalError(w, r, "set user settings", err)
 		return

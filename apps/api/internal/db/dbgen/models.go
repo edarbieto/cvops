@@ -162,4 +162,5 @@ type User struct {
 	UiLocale    pgtype.Text
 	EditorView  string
 	YamlWrap    bool
+	DiffView    string
 }
