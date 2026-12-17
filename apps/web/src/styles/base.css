@@ -519,10 +519,12 @@ input[type='radio'] {
   border-bottom-color: var(--fg);
 }
 
-/* Tailoring a CV to a job application (TailorPanel). */
-.tailor-panel .cm-mergeView,
-.tailor-panel .cm-editor {
+/* Tailoring a CV to a job application (TailorPanel). The diff scrolls as one block, like
+   in the history: capping each editor would scroll the two sides apart. */
+.tailor-panel .diff {
   max-height: 32rem;
+  overflow: auto;
+  border: 1px solid var(--border);
 }
 .tailor-languages {
   display: flex;
@@ -540,4 +542,23 @@ input[type='radio'] {
 .slow-note {
   display: block;
   margin-top: var(--space-1);
+}
+
+/* Scrollbars: a thin bar in the ink colour (black on light, white on dark), no track. */
+* {
+  scrollbar-color: var(--fg) transparent;
+  scrollbar-width: thin;
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--fg);
+  }
 }
