@@ -18,11 +18,13 @@ import {
   discardDraft,
   getCv,
   getDraft,
+  deleteVersion,
   restoreVersion,
   saveDraft,
   updateCv,
   type Cv,
   type Draft,
+  type Version,
 } from './api'
 import ExportMenu from './ExportMenu'
 import HistoryPanel from './HistoryPanel'
@@ -264,6 +266,38 @@ export default function CvPage({ id }: { id: string }) {
     })
     if (!ok) return
     void replaceDraft(() => restoreVersion(cv.id, n, revision.current), t.editor.restored(n))
+  }
+
+  async function onDeleteVersion(v: Version) {
+    if (!cv) return
+    const linked = (v.applications ?? 0) + (v.share_links ?? 0) > 0
+    const ok = await dialog.confirm({
+      title: t.editor.deleteVersionTitle(v.number),
+      body: (
+        <>
+          <p>{t.editor.deleteVersionBody(v.number)}</p>
+          {!!v.applications && <p>{t.editor.deleteVersionApplications(v.applications)}</p>}
+          {!!v.share_links && <p>{t.editor.deleteVersionLinks(v.share_links)}</p>}
+        </>
+      ),
+      confirmLabel: t.editor.deleteVersionConfirm(v.number),
+      danger: true,
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      // Unlinks only what the dialog listed: a link made since is VERSION_IN_USE.
+      await deleteVersion(cv.id, v.number, linked)
+      const [c, d] = await Promise.all([getCv(cv.id), getDraft(cv.id)])
+      setCv(c)
+      setBase({ version: d.base_version, dirty: d.dirty })
+      toast({ title: t.editor.versionDeleted(v.number) })
+    } catch (err) {
+      toast({ kind: 'error', title: errorText(t, err) })
+    } finally {
+      setHistoryKey((k) => k + 1)
+      setBusy(false)
+    }
   }
 
   async function onDiscard() {
@@ -554,6 +588,7 @@ export default function CvPage({ id }: { id: string }) {
                 refreshKey={historyKey}
                 draftSaved={state === 'saved'}
                 onRestore={onRestore}
+                onDelete={onDeleteVersion}
               />
             </div>
           )}

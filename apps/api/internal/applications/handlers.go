@@ -245,7 +245,9 @@ func (h *Handlers) apply(w http.ResponseWriter, r *http.Request, cur fields, cur
 	} else if !h.ownsCV(w, r, next.CvID) {
 		return next, false
 	}
-	if next.Status != "saved" && !next.VersionID.Valid {
+	// An application whose version was deleted may stay past saved without one.
+	versionDeleted := cur.Status != "" && cur.Status != "saved" && !cur.VersionID.Valid
+	if next.Status != "saved" && !next.VersionID.Valid && !versionDeleted {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "VERSION_REQUIRED", "pick the CV version and locale sent before moving past saved")
 		return next, false
 	}

@@ -76,6 +76,25 @@ func (q *Queries) CreateVersionContent(ctx context.Context, arg CreateVersionCon
 	return err
 }
 
+const deleteVersion = `-- name: DeleteVersion :exec
+DELETE FROM cv_versions WHERE id = $1
+`
+
+// Its contents go with it; a draft based on it is rebased by the caller.
+func (q *Queries) DeleteVersion(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteVersion, id)
+	return err
+}
+
+const deleteVersionShareLinks = `-- name: DeleteVersionShareLinks :exec
+DELETE FROM share_links WHERE cv_version_id = $1::uuid
+`
+
+func (q *Queries) DeleteVersionShareLinks(ctx context.Context, versionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteVersionShareLinks, versionID)
+	return err
+}
+
 const getVersion = `-- name: GetVersion :one
 SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
        (SELECT jsonb_agg(jsonb_build_object(
@@ -177,6 +196,17 @@ func (q *Queries) GetVersionContentByID(ctx context.Context, arg GetVersionConte
 	return content, err
 }
 
+const latestVersionID = `-- name: LatestVersionID :one
+SELECT id FROM cv_versions WHERE cv_id = $1 ORDER BY number DESC LIMIT 1
+`
+
+func (q *Queries) LatestVersionID(ctx context.Context, cvID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, latestVersionID, cvID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listVersions = `-- name: ListVersions :many
 SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
        (SELECT jsonb_agg(jsonb_build_object(
@@ -190,7 +220,8 @@ SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version,
         JOIN cvs c ON c.id = v.cv_id
         LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = c.primary_locale
         WHERE vc.version_id = v.id)::jsonb AS locales,
-       (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications
+       (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications,
+       (SELECT count(*) FROM share_links s WHERE s.cv_version_id = v.id)::int AS share_links
 FROM cv_versions v
 WHERE v.cv_id = $1
 ORDER BY v.number DESC
@@ -206,6 +237,7 @@ type ListVersionsRow struct {
 	CreatedAt       time.Time
 	Locales         []byte
 	Applications    int32
+	ShareLinks      int32
 }
 
 // locales: the base content first, then the translations. same_as_draft (base only): the
@@ -231,6 +263,7 @@ func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersi
 			&i.CreatedAt,
 			&i.Locales,
 			&i.Applications,
+			&i.ShareLinks,
 		); err != nil {
 			return nil, err
 		}
@@ -284,14 +317,16 @@ func (q *Queries) LockDraft(ctx context.Context, arg LockDraftParams) (LockDraft
 }
 
 const nextVersionNumber = `-- name: NextVersionNumber :one
-SELECT (coalesce(max(number), 0) + 1)::int FROM cv_versions WHERE cv_id = $1
+UPDATE cvs SET last_version_number = last_version_number + 1 WHERE id = $1
+RETURNING last_version_number
 `
 
-func (q *Queries) NextVersionNumber(ctx context.Context, cvID uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, nextVersionNumber, cvID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
+// Numbers are never reused, even after a version is deleted (00015).
+func (q *Queries) NextVersionNumber(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, nextVersionNumber, id)
+	var last_version_number int32
+	err := row.Scan(&last_version_number)
+	return last_version_number, err
 }
 
 const replaceDraftContent = `-- name: ReplaceDraftContent :one
@@ -326,4 +361,31 @@ type SetDraftBaseParams struct {
 func (q *Queries) SetDraftBase(ctx context.Context, arg SetDraftBaseParams) error {
 	_, err := q.db.Exec(ctx, setDraftBase, arg.BaseVersionID, arg.CvID)
 	return err
+}
+
+const unlinkVersionApplications = `-- name: UnlinkVersionApplications :exec
+UPDATE job_descriptions SET cv_version_id = NULL, locale = NULL, updated_at = now()
+WHERE cv_version_id = $1::uuid
+`
+
+func (q *Queries) UnlinkVersionApplications(ctx context.Context, versionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, unlinkVersionApplications, versionID)
+	return err
+}
+
+const versionUsage = `-- name: VersionUsage :one
+SELECT (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = $1::uuid)::int AS applications,
+       (SELECT count(*) FROM share_links s WHERE s.cv_version_id = $1::uuid)::int AS share_links
+`
+
+type VersionUsageRow struct {
+	Applications int32
+	ShareLinks   int32
+}
+
+func (q *Queries) VersionUsage(ctx context.Context, versionID uuid.UUID) (VersionUsageRow, error) {
+	row := q.db.QueryRow(ctx, versionUsage, versionID)
+	var i VersionUsageRow
+	err := row.Scan(&i.Applications, &i.ShareLinks)
+	return i, err
 }

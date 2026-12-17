@@ -432,7 +432,10 @@ export default function Applications() {
                   </a>
                   <div className="sent-with">
                     {j.version === null ? (
-                      <span className="muted small">{t.applications.notSentShort}</span>
+                      <span className="muted small">
+                        {/* Past "saved" without a version: the version it was sent with was deleted. */}
+                        {j.status === 'saved' ? t.applications.notSentShort : t.applications.versionDeleted}
+                      </span>
                     ) : (
                       <>
                         <span className="tag">v{j.version}</span>

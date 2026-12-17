@@ -6,6 +6,7 @@ import {
   ClockCounterClockwise,
   GitDiff,
   Translate,
+  Trash,
   WarningCircle,
 } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
@@ -30,6 +31,7 @@ type Props = {
   /** False while edits are not autosaved yet; same_as_draft compares the saved draft. */
   draftSaved: boolean
   onRestore: (n: number) => void
+  onDelete: (v: Version) => void
 }
 
 type Side = number | 'draft'
@@ -92,7 +94,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
   )
 }
 
-export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore }: Props) {
+export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore, onDelete }: Props) {
   const t = useT()
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -104,7 +106,10 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
     listVersions(cvId).then(
       (items) => {
         setVersions(items)
-        setLeft((l) => l ?? items[0]?.number ?? null)
+        // A deleted version leaves the comparison.
+        const kept = (s: Side | null) => s === 'draft' || items.some((v) => v.number === s)
+        setLeft((l) => (kept(l) ? l : (items[0]?.number ?? null)))
+        setRight((r) => (kept(r) ? r : 'draft'))
       },
       (e) => setError(errorText(t, e)),
     )
@@ -182,6 +187,9 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                 <span className="tool-label">{t.history.restore}</span>
               </button>
             )}
+            <button type="button" className="ghost sm" onClick={() => onDelete(v)} title={t.history.deleteTitle} aria-label={t.history.deleteTitle}>
+              <Trash size={14} />
+            </button>
           </li>
         ))}
       </ol>

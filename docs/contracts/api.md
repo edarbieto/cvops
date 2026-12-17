@@ -77,9 +77,10 @@ A CV has one draft, in its base language (ADR-006).
 | GET | /api/v1/cvs/{cvId}/draft | `Draft` | owner |
 | PUT | /api/v1/cvs/{cvId}/draft | Autosave `{content, if_revision}` → `Draft`; `409 DRAFT_CONFLICT` with `details.revision` when stale | owner |
 | DELETE | /api/v1/cvs/{cvId}/draft?if_revision=N | Discard draft: reset to its base version → `Draft` | owner |
-| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, `locales[]`: the base content first, then the translations, each `{locale, origin, translation_status, revision, updated_at}` and, for the base, `same_as_draft`, true when the saved draft equals it; `applications`: job descriptions sent with that version) | owner |
+| GET | /api/v1/cvs/{cvId}/versions | List versions (number, message, committed_locale, `locales[]`: the base content first, then the translations, each `{locale, origin, translation_status, revision, updated_at}` and, for the base, `same_as_draft`, true when the saved draft equals it; `applications`: job descriptions sent with that version; `share_links`: share links pinned to it) | owner |
 | POST | /api/v1/cvs/{cvId}/versions | Save version from the draft `{message, if_revision}` → `201 {number, revision}`; the draft must be valid (`422 CV_INVALID`) and changed (`409 VERSION_NOTHING_TO_SAVE`). The version holds the formatted text, and the draft takes it too: `revision` is the draft's after that (the same as `if_revision` when the text was already formatted). A draft that differs from its version only in layout is `409 VERSION_NOTHING_TO_SAVE` with `details.revision`: the draft took the formatted text and is no longer dirty. The version holds only the base content; nothing is translated | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n} | Version metadata + `locales[]` as in the list | owner |
+| DELETE | /api/v1/cvs/{cvId}/versions/{n} | `?force=true` → `204`: deletes the version and its translations. Job applications sent with it keep their status and job description and lose the link (`version` and `locale` become `null`); share links pinned to it are deleted. Without `force=true`, either is `409 VERSION_IN_USE` with `details.applications` and `details.share_links`, for the client to confirm. A draft based on it is rebased on the newest version left (none: no base). Numbers are not reused | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `Translation` with `content` (the base or one translation); `404 VERSION_NOT_FOUND` when the version has no content in that language, `409 CONTENT_PENDING` while a machine translation is pending or failed | owner |
 | POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy the version's base content into the draft `{if_revision}` → `Draft`; the base stays the latest version, so the restore is an unsaved change | owner |
 
@@ -312,6 +313,7 @@ ends. A failed tailoring's `tasks.error` starts with `TAILOR_SOURCE_NOT_FOUND:`,
 | 409 | NO_BASE_VERSION | Discard requested before the first version |
 | 409 | CONTENT_PENDING | A machine translation has no content yet (pending or failed) |
 | 409 | TRANSLATION_EXISTS, TRANSLATION_PENDING, TRANSLATION_CONFLICT, TRANSLATION_IN_USE | See Translations |
+| 409 | VERSION_IN_USE | See `DELETE /cvs/{cvId}/versions/{n}` |
 | 409 | TRANSLATION_DISABLED | Machine translation on an instance with `TRANSLATION_PROVIDER=none` |
 | 413 | CONTENT_TOO_LARGE | YAML exceeds 256 KB |
 | 422 | CV_INVALID | rendercv validation failed; `details.diagnostics[]` |

@@ -84,6 +84,7 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 		"GET /api/v1/cvs/{cvId}/versions":                              h.listVersions,
 		"POST /api/v1/cvs/{cvId}/versions":                             h.createVersion,
 		"GET /api/v1/cvs/{cvId}/versions/{n}":                          h.getVersion,
+		"DELETE /api/v1/cvs/{cvId}/versions/{n}":                       h.deleteVersion,
 		"GET /api/v1/cvs/{cvId}/versions/{n}/content/{locale}":         h.getVersionContent,
 		"POST /api/v1/cvs/{cvId}/versions/{n}/restore":                 h.restoreVersion,
 		"POST /api/v1/cvs/{cvId}/versions/{n}/translations":            h.createTranslation,

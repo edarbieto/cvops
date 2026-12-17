@@ -248,6 +248,8 @@ export type Version = {
   })[]
   /** Job descriptions sent with this version (list only). */
   applications?: number
+  /** Share links pinned to it (list only). */
+  share_links?: number
 }
 
 export const getVersion = (id: string, n: number) => request<Version>('GET', `/cvs/${id}/versions/${n}`)
@@ -297,6 +299,10 @@ export const saveTranslation = (id: string, n: number, locale: string, content: 
 /** Throws TRANSLATION_IN_USE (details.applications, details.share_links). */
 export const deleteTranslation = (id: string, n: number, locale: string) =>
   request<void>('DELETE', `${translationsPath(id, n)}/${encodeURIComponent(locale)}`)
+/** Deletes a version; `force` unlinks its job applications and deletes its share links,
+ * else either is VERSION_IN_USE (details.applications, details.share_links). */
+export const deleteVersion = (id: string, n: number, force: boolean) =>
+  request<void>('DELETE', `/cvs/${id}/versions/${n}${force ? '?force=true' : ''}`)
 export const restoreVersion = (id: string, n: number, ifRevision: number) =>
   request<Draft>('POST', `/cvs/${id}/versions/${n}/restore`, { if_revision: ifRevision })
 export const discardDraft = (id: string, ifRevision: number) =>

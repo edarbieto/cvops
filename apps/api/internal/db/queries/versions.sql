@@ -9,7 +9,9 @@ WHERE d.cv_id = @cv_id AND d.locale = c.primary_locale AND c.user_id = @user_id
 FOR UPDATE OF d;
 
 -- name: NextVersionNumber :one
-SELECT (coalesce(max(number), 0) + 1)::int FROM cv_versions WHERE cv_id = $1;
+-- Numbers are never reused, even after a version is deleted (00015).
+UPDATE cvs SET last_version_number = last_version_number + 1 WHERE id = $1
+RETURNING last_version_number;
 
 -- name: CreateVersion :one
 INSERT INTO cv_versions (id, cv_id, number, message, committed_locale, engine_version)
@@ -50,7 +52,8 @@ SELECT v.*,
         JOIN cvs c ON c.id = v.cv_id
         LEFT JOIN cv_drafts d ON d.cv_id = v.cv_id AND d.locale = c.primary_locale
         WHERE vc.version_id = v.id)::jsonb AS locales,
-       (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications
+       (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = v.id)::int AS applications,
+       (SELECT count(*) FROM share_links s WHERE s.cv_version_id = v.id)::int AS share_links
 FROM cv_versions v
 WHERE v.cv_id = $1
 ORDER BY v.number DESC;
@@ -74,3 +77,21 @@ FROM cv_versions v
 JOIN cvs c ON c.id = v.cv_id
 JOIN cv_version_contents vc ON vc.version_id = v.id
 WHERE v.cv_id = @cv_id AND v.number = @number AND vc.locale = @locale;
+
+-- name: VersionUsage :one
+SELECT (SELECT count(*) FROM job_descriptions j WHERE j.cv_version_id = @version_id::uuid)::int AS applications,
+       (SELECT count(*) FROM share_links s WHERE s.cv_version_id = @version_id::uuid)::int AS share_links;
+
+-- name: UnlinkVersionApplications :exec
+UPDATE job_descriptions SET cv_version_id = NULL, locale = NULL, updated_at = now()
+WHERE cv_version_id = @version_id::uuid;
+
+-- name: DeleteVersionShareLinks :exec
+DELETE FROM share_links WHERE cv_version_id = @version_id::uuid;
+
+-- name: DeleteVersion :exec
+-- Its contents go with it; a draft based on it is rebased by the caller.
+DELETE FROM cv_versions WHERE id = @id;
+
+-- name: LatestVersionID :one
+SELECT id FROM cv_versions WHERE cv_id = @cv_id ORDER BY number DESC LIMIT 1;

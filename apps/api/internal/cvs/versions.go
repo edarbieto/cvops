@@ -29,6 +29,7 @@ type versionJSON struct {
 	CreatedAt       time.Time       `json:"created_at"`
 	Locales         json.RawMessage `json:"locales"`
 	Applications    *int32          `json:"applications,omitempty"` // job descriptions sent with it; list only
+	ShareLinks      *int32          `json:"share_links,omitempty"`  // share links pinned to it; list only
 }
 
 // errRequestHandled aborts a transaction after the handler already wrote a response.
@@ -238,7 +239,7 @@ func (h *Handlers) listVersions(w http.ResponseWriter, r *http.Request) {
 		out = append(out, versionJSON{
 			Number: v.Number, Message: v.Message, CommittedLocale: v.CommittedLocale,
 			EngineVersion: v.EngineVersion, CreatedAt: v.CreatedAt, Locales: v.Locales,
-			Applications: &v.Applications,
+			Applications: &v.Applications, ShareLinks: &v.ShareLinks,
 		})
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
@@ -332,6 +333,80 @@ func (h *Handlers) restoreVersion(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		h.respondDraft(w, r, cvID)
 	}
+}
+
+// deleteVersion: DELETE /cvs/{cvId}/versions/{n}?force=true
+// Deletes a version with its translations. Job applications sent with it keep their status
+// and job description but lose the link, and share links pinned to it are deleted: without
+// force=true either is 409 VERSION_IN_USE with the counts, for the client to confirm. A
+// draft based on it is rebased on the newest version left. Numbers are not reused.
+func (h *Handlers) deleteVersion(w http.ResponseWriter, r *http.Request) {
+	cvID, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	n, ok := versionNumber(w, r)
+	if !ok {
+		return
+	}
+	force := r.URL.Query().Get("force") == "true"
+	err := pgx.BeginFunc(r.Context(), h.pool, func(tx pgx.Tx) error {
+		q := h.q.WithTx(tx)
+		// Serializes with saves, restores and discards; also checks the owner.
+		d, err := q.LockDraft(r.Context(), dbgen.LockDraftParams{CvID: cvID, UserID: userID(r)})
+		if errors.Is(err, pgx.ErrNoRows) {
+			cvNotFound(w)
+			return errRequestHandled
+		} else if err != nil {
+			return err
+		}
+		v, err := q.GetVersion(r.Context(), dbgen.GetVersionParams{CvID: cvID, Number: n})
+		if errors.Is(err, pgx.ErrNoRows) {
+			versionNotFound(w)
+			return errRequestHandled
+		} else if err != nil {
+			return err
+		}
+		usage, err := q.VersionUsage(r.Context(), v.ID)
+		if err != nil {
+			return err
+		}
+		if (usage.Applications > 0 || usage.ShareLinks > 0) && !force {
+			httpx.WriteErrorDetails(w, http.StatusConflict, "VERSION_IN_USE",
+				"job applications or share links use this version", map[string]any{
+					"applications": usage.Applications, "share_links": usage.ShareLinks,
+				})
+			return errRequestHandled
+		}
+		if err := q.UnlinkVersionApplications(r.Context(), v.ID); err != nil {
+			return err
+		}
+		if err := q.DeleteVersionShareLinks(r.Context(), v.ID); err != nil {
+			return err
+		}
+		if err := q.DeleteVersion(r.Context(), v.ID); err != nil {
+			return err
+		}
+		if d.BaseVersionID.Valid && d.BaseVersionID.Bytes == v.ID {
+			base := pgtype.UUID{}
+			if latest, err := q.LatestVersionID(r.Context(), cvID); err == nil {
+				base = pgtype.UUID{Bytes: latest, Valid: true}
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{BaseVersionID: base, CvID: cvID}); err != nil {
+				return err
+			}
+		}
+		return q.TouchCV(r.Context(), cvID)
+	})
+	if errors.Is(err, errRequestHandled) {
+		return
+	} else if err != nil {
+		h.internalError(w, r, "delete version", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // discardDraft: DELETE /cvs/{cvId}/draft?if_revision=N

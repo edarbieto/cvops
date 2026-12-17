@@ -81,6 +81,7 @@ erDiagram
 | title | text | NOT NULL | |
 | primary_locale | text | NOT NULL, CHECK in (`en`,`es`,`de`,`fr`,`pt`,`it`) | Base language: the draft's and every version's base content |
 | archived_at | timestamptz | | |
+| last_version_number | int | NOT NULL DEFAULT 0 | Last version number given; numbers of deleted versions are not reused |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
 ### cv_drafts
@@ -109,13 +110,13 @@ The language the CV's draft references; written once, with the draft.
 
 ### cv_versions
 
-Immutable.
+Immutable; a version can be deleted, never changed.
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | id | uuid | PK | |
 | cv_id | uuid | FK cvs ON DELETE CASCADE | |
-| number | int | NOT NULL, UNIQUE (cv_id, number) | Monotonic per CV, from 1 |
+| number | int | NOT NULL, UNIQUE (cv_id, number) | Monotonic per CV, from 1, from `cvs.last_version_number`; gaps where versions were deleted |
 | message | text | NOT NULL | Commit message |
 | committed_locale | text | NOT NULL | The base language when the version was saved |
 | engine_version | text | NOT NULL | Pinned rendercv version that validated it |
@@ -145,7 +146,7 @@ A version's base content and its translations (ADR-007).
 | id | uuid | PK | |
 | user_id | uuid | FK users ON DELETE CASCADE | |
 | cv_id | uuid | FK cvs ON DELETE CASCADE, indexed | The CV it belongs to, also before a version is picked |
-| cv_version_id | uuid | FK cv_versions (NO ACTION), indexed | Exact version sent; NULL only while `saved` |
+| cv_version_id | uuid | FK cv_versions (NO ACTION), indexed | Exact version sent; NULL while `saved`, or once that version was deleted |
 | locale | text | NULL together with `cv_version_id` | Language sent |
 | company | text | NOT NULL | |
 | title | text | NOT NULL | |
@@ -155,12 +156,12 @@ A version's base content and its translations (ADR-007).
 | status_changed_at | timestamptz | NOT NULL | Index (user_id, status_changed_at DESC) |
 | notes | text | | |
 | created_at, updated_at | timestamptz | NOT NULL | |
-| | | CHECK (status = 'saved' OR cv_version_id IS NOT NULL) | |
 
 Deleting a CV cascades to its job descriptions and its versions in the same statement. The
 version foreign key is NO ACTION, checked at the end of the statement, so that cascade
-succeeds. Deleting a version on its own, which nothing does yet, is refused while a job
-description points at it.
+succeeds. Deleting a version on its own first unlinks the job descriptions sent with it
+(they keep their status and description); the API still requires a version to move a saved
+one past `saved` (until 00015 a CHECK required it for every status but `saved`).
 
 ### share_links
 

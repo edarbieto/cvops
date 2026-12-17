@@ -118,6 +118,7 @@ func TestVersionsAreIsolatedBetweenUsers(t *testing.T) {
 		{"POST", base + "/versions", `{"message":"m","if_revision":1}`},
 		{"POST", base + "/versions/1/restore", `{"if_revision":1}`},
 		{"DELETE", base + "/draft?if_revision=1", ""},
+		{"DELETE", base + "/versions/1?force=true", ""},
 	} {
 		if rec := hs.api(req[0], req[1], req[2]); rec.Code != http.StatusNotFound {
 			t.Errorf("%s %s = %d %s", req[0], req[1], rec.Code, rec.Body)

@@ -17,7 +17,7 @@ const createCV = `-- name: CreateCV :one
 
 INSERT INTO cvs (id, user_id, title, primary_locale)
 VALUES ($1, $2, $3, $4)
-RETURNING id, user_id, title, primary_locale, archived_at, created_at, updated_at
+RETURNING id, user_id, title, primary_locale, archived_at, created_at, updated_at, last_version_number
 `
 
 type CreateCVParams struct {
@@ -44,6 +44,7 @@ func (q *Queries) CreateCV(ctx context.Context, arg CreateCVParams) (Cv, error) 
 		&i.ArchivedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastVersionNumber,
 	)
 	return i, err
 }
@@ -97,7 +98,7 @@ func (q *Queries) DeleteCV(ctx context.Context, arg DeleteCVParams) (int64, erro
 }
 
 const getCV = `-- name: GetCV :one
-SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at,
+SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at, c.last_version_number,
        -- The base language first, then every language some version has content in.
        array_prepend(c.primary_locale, coalesce(
            (SELECT array_agg(DISTINCT vc.locale ORDER BY vc.locale)
@@ -115,15 +116,16 @@ type GetCVParams struct {
 }
 
 type GetCVRow struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Title         string
-	PrimaryLocale string
-	ArchivedAt    pgtype.Timestamptz
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Locales       []string
-	LatestVersion int32
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	Title             string
+	PrimaryLocale     string
+	ArchivedAt        pgtype.Timestamptz
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	LastVersionNumber int32
+	Locales           []string
+	LatestVersion     int32
 }
 
 func (q *Queries) GetCV(ctx context.Context, arg GetCVParams) (GetCVRow, error) {
@@ -137,6 +139,7 @@ func (q *Queries) GetCV(ctx context.Context, arg GetCVParams) (GetCVRow, error) 
 		&i.ArchivedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastVersionNumber,
 		&i.Locales,
 		&i.LatestVersion,
 	)
@@ -188,7 +191,7 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (GetDraftRow
 }
 
 const listCVs = `-- name: ListCVs :many
-SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at,
+SELECT c.id, c.user_id, c.title, c.primary_locale, c.archived_at, c.created_at, c.updated_at, c.last_version_number,
        -- The base language first, then every language some version has content in.
        array_prepend(c.primary_locale, coalesce(
            (SELECT array_agg(DISTINCT vc.locale ORDER BY vc.locale)
@@ -202,15 +205,16 @@ ORDER BY c.archived_at IS NOT NULL, c.updated_at DESC
 `
 
 type ListCVsRow struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Title         string
-	PrimaryLocale string
-	ArchivedAt    pgtype.Timestamptz
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	Locales       []string
-	LatestVersion int32
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	Title             string
+	PrimaryLocale     string
+	ArchivedAt        pgtype.Timestamptz
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	LastVersionNumber int32
+	Locales           []string
+	LatestVersion     int32
 }
 
 func (q *Queries) ListCVs(ctx context.Context, userID uuid.UUID) ([]ListCVsRow, error) {
@@ -230,6 +234,7 @@ func (q *Queries) ListCVs(ctx context.Context, userID uuid.UUID) ([]ListCVsRow, 
 			&i.ArchivedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.LastVersionNumber,
 			&i.Locales,
 			&i.LatestVersion,
 		); err != nil {
@@ -296,7 +301,7 @@ SET title       = coalesce($1, title),
                        ELSE NULL END,
     updated_at  = now()
 WHERE id = $3 AND user_id = $4
-RETURNING id, user_id, title, primary_locale, archived_at, created_at, updated_at
+RETURNING id, user_id, title, primary_locale, archived_at, created_at, updated_at, last_version_number
 `
 
 type UpdateCVParams struct {
@@ -322,6 +327,7 @@ func (q *Queries) UpdateCV(ctx context.Context, arg UpdateCVParams) (Cv, error) 
 		&i.ArchivedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastVersionNumber,
 	)
 	return i, err
 }

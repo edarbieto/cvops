@@ -25,13 +25,14 @@ type Artifact struct {
 }
 
 type Cv struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Title         string
-	PrimaryLocale string
-	ArchivedAt    pgtype.Timestamptz
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	Title             string
+	PrimaryLocale     string
+	ArchivedAt        pgtype.Timestamptz
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	LastVersionNumber int32
 }
 
 type CvDraft struct {

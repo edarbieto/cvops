@@ -43,7 +43,11 @@ Chosen option: **A**.
   item it changed (using the `yaml` library's source ranges), and every other character
   stays byte for byte.
 - Versions are immutable. Each records the `engine_version` (pinned rendercv version) that
-  validated it, to handle upstream schema changes.
+  validated it, to handle upstream schema changes. A version can be deleted, never
+  changed (2026-12-17): to correct one, restore it, edit and save a new version, then
+  delete the old one. Its job applications keep their status and job description but
+  lose the link (after the user confirms), share links pinned to it are deleted, and its
+  number is never given again.
 - **Diff** is computed client-side with `@codemirror/merge` (unified and side-by-side),
   between any two versions (base content or the same translation), or between the draft
   and its base version.
