@@ -24,6 +24,9 @@ import TailorPanel from './TailorPanel'
 import { useDialog } from './ui/dialogs'
 import Menu from './ui/Menu'
 
+/** The shortest job description the API tailors to (DESCRIPTION_REQUIRED). */
+const MIN_DESCRIPTION = 80
+
 /** Errors worded for this page; the rest come from the shared catalogue. */
 function message(t: Messages, err: unknown) {
   if (err instanceof ApiError && err.code === 'TITLE_INVALID') return t.applications.titleInvalid
@@ -284,6 +287,24 @@ export default function Applications() {
     }
   }
 
+  /** Tailoring needs the version sent and the offer's text: when one is missing, the
+   * application opens for editing and says what to add. */
+  function startTailoring(j: JobDescription) {
+    setError(null)
+    const missing =
+      j.version === null
+        ? t.tailor.needsVersion
+        : (j.description?.trim().length ?? 0) < MIN_DESCRIPTION
+          ? t.errors.DESCRIPTION_REQUIRED
+          : null
+    if (missing) {
+      setFormError(missing)
+      setEditing({ id: j.id, draft: toDraft(j) })
+      return
+    }
+    setTailoring(j)
+  }
+
   async function remove(j: JobDescription) {
     const ok = await dialog.confirm({
       title: t.applications.deleteTitle(j.company),
@@ -464,9 +485,8 @@ export default function Applications() {
                             {
                               label: t.applications.tailorItem,
                               icon: <Sparkle size={16} />,
-                              // Needs the version sent and the offer's text.
-                              disabled: tailoring !== null || j.version === null || (j.description?.trim().length ?? 0) < 80,
-                              onSelect: () => setTailoring(j),
+                              disabled: tailoring !== null || editing !== null,
+                              onSelect: () => startTailoring(j),
                             },
                           ]
                         : []),

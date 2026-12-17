@@ -605,6 +605,7 @@ const en = {
     save: 'Save as new version',
     saved: (n: number) => `Saved as version ${n}`,
     translating: (n: number) => f.plural(n, { one: 'Its translation is on the way.', other: 'Its # translations are on the way.' }),
+    needsVersion: 'Pick the CV version to tailor: the one you sent or will send.',
     draftDirty: 'The CV has unsaved changes in its draft. Save them as a version or discard them, then save this again.',
   },
 

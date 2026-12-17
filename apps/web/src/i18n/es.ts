@@ -598,6 +598,7 @@ const es: Messages = {
     save: 'Guardar como nueva versión',
     saved: (n: number) => `Guardado como versión ${n}`,
     translating: (n: number) => f.plural(n, { one: 'Su traducción está en camino.', other: 'Sus # traducciones están en camino.' }),
+    needsVersion: 'Elige la versión del CV a adaptar: la que enviaste o vas a enviar.',
     draftDirty: 'El CV tiene cambios sin guardar en su borrador. Guárdalos como versión o descártalos y vuelve a guardar esto.',
   },
 
