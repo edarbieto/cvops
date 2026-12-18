@@ -2,7 +2,7 @@
 
 > Source of truth for the public API surface. During the MVP this file is the spec;
 > an OpenAPI 3.1 document is planned post-MVP.
-> Status: v1 (M0) — Last updated: 2026-12-01
+> Status: v2 — Last updated: 2026-12-17
 
 ## Conventions
 

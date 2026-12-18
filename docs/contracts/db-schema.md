@@ -1,7 +1,7 @@
 # Database Schema — CVOps
 
 > Source of truth for tables/columns. Migrations only additive during MVP.
-> Status: v1 (M0) — Last updated: 2026-12-01
+> Status: v2 — Last updated: 2026-12-17
 
 ## Conventions
 
@@ -230,7 +230,8 @@ table and the columns `cv_version_contents.leaf_origins` and `needs_review`.
 
 ## Migrations policy (MVP)
 
-- Additive only (new columns = NULL or DEFAULT).
+- Additive only (new columns = NULL or DEFAULT). A constraint may be relaxed (00015 dropped
+  a CHECK so a job application can outlive its version), never tightened on existing data.
 - Never drop tables, columns or indexes in MVP: what the app stops using stays in place,
   unread (see "Unused objects").
 - Every schema change lands with its migration file in the same commit, together with the

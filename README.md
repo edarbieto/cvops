@@ -13,7 +13,7 @@ Built on the open-source [rendercv](https://github.com/rendercv/rendercv) engine
 
 - **Editor with live preview**: YAML with completion and checks, or a form, rendered as
   you type in the browser
-- **Versions** with messages, side-by-side or one-column diffs, restore, and an
+- **Versions** with messages, side-by-side or one-column diffs, restore, delete, and an
   auto-saved draft
 - **Translations** of each saved version, by machine on request or by hand, edited freely
   and kept apart from the base

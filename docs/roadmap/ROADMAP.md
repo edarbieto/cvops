@@ -2,7 +2,7 @@
 
 > Milestones toward a self-hostable MVP used daily by the maintainer.
 > Built in fast, vertical slices; milestones are gated by a demo, not by dates.
-> Status: v9 — Last updated: 2026-12-16
+> Status: v10 — Last updated: 2026-12-18
 
 ## Working agreement
 
@@ -29,12 +29,10 @@ UI decisions.
 | **M4.0** | Web app design & style: one visual language, in-app dialogs and notifications | ✅ Done |
 | **M4.1** | Web app i18n: the interface in English and Spanish, switchable | ✅ Done |
 | **M4.2** | Mobile & PWA: the signed-in app usable on phones, on the home screen, online only | ✅ Done |
-| **M4.3** | Locales & launch: translations of saved versions, self-host package | Next |
+| **M4.3** | Locales & launch: translations of saved versions, self-host package | In progress |
 
 **Later (post-MVP):** Microsoft login · more translation providers (DeepL, LibreTranslate) · application
-status timeline · cover letter per application · S3-compatible storage · multi-arch images ·
-delete a single version (no renumbering, numbers never reused, `409` while an application or
-share link uses it; amends ADR-006).
+status timeline · cover letter per application · S3-compatible storage · multi-arch images.
 
 ---
 
@@ -200,14 +198,16 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY` (scripts: `deploy/load/`). 4 cores: no errors at 100 visitors + 50 signed-in users (server time ~3 ms, visitors bound by bandwidth); previews were capped at one core by a single engine process, so `engine-http` now runs `ENGINE_HTTP_WORKERS=2` (+55% throughput); exports ~0.6 s each with `WORKER_CONCURRENCY=2`, kept
 - [ ] Maintainer's real CV in EN + ES
 - [x] README with screenshots (of a fictional person's CV, in `docs/images/`)
+- [x] The server formats CV YAML on save (drafts, versions, translations, imports and tailorings); the browser never does (ADR-006)
+- [x] Delete a single version, pulled forward from Later: numbers never reused, `409 VERSION_IN_USE` until the user confirms; job applications keep their status and lose the link, pinned share links are deleted (amends ADR-006)
 
 **Done when:** a clean VPS runs CVOps from the guide in under 10 minutes, and the
 maintainer's EN/ES CV and applications live in it.
 
-## After the MVP — AI assistance (to be planned in its own session)
+## After the MVP — AI assistance
 
-Ideas agreed with the maintainer, not designed yet. They share one decision: which model
-serves them and who pays for it.
+Agreed with the maintainer and built ahead of 1.0 alongside the launch work. They share one
+decision: which model serves them and who pays for it.
 
 - [x] Model and provider: DeepSeek V4.1 Flash through OpenRouter with zero data retention,
       reasoning off, prepaid credit; still any OpenAI-compatible endpoint for self-hosters

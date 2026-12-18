@@ -1,6 +1,6 @@
 # Architecture — CVOps
 
-> Status: v1 (M0) — Last updated: 2026-11-30
+> Status: v2 — Last updated: 2026-12-18
 
 CVOps is a self-hosted CV editor built on the open-source
 [rendercv](https://github.com/rendercv/rendercv) engine (MIT). It adds database-backed
@@ -15,7 +15,7 @@ flowchart LR
   viewer([Public viewer]) -->|opens share link| cvops
   admin([Instance operator]) -->|docker compose, .env| cvops
   cvops -->|OIDC / OAuth2 login| idp[Google / GitHub]
-  cvops -->|translate text segments| tr[Inference server<br/>OpenAI-compatible LLM, run outside cvops]
+  cvops -->|translate, import, tailor| tr[Inference server<br/>OpenAI-compatible LLM, run outside cvops]
 ```
 
 ## C4 Level 2 — Containers
@@ -29,7 +29,7 @@ flowchart LR
   subgraph instance[CVOps instance · docker compose]
     api[api · Go<br/>auth, sessions, REST, SSE,<br/>preview proxy, serves SPA]
     eh[engine-http · Python/FastAPI<br/>YAML → Typst, validate, schema]
-    ew[engine-worker · Python<br/>export + translate tasks]
+    ew[engine-worker · Python<br/>export, translate, import, tailor tasks]
     db[(PostgreSQL<br/>data · sessions · task queue)]
     fs[(artifacts volume)]
   end
@@ -48,7 +48,7 @@ flowchart LR
 |-----------|----------------|---------|
 | `api` (Go) | Single public entry point. OIDC login, cookie sessions, REST API, SSE task updates, proxy to engine for preview/validation, serves the embedded SPA build | Yes (behind operator's reverse proxy / TLS) |
 | `engine-http` (Python) | Stateless: YAML → Typst source, YAML validation, JSON schema | No (internal network only) |
-| `engine-worker` (Python) | Claims tasks from Postgres: exports (PDF, PNG, Typst, Markdown, HTML) and translations | No (outbound only, for the translation provider; ADR-011 amendment) |
+| `engine-worker` (Python) | Claims tasks from Postgres: exports (PDF, PNG, Typst, Markdown, HTML), translations, and AI import and tailoring | No (outbound only, for the inference server; ADR-011 amendment) |
 | `postgres` | All persistent state, sessions and the task queue | No |
 | artifacts volume | Exported files, content-addressed, TTL cleanup | No (served through `api`) |
 
