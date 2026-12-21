@@ -59,7 +59,7 @@ const en = {
     TRANSLATION_EXISTS: 'That translation already exists.',
     TRANSLATION_PENDING: 'That translation is still being made.',
     TRANSLATION_CONFLICT: 'This translation was saved in another tab or device.',
-    TRANSLATION_IN_USE: 'This translation was sent with a job application or is shared, so it cannot change.',
+    TRANSLATION_IN_USE: 'A job application or a share link uses this translation, so it cannot be deleted.',
     VERSION_IN_USE: 'A job application or a share link started using this version. Try again to see it.',
     TRANSLATION_DISABLED: 'AI translation is turned off on this instance.',
     AI_QUOTA_EXCEEDED: 'Your monthly AI quota is used up; it renews next month. Everything else still works.',
@@ -411,7 +411,14 @@ const en = {
       `preview ${total} (api ${api} · fonts ${fonts} · compile ${compile} · svg ${svg} · paint ${paint}) · median ${median} over ${n}`,
     timingsIdle: 'preview',
     timingsTitle: 'api: YAML→Typst on the server · fonts · compile: Typst in the browser · svg · paint',
-    saveVersionTitle: (n: number) => `Save version ${n}`,
+    saveTitle: 'Save the draft',
+    saveAs: 'Save as',
+    saveAsNew: (n: number) => `New version (V${n})`,
+    saveOver: (n: number, message: string) => `Overwrite V${n}: ${message.length > 48 ? `${message.slice(0, 47)}…` : message}`,
+    saveOverHint: (n: number, translated: boolean) =>
+      `V${n} keeps its number, and its job applications and share links show this text. Its previous text is not kept.` +
+      (translated ? ' Its translations stay, marked outdated until you translate or save them again.' : ''),
+    versionOverwritten: (n: number) => `V${n} overwritten`,
     whatChanged: 'What changed?',
     whatChangedPlaceholder: 'e.g. Tailored for backend roles',
     versionSaved: (n: number) => `Version ${n} saved`,
@@ -515,6 +522,7 @@ const en = {
     aiFailed: 'AI translation failed',
     aiTranslation: 'AI translation',
     byHand: 'translated by hand',
+    outdated: 'outdated: made before this version was overwritten',
     applications: (n: number) => f.plural(n, { one: '# application', other: '# applications' }),
   },
 
@@ -563,6 +571,7 @@ const en = {
   translation: {
     translatingStatus: 'Translating…',
     aiFailed: 'AI translation failed',
+    outdated: 'outdated: translate it again, or review it and save',
     revision: (n: number) => `revision ${n}`,
     saved: 'Translation saved.',
     againTitle: 'Translate again with AI?',

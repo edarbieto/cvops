@@ -19,6 +19,8 @@ import {
   getCv,
   getDraft,
   deleteVersion,
+  listVersions,
+  overwriteVersion,
   restoreVersion,
   saveDraft,
   updateCv,
@@ -39,6 +41,7 @@ import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import Paper from './preview/Paper'
 import { usePreview } from './preview/usePreview'
+import { forgetRestore, rememberRestore, restoredFrom } from './restored'
 import { navigate } from './router'
 import TailorDialog from './TailorDialog'
 import { useDialog } from './ui/dialogs'
@@ -194,25 +197,58 @@ export default function CvPage({ id }: { id: string }) {
     return save(latest.current, revision.current)
   }
 
-  async function onSaveVersion() {
-    if (!cv) return
-    const versionMessage = await dialog.prompt({
-      title: t.editor.saveVersionTitle((cv.latest_version ?? 0) + 1),
+  /** Asks for the message and where to save: a new version, or over an existing one (the
+   * default after a restore, for the version restored). null when cancelled. */
+  async function askSaveTarget(versions: Version[]): Promise<{ message: string; over: Version | null } | null> {
+    if (!cv) return null
+    const next = (cv.latest_version ?? 0) + 1
+    const restored = restoredFrom(cv.id)
+    const answer = await dialog.promptChoice({
+      title: t.editor.saveTitle,
+      choiceLabel: t.editor.saveAs,
+      choices: [
+        { value: 'new', label: t.editor.saveAsNew(next) },
+        ...versions.map((v) => ({
+          value: String(v.number),
+          label: t.editor.saveOver(v.number, v.message),
+          hint: t.editor.saveOverHint(v.number, v.locales.length > 1),
+          text: v.message,
+        })),
+      ],
+      choice: versions.some((v) => v.number === restored) ? String(restored) : 'new',
       label: t.editor.whatChanged,
       placeholder: t.editor.whatChangedPlaceholder,
       confirmLabel: t.editor.saveVersion,
       maxLength: 500,
     })
-    if (!versionMessage) return
+    if (!answer?.text) return null
+    return { message: answer.text, over: versions.find((v) => String(v.number) === answer.choice) ?? null }
+  }
+
+  async function onSaveVersion() {
+    if (!cv) return
+    let versions: Version[]
+    try {
+      versions = await listVersions(cv.id)
+    } catch (err) {
+      toast({ kind: 'error', title: errorText(t, err) })
+      return
+    }
+    const target = await askSaveTarget(versions)
+    if (!target) return
+    const { message: versionMessage, over } = target
     setBusy(true)
     try {
       if (!(await flush())) return
-      const v = await createVersion(cv.id, versionMessage, revision.current)
+      const v = over
+        ? await overwriteVersion(cv.id, over.number, versionMessage, revision.current)
+        : await createVersion(cv.id, versionMessage, revision.current)
+      forgetRestore(cv.id)
       if (v.revision !== revision.current) await adoptDraft()
       setBase({ version: v.number, dirty: false })
-      setCv({ ...cv, latest_version: v.number })
+      if (!over) setCv({ ...cv, latest_version: v.number })
       setHistoryKey((k) => k + 1)
-      toast({ title: t.editor.versionSaved(v.number), description: versionMessage })
+      toast({ title: over ? t.editor.versionOverwritten(v.number) : t.editor.versionSaved(v.number), description: versionMessage })
     } catch (err) {
       // Only the layout changed: the server formatted the draft, which now matches its version.
       if (err instanceof ApiError && err.code === 'VERSION_NOTHING_TO_SAVE' && err.details.revision !== undefined)
@@ -224,15 +260,18 @@ export default function CvPage({ id }: { id: string }) {
     }
   }
 
-  async function replaceDraft(action: () => Promise<Draft>, done: string) {
+  /** true when the draft was replaced. */
+  async function replaceDraft(action: () => Promise<Draft>, done: string): Promise<boolean> {
     setBusy(true)
     try {
-      if (!(await flush())) return
+      if (!(await flush())) return false
       applyDraft(await action())
       setHistoryKey((k) => k + 1)
       toast({ title: done })
+      return true
     } catch (err) {
       toast({ kind: 'error', title: errorText(t, err) })
+      return false
     } finally {
       setBusy(false)
     }
@@ -253,6 +292,7 @@ export default function CvPage({ id }: { id: string }) {
   function closeTailoring(saved: boolean) {
     setTailoring(false)
     if (!saved) return
+    if (cv) forgetRestore(cv.id) // the draft now holds the tailored version
     load().catch((err) => toast({ kind: 'error', title: errorText(t, err) }))
     setHistoryKey((k) => k + 1)
   }
@@ -265,7 +305,8 @@ export default function CvPage({ id }: { id: string }) {
       confirmLabel: t.editor.restoreConfirm(n),
     })
     if (!ok) return
-    void replaceDraft(() => restoreVersion(cv.id, n, revision.current), t.editor.restored(n))
+    const restored = await replaceDraft(() => restoreVersion(cv.id, n, revision.current), t.editor.restored(n))
+    if (restored) rememberRestore(cv.id, n)
   }
 
   async function onDeleteVersion(v: Version) {
@@ -288,6 +329,7 @@ export default function CvPage({ id }: { id: string }) {
     try {
       // Unlinks only what the dialog listed: a link made since is VERSION_IN_USE.
       await deleteVersion(cv.id, v.number, linked)
+      if (restoredFrom(cv.id) === v.number) forgetRestore(cv.id)
       const [c, d] = await Promise.all([getCv(cv.id), getDraft(cv.id)])
       setCv(c)
       setBase({ version: d.base_version, dirty: d.dirty })
@@ -308,7 +350,7 @@ export default function CvPage({ id }: { id: string }) {
       confirmLabel: t.common.discard,
     })
     if (!ok) return
-    void replaceDraft(() => discardDraft(cv.id, revision.current), t.editor.discarded(base.version))
+    if (await replaceDraft(() => discardDraft(cv.id, revision.current), t.editor.discarded(base.version))) forgetRestore(cv.id)
   }
 
   const draftText = useCallback(() => latest.current, [])

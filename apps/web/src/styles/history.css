@@ -113,6 +113,11 @@
 .language-tag.pending {
   border-style: dashed;
 }
+/* Made before the version was overwritten. */
+.language-tag.outdated {
+  border-style: dotted;
+  color: var(--fg-muted);
+}
 .language-tag.failed {
   border-color: var(--danger);
   color: var(--danger);

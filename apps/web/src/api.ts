@@ -241,6 +241,8 @@ export type Version = {
   committed_locale: string
   engine_version: string
   created_at: string
+  /** Last saved: created or overwritten. */
+  updated_at: string
   /** The base content first, then the translations of this version. */
   locales: (Omit<Translation, 'content' | 'provider'> & {
     /** Base only: the saved draft holds exactly this content. */
@@ -261,6 +263,13 @@ export const listVersions = (id: string) => request<{ items: Version[] }>('GET',
  */
 export const createVersion = (id: string, message: string, ifRevision: number) =>
   request<{ number: number; revision: number }>('POST', `/cvs/${id}/versions`, { message, if_revision: ifRevision })
+/**
+ * Saves the draft over version `n`: its number, job applications and share links stay, its
+ * translations are marked outdated. Throws as createVersion, plus VERSION_NOT_FOUND and
+ * TRANSLATION_PENDING (a machine translation of it is in progress).
+ */
+export const overwriteVersion = (id: string, n: number, message: string, ifRevision: number) =>
+  request<{ number: number; revision: number }>('PUT', `/cvs/${id}/versions/${n}`, { message, if_revision: ifRevision })
 /** content in the canonical layout saved texts are stored in (the Format button). */
 export const formatContent = (content: string) => request<{ content: string }>('POST', '/format', { content }).then((r) => r.content)
 /** Throws VERSION_NOT_FOUND, or CONTENT_PENDING while a machine translation has no content. */
@@ -274,6 +283,9 @@ export type Translation = {
   locale: string
   origin: 'base' | 'machine' | 'manual'
   translation_status: 'none' | 'pending' | 'done' | 'failed'
+  /** Made from the base content before the version was overwritten; translating again or
+   * saving it by hand clears it. */
+  outdated: boolean
   revision: number
   provider: string | null
   updated_at: string
@@ -292,8 +304,8 @@ export const createTranslation = (id: string, n: number, locale: string, method:
     method,
     replace,
   })
-/** Throws CV_INVALID (details.diagnostics), TRANSLATION_CONFLICT (details.revision),
- * TRANSLATION_PENDING or TRANSLATION_IN_USE. */
+/** Throws CV_INVALID (details.diagnostics), TRANSLATION_CONFLICT (details.revision) or
+ * TRANSLATION_PENDING. Saving clears `outdated`. */
 export const saveTranslation = (id: string, n: number, locale: string, content: string, ifRevision: number) =>
   request<Translation>('PUT', `${translationsPath(id, n)}/${encodeURIComponent(locale)}`, { content, if_revision: ifRevision })
 /** Throws TRANSLATION_IN_USE (details.applications, details.share_links). */

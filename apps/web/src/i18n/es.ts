@@ -54,7 +54,7 @@ const es: Messages = {
     TRANSLATION_EXISTS: 'Esa traducción ya existe.',
     TRANSLATION_PENDING: 'Esa traducción todavía se está haciendo.',
     TRANSLATION_CONFLICT: 'Esta traducción se guardó en otra pestaña u otro dispositivo.',
-    TRANSLATION_IN_USE: 'Esta traducción se envió con una postulación o está compartida, así que no puede cambiar.',
+    TRANSLATION_IN_USE: 'Una postulación o un link compartido usa esta traducción, así que no se puede borrar.',
     VERSION_IN_USE: 'Una postulación o un enlace compartido empezó a usar esta versión. Inténtalo de nuevo para verlo.',
     TRANSLATION_DISABLED: 'La traducción con IA está desactivada en esta instancia.',
     AI_QUOTA_EXCEEDED: 'Usaste toda tu cuota mensual de IA; se renueva el próximo mes. Todo lo demás sigue funcionando.',
@@ -406,7 +406,14 @@ const es: Messages = {
       `vista previa ${total} (api ${api} · fuentes ${fonts} · compilación ${compile} · svg ${svg} · pintado ${paint}) · mediana ${median} en ${n}`,
     timingsIdle: 'vista previa',
     timingsTitle: 'api: YAML→Typst en el servidor · fuentes · compilación: Typst en el navegador · svg · pintado',
-    saveVersionTitle: (n: number) => `Guardar la versión ${n}`,
+    saveTitle: 'Guardar el borrador',
+    saveAs: 'Guardar como',
+    saveAsNew: (n: number) => `Versión nueva (V${n})`,
+    saveOver: (n: number, message: string) => `Sobrescribir V${n}: ${message.length > 48 ? `${message.slice(0, 47)}…` : message}`,
+    saveOverHint: (n: number, translated: boolean) =>
+      `V${n} conserva su número, y sus postulaciones y links compartidos muestran este texto. Su texto anterior no se conserva.` +
+      (translated ? ' Sus traducciones se mantienen, marcadas como desactualizadas hasta que las traduzcas o guardes de nuevo.' : ''),
+    versionOverwritten: (n: number) => `V${n} sobrescrita`,
     whatChanged: '¿Qué cambió?',
     whatChangedPlaceholder: 'p. ej. Adaptado para puestos de backend',
     versionSaved: (n: number) => `Versión ${n} guardada`,
@@ -508,6 +515,7 @@ const es: Messages = {
     aiFailed: 'falló la traducción con IA',
     aiTranslation: 'traducción con IA',
     byHand: 'traducido a mano',
+    outdated: 'desactualizada: hecha antes de sobrescribir esta versión',
     applications: (n: number) => f.plural(n, { one: '# postulación', other: '# postulaciones' }),
   },
 
@@ -556,6 +564,7 @@ const es: Messages = {
   translation: {
     translatingStatus: 'Traduciendo…',
     aiFailed: 'Falló la traducción con IA',
+    outdated: 'desactualizada: tradúcela de nuevo, o revísala y guárdala',
     revision: (n: number) => `revisión ${n}`,
     saved: 'Traducción guardada.',
     againTitle: '¿Traducir de nuevo con IA?',

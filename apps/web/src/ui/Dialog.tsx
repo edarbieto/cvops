@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useT } from '../i18n/i18n'
-import { DialogContext, type DialogApi, type Request } from './dialogs'
+import { DialogContext, type ChoiceOptions, type ChoiceResult, type DialogApi, type Request } from './dialogs'
 
 /**
  * In-app replacement for window.confirm() and window.prompt() (Ink design system).
@@ -16,7 +16,11 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       confirm: (options) =>
         new Promise<boolean>((resolve) => setRequest({ id: ++next.current, kind: 'confirm', options, resolve })),
       prompt: (options) =>
-        new Promise<string | null>((resolve) => setRequest({ id: ++next.current, kind: 'prompt', options, resolve })),
+        new Promise<string | null>((resolve) =>
+          setRequest({ id: ++next.current, kind: 'prompt', options, resolve: (r) => resolve(r ? r.text : null) }),
+        ),
+      promptChoice: (options) =>
+        new Promise<ChoiceResult | null>((resolve) => setRequest({ id: ++next.current, kind: 'prompt', options, resolve })),
     }),
     [],
   )
@@ -32,14 +36,26 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 function DialogView({ request, onClose }: { request: Request; onClose: () => void }) {
   const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
-  const [text, setText] = useState(request.kind === 'prompt' ? (request.options.initial ?? '') : '')
+  const choices = request.kind === 'prompt' && 'choices' in request.options ? (request.options as ChoiceOptions) : null
+  const [choice, setChoice] = useState(choices ? (choices.choice ?? choices.choices[0]?.value ?? '') : '')
+  const picked = choices?.choices.find((c) => c.value === choice)
+  const [text, setText] = useState(
+    request.kind === 'prompt' ? (request.options.initial ?? picked?.text ?? '') : '',
+  )
   const done = useRef(false)
+
+  /** A choice's text replaces the field unless the user typed their own. */
+  function pick(value: string) {
+    const next = choices?.choices.find((c) => c.value === value)
+    if (text.trim() === '' || text === (picked?.text ?? '')) setText(next?.text ?? '')
+    setChoice(value)
+  }
 
   function finish(ok: boolean) {
     if (done.current) return
     done.current = true
     if (request.kind === 'confirm') request.resolve(ok)
-    else request.resolve(ok ? text.trim() : null)
+    else request.resolve(ok ? { text: text.trim(), choice } : null)
     ref.current?.close()
     onClose()
   }
@@ -77,6 +93,19 @@ function DialogView({ request, onClose }: { request: Request; onClose: () => voi
         <div className="ink-dialog-body">
           <h2 id="ink-dialog-title">{options.title}</h2>
           {request.kind === 'confirm' && request.options.body && <div className="ink-dialog-text" id="ink-dialog-text">{request.options.body}</div>}
+          {choices && (
+            <label className="field">
+              <span>{choices.choiceLabel}</span>
+              <select value={choice} onChange={(e) => pick(e.target.value)}>
+                {choices.choices.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {picked?.hint && <div className="ink-dialog-text">{picked.hint}</div>}
           {request.kind === 'prompt' && (
             <label className="field">
               <span>{request.options.label}</span>

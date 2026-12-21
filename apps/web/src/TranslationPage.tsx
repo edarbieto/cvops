@@ -453,7 +453,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               </button>
             ) : (
               <span className="muted">
-                <b className="mono">{locale.toUpperCase()}</b> · YAML · {statusText(t, translation.translation_status) || t.translation.revision(translation.revision)}
+                <b className="mono">{locale.toUpperCase()}</b> · YAML · {statusText(t, translation.translation_status) ||
+                  (translation.outdated ? t.translation.outdated : t.translation.revision(translation.revision))}
               </span>
             )}
           </footer>

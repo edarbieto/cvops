@@ -56,7 +56,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
           <a
             key={l.locale}
             href={path(l.locale)}
-            className={`tag language-tag ${l.translation_status}`}
+            className={`tag language-tag ${l.translation_status}${l.outdated ? ' outdated' : ''}`}
             title={`${t.fmt.language(l.locale)}: ${
               l.translation_status === 'pending'
                 ? t.history.translating
@@ -65,7 +65,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
                   : l.origin === 'machine'
                     ? t.history.aiTranslation
                     : t.history.byHand
-            }`}
+            }${l.outdated ? ` · ${t.history.outdated}` : ''}`}
             onClick={go(path(l.locale))}
           >
             {l.translation_status === 'pending' && <CircleNotch size={10} className="spin" />}
