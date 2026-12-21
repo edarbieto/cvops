@@ -359,3 +359,30 @@ func TestPublicShareStopsRetryingAFailedExport(t *testing.T) {
 		t.Fatalf("queued after back-off: %v", got)
 	}
 }
+
+// A file the API cannot read is a server error, never "this link does not exist":
+// engine-worker once wrote its files readable only by itself.
+func TestPublicShareUnreadableFileIsAServerError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	hs := newHarness(t, config.SignupOpen)
+	hs.login("good")
+	cvID := hs.cvWithVersions(1)
+	link := decode[linkBody](t, hs.api("POST", "/api/v1/cvs/"+cvID+"/share-links", `{"locale":"en"}`), http.StatusCreated)
+	base := "/api/v1/public/" + link.Token
+
+	hs.storeArtifact(cvID, "png", "image/png", []byte("PNG-1")) // one page: not zipped
+	hs.storeArtifact(cvID, "pdf", "application/pdf", []byte("%PDF-shared"))
+	files, _ := filepath.Glob(filepath.Join(hs.artifactsDir, "sh", "*"))
+	for _, f := range files {
+		if err := os.Chmod(f, 0o200); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{base + "/pages/1", base + "/download"} {
+		if rec := hs.visit(p, visitor, ""); rec.Code != http.StatusInternalServerError {
+			t.Errorf("%s = %d %s, want 500", p, rec.Code, rec.Body)
+		}
+	}
+}

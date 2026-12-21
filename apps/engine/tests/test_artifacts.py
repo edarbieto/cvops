@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import stat
 import uuid
 from datetime import timedelta
 
@@ -96,6 +97,8 @@ def test_exports_a_version_to_a_stored_artifact(conn, cv, tmp_path) -> None:
     data = (tmp_path / a["path"]).read_bytes()
     assert data.startswith(b"%PDF-") and len(data) == a["size_bytes"]
     assert not list(tmp_path.rglob(".tmp-*"))
+    # The API reads it as another user.
+    assert stat.S_IMODE((tmp_path / a["path"]).stat().st_mode) == 0o644
 
 
 def test_exports_the_draft(conn, cv, tmp_path) -> None:

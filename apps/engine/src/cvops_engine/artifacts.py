@@ -67,10 +67,16 @@ def _load_content(conn: psycopg.Connection, ref: dict[str, Any]) -> str | None:
     return row[0] if row else None
 
 
+ARTIFACT_MODE = 0o644
+
+
 def _write_atomic(path: pathlib.Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
+        # mkstemp makes the file 0600, but the API serves it as another user (distroless
+        # nonroot). The volume is mounted only here and read-only in the API.
+        os.fchmod(fd, ARTIFACT_MODE)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         os.replace(tmp, path)

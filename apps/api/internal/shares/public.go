@@ -250,8 +250,13 @@ func (h *Handlers) downloadPDF(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) serveFile(w http.ResponseWriter, r *http.Request, rel, mediaType, attachment string) {
 	f, err := os.Open(h.path(rel))
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
 		notFound(w)
+		return
+	} else if err != nil {
+		// Not a 404: an unreadable file is the server's fault, and a visitor told the
+		// link does not exist would not try again.
+		h.internalError(w, r, "open shared file", err)
 		return
 	}
 	defer f.Close()
