@@ -31,6 +31,8 @@ type Props = {
   refreshKey: number
   /** False while edits are not autosaved yet; same_as_draft compares the saved draft. */
   draftSaved: boolean
+  /** The version the draft is tied to (saving updates it by default); null for a new version. */
+  working: number | null
   onRestore: (n: number) => void
   onDelete: (v: Version) => void
 }
@@ -95,7 +97,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
   )
 }
 
-export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, onRestore, onDelete }: Props) {
+export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, working, onRestore, onDelete }: Props) {
   const t = useT()
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -159,6 +161,11 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
           <li key={v.number} className={left === v.number ? 'selected' : undefined}>
             <button type="button" className="version-pick" onClick={() => setLeft(v.number)} aria-pressed={left === v.number}>
               <span className="tag">v{v.number}</span>
+              {working === v.number && (
+                <span className="tag solid lower" title={t.history.workingTitle}>
+                  {t.history.working}
+                </span>
+              )}
               <span className="version-text">
                 <span className="version-message">{v.message}</span>
                 <span className="row-meta" title={t.fmt.dateTime(v.created_at)}>

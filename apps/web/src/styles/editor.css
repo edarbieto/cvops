@@ -249,3 +249,11 @@
   color: var(--fg);
   border-bottom-color: var(--fg);
 }
+/* Where the editing tools would be, when the document cannot be edited. */
+.read-only-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}

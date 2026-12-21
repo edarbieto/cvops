@@ -680,6 +680,7 @@ export default function CvPage({ id }: { id: string }) {
                 draft={draftText}
                 refreshKey={historyKey}
                 draftSaved={state === 'saved'}
+                working={base.newVersion ? null : base.version}
                 onRestore={onRestore}
                 onDelete={onDeleteVersion}
               />

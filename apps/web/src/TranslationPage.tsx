@@ -5,6 +5,7 @@ import {
   CircleNotch,
   Copy,
   DotsThree,
+  Lock,
   PencilSimple,
   Sparkle,
   Translate,
@@ -33,6 +34,7 @@ import ExportMenu from './ExportMenu'
 import { countProblems } from './editor/diagnostics'
 import ProblemsList from './editor/ProblemsList'
 import EditorTools from './editor/EditorTools'
+import WrapButton from './editor/WrapButton'
 import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import type { Messages } from './i18n/en'
@@ -442,6 +444,15 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
       <div className="workspace" data-pane={pane}>
         <section className="pane">
           <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
+            {isBase && (
+              <span className="editor-tools">
+                <span className="read-only-note" title={t.translation.readOnlyTitle}>
+                  <Lock size={14} />
+                  {t.translation.readOnlyTag}
+                </span>
+                {leftTab === 'yaml' && <WrapButton />}
+              </span>
+            )}
             {leftTab === 'yaml' && !isBase && (
               <EditorTools
                 onFormat={() => {

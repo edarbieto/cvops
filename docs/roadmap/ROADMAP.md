@@ -202,7 +202,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] Delete a single version, pulled forward from Later: numbers never reused, `409 VERSION_IN_USE` until the user confirms; job applications keep their status and lose the link, pinned share links are deleted (amends ADR-006)
 - [x] Downloads and shared pages work in production: engine-worker's files are readable by the API (they were `0600` for another user)
 - [x] Overwrite a version with the draft, to polish a CV already sent: the draft is a workbench tied to a version: restoring a version ties it to that one, which saving updates by default, and "New version" starts the next one from the latest; the editor shows "Draft of V3" or "New version"; job applications and share links keep the number and show the new text; translations stay, marked outdated; a translation sent with a job application can be edited (amends ADR-006 and ADR-007)
-- [x] View a saved version: an eye button in the history opens it with its languages as tabs; the base language is read-only ("Edit in draft" restores it), the translations stay editable
+- [x] View a saved version: an eye button in the history opens it with its languages as tabs; the base language is read-only ("Edit in draft" restores it, a "Read-only" note over the editor), the translations stay editable; the history marks the draft's version as "working version"
 
 **Done when:** a clean VPS runs CVOps from the guide in under 10 minutes, and the
 maintainer's EN/ES CV and applications live in it.
