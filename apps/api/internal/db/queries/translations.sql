@@ -17,20 +17,21 @@ VALUES (@version_id, @locale, sqlc.narg(content), sqlc.narg(content_sha256), @or
 -- Translate an existing translation again: its content is replaced when the task ends.
 UPDATE cv_version_contents
 SET content = NULL, content_sha256 = NULL, origin = 'machine', translation_status = 'pending',
-    provider = NULL, revision = revision + 1, updated_at = now()
+    provider = NULL, outdated = false, revision = revision + 1, updated_at = now()
 WHERE version_id = @version_id AND locale = @locale;
 
 -- name: ResetToCopy :exec
 -- Start an existing translation over as a copy of the base content.
 UPDATE cv_version_contents
 SET content = @content, content_sha256 = @content_sha256, origin = 'manual', translation_status = 'none',
-    provider = NULL, revision = revision + 1, updated_at = now()
+    provider = NULL, outdated = false, revision = revision + 1, updated_at = now()
 WHERE version_id = @version_id AND locale = @locale;
 
 -- name: SaveTranslation :one
--- Optimistic concurrency: only applies when the client saw the current revision.
+-- Optimistic concurrency: only applies when the client saw the current revision. Saving by
+-- hand is the user's review, so an outdated translation is outdated no more.
 UPDATE cv_version_contents
-SET content = @content, content_sha256 = @content_sha256, revision = revision + 1, updated_at = now()
+SET content = @content, content_sha256 = @content_sha256, outdated = false, revision = revision + 1, updated_at = now()
 WHERE version_id = @version_id AND locale = @locale
   AND locale <> (SELECT c.primary_locale FROM cv_versions v JOIN cvs c ON c.id = v.cv_id WHERE v.id = @version_id)
   AND content IS NOT NULL AND revision = @if_revision

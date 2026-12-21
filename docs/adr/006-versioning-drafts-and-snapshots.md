@@ -42,10 +42,16 @@ Chosen option: **A**.
   form view never rewrites the file: each edit splices only the value, entry or list
   item it changed (using the `yaml` library's source ranges), and every other character
   stays byte for byte.
-- Versions are immutable. Each records the `engine_version` (pinned rendercv version) that
-  validated it, to handle upstream schema changes. A version can be deleted, never
-  changed (2026-12-17): to correct one, restore it, edit and save a new version, then
-  delete the old one. Its job applications keep their status and job description but
+- Each version records the `engine_version` (pinned rendercv version) that validated it,
+  to handle upstream schema changes. Versions were immutable until 2026-12-21; now a
+  version can be **overwritten** with the draft: its base content and message change, its
+  number stays, and so do its translations (marked outdated until translated again or
+  saved by hand), job applications and share links, which show the new content. The use
+  case is a CV already sent that must be polished between interviews; keeping a new number
+  would break the link to the application. The previous content is not kept: to keep it,
+  save a new version instead. The web app offers it after a restore: the save dialog then
+  defaults to overwriting the restored version (remembered in the browser, per CV).
+- A version can be deleted (2026-12-17). Its job applications keep their status and job description but
   lose the link (after the user confirms), share links pinned to it are deleted, and its
   number is never given again.
 - **Diff** is computed client-side with `@codemirror/merge` (unified and side-by-side),

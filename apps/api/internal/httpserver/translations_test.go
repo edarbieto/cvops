@@ -235,7 +235,9 @@ func TestDeleteTranslation(t *testing.T) {
 	}
 }
 
-func TestTranslationSentWithAnApplicationIsFrozen(t *testing.T) {
+// A translation sent with a job application can be polished (the application shows the
+// new text), never deleted.
+func TestTranslationSentWithAnApplicationCanChangeNotGo(t *testing.T) {
 	hs := newHarness(t, config.SignupOpen)
 	hs.login("good")
 	cvID := hs.cvWithVersions(1)
@@ -245,7 +247,7 @@ func TestTranslationSentWithAnApplicationIsFrozen(t *testing.T) {
 		`{"cv_id":"`+cvID+`","company":"Acme","title":"Dev","status":"applied","version":1,"locale":"es"}`), http.StatusCreated)
 
 	rev := strconv.FormatInt(tr.Revision, 10)
-	if rec := hs.api("PUT", base+"/translations/es", `{"content":"changed","if_revision":`+rev+`}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "TRANSLATION_IN_USE") {
+	if rec := hs.api("PUT", base+"/translations/es", `{"content":"changed","if_revision":`+rev+`}`); rec.Code != http.StatusOK {
 		t.Fatalf("edit sent translation: %d %s", rec.Code, rec.Body)
 	}
 	if rec := hs.api("DELETE", base+"/translations/es", ""); !strings.Contains(rec.Body.String(), "TRANSLATION_IN_USE") {

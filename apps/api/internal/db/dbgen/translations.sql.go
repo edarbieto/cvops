@@ -94,7 +94,7 @@ func (q *Queries) GetVersionID(ctx context.Context, arg GetVersionIDParams) (uui
 }
 
 const lockVersionContent = `-- name: LockVersionContent :one
-SELECT version_id, locale, content, content_sha256, origin, translation_status, leaf_origins, needs_review, provider, created_at, updated_at, revision FROM cv_version_contents
+SELECT version_id, locale, content, content_sha256, origin, translation_status, leaf_origins, needs_review, provider, created_at, updated_at, revision, outdated FROM cv_version_contents
 WHERE version_id = $1 AND locale = $2
 FOR UPDATE
 `
@@ -121,6 +121,7 @@ func (q *Queries) LockVersionContent(ctx context.Context, arg LockVersionContent
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Revision,
+		&i.Outdated,
 	)
 	return i, err
 }
@@ -128,7 +129,7 @@ func (q *Queries) LockVersionContent(ctx context.Context, arg LockVersionContent
 const requeueTranslation = `-- name: RequeueTranslation :exec
 UPDATE cv_version_contents
 SET content = NULL, content_sha256 = NULL, origin = 'machine', translation_status = 'pending',
-    provider = NULL, revision = revision + 1, updated_at = now()
+    provider = NULL, outdated = false, revision = revision + 1, updated_at = now()
 WHERE version_id = $1 AND locale = $2
 `
 
@@ -146,7 +147,7 @@ func (q *Queries) RequeueTranslation(ctx context.Context, arg RequeueTranslation
 const resetToCopy = `-- name: ResetToCopy :exec
 UPDATE cv_version_contents
 SET content = $1, content_sha256 = $2, origin = 'manual', translation_status = 'none',
-    provider = NULL, revision = revision + 1, updated_at = now()
+    provider = NULL, outdated = false, revision = revision + 1, updated_at = now()
 WHERE version_id = $3 AND locale = $4
 `
 
@@ -170,11 +171,11 @@ func (q *Queries) ResetToCopy(ctx context.Context, arg ResetToCopyParams) error 
 
 const saveTranslation = `-- name: SaveTranslation :one
 UPDATE cv_version_contents
-SET content = $1, content_sha256 = $2, revision = revision + 1, updated_at = now()
+SET content = $1, content_sha256 = $2, outdated = false, revision = revision + 1, updated_at = now()
 WHERE version_id = $3 AND locale = $4
   AND locale <> (SELECT c.primary_locale FROM cv_versions v JOIN cvs c ON c.id = v.cv_id WHERE v.id = $3)
   AND content IS NOT NULL AND revision = $5
-RETURNING version_id, locale, content, content_sha256, origin, translation_status, leaf_origins, needs_review, provider, created_at, updated_at, revision
+RETURNING version_id, locale, content, content_sha256, origin, translation_status, leaf_origins, needs_review, provider, created_at, updated_at, revision, outdated
 `
 
 type SaveTranslationParams struct {
@@ -185,7 +186,8 @@ type SaveTranslationParams struct {
 	IfRevision    int64
 }
 
-// Optimistic concurrency: only applies when the client saw the current revision.
+// Optimistic concurrency: only applies when the client saw the current revision. Saving by
+// hand is the user's review, so an outdated translation is outdated no more.
 func (q *Queries) SaveTranslation(ctx context.Context, arg SaveTranslationParams) (CvVersionContent, error) {
 	row := q.db.QueryRow(ctx, saveTranslation,
 		arg.Content,
@@ -208,6 +210,7 @@ func (q *Queries) SaveTranslation(ctx context.Context, arg SaveTranslationParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Revision,
+		&i.Outdated,
 	)
 	return i, err
 }

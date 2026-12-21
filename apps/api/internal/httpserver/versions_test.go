@@ -117,6 +117,7 @@ func TestVersionsAreIsolatedBetweenUsers(t *testing.T) {
 		{"GET", base + "/versions/1/content/en", ""},
 		{"POST", base + "/versions", `{"message":"m","if_revision":1}`},
 		{"POST", base + "/versions/1/restore", `{"if_revision":1}`},
+		{"PUT", base + "/versions/1", `{"message":"m","if_revision":1}`},
 		{"DELETE", base + "/draft?if_revision=1", ""},
 		{"DELETE", base + "/versions/1?force=true", ""},
 	} {

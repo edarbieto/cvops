@@ -16,7 +16,7 @@ import (
 const createVersion = `-- name: CreateVersion :one
 INSERT INTO cv_versions (id, cv_id, number, message, committed_locale, engine_version)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, cv_id, number, message, committed_locale, engine_version, created_at
+RETURNING id, cv_id, number, message, committed_locale, engine_version, created_at, updated_at
 `
 
 type CreateVersionParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) CreateVersion(ctx context.Context, arg CreateVersionParams) (C
 		&i.CommittedLocale,
 		&i.EngineVersion,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -96,10 +97,10 @@ func (q *Queries) DeleteVersionShareLinks(ctx context.Context, versionID uuid.UU
 }
 
 const getVersion = `-- name: GetVersion :one
-SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
+SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at, v.updated_at,
        (SELECT jsonb_agg(jsonb_build_object(
                    'locale', vc.locale, 'origin', CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END,
-                   'translation_status', vc.translation_status,
+                   'translation_status', vc.translation_status, 'outdated', vc.outdated,
                    'revision', vc.revision, 'updated_at', vc.updated_at)
                  ORDER BY vc.locale <> c.primary_locale, vc.locale)
         FROM cv_version_contents vc JOIN cvs c ON c.id = v.cv_id
@@ -121,6 +122,7 @@ type GetVersionRow struct {
 	CommittedLocale string
 	EngineVersion   string
 	CreatedAt       time.Time
+	UpdatedAt       time.Time
 	Locales         []byte
 }
 
@@ -135,6 +137,7 @@ func (q *Queries) GetVersion(ctx context.Context, arg GetVersionParams) (GetVers
 		&i.CommittedLocale,
 		&i.EngineVersion,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 		&i.Locales,
 	)
 	return i, err
@@ -142,7 +145,7 @@ func (q *Queries) GetVersion(ctx context.Context, arg GetVersionParams) (GetVers
 
 const getVersionContent = `-- name: GetVersionContent :one
 SELECT vc.version_id, vc.content, (CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END)::text AS origin,
-       vc.translation_status, vc.revision, vc.provider, vc.updated_at
+       vc.translation_status, vc.outdated, vc.revision, vc.provider, vc.updated_at
 FROM cv_versions v
 JOIN cvs c ON c.id = v.cv_id
 JOIN cv_version_contents vc ON vc.version_id = v.id
@@ -160,6 +163,7 @@ type GetVersionContentRow struct {
 	Content           pgtype.Text
 	Origin            string
 	TranslationStatus string
+	Outdated          bool
 	Revision          int64
 	Provider          pgtype.Text
 	UpdatedAt         time.Time
@@ -173,6 +177,7 @@ func (q *Queries) GetVersionContent(ctx context.Context, arg GetVersionContentPa
 		&i.Content,
 		&i.Origin,
 		&i.TranslationStatus,
+		&i.Outdated,
 		&i.Revision,
 		&i.Provider,
 		&i.UpdatedAt,
@@ -208,10 +213,10 @@ func (q *Queries) LatestVersionID(ctx context.Context, cvID uuid.UUID) (uuid.UUI
 }
 
 const listVersions = `-- name: ListVersions :many
-SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at,
+SELECT v.id, v.cv_id, v.number, v.message, v.committed_locale, v.engine_version, v.created_at, v.updated_at,
        (SELECT jsonb_agg(jsonb_build_object(
                    'locale', vc.locale, 'origin', CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END,
-                   'translation_status', vc.translation_status,
+                   'translation_status', vc.translation_status, 'outdated', vc.outdated,
                    'revision', vc.revision, 'updated_at', vc.updated_at,
                    'same_as_draft', CASE WHEN vc.locale = c.primary_locale
                                          THEN coalesce(vc.content = d.content, false) END)
@@ -235,6 +240,7 @@ type ListVersionsRow struct {
 	CommittedLocale string
 	EngineVersion   string
 	CreatedAt       time.Time
+	UpdatedAt       time.Time
 	Locales         []byte
 	Applications    int32
 	ShareLinks      int32
@@ -261,6 +267,7 @@ func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersi
 			&i.CommittedLocale,
 			&i.EngineVersion,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 			&i.Locales,
 			&i.Applications,
 			&i.ShareLinks,
@@ -316,6 +323,21 @@ func (q *Queries) LockDraft(ctx context.Context, arg LockDraftParams) (LockDraft
 	return i, err
 }
 
+const markTranslationsOutdated = `-- name: MarkTranslationsOutdated :exec
+UPDATE cv_version_contents SET outdated = true
+WHERE version_id = $1 AND locale <> $2
+`
+
+type MarkTranslationsOutdatedParams struct {
+	VersionID  uuid.UUID
+	BaseLocale string
+}
+
+func (q *Queries) MarkTranslationsOutdated(ctx context.Context, arg MarkTranslationsOutdatedParams) error {
+	_, err := q.db.Exec(ctx, markTranslationsOutdated, arg.VersionID, arg.BaseLocale)
+	return err
+}
+
 const nextVersionNumber = `-- name: NextVersionNumber :one
 UPDATE cvs SET last_version_number = last_version_number + 1 WHERE id = $1
 RETURNING last_version_number
@@ -327,6 +349,58 @@ func (q *Queries) NextVersionNumber(ctx context.Context, id uuid.UUID) (int32, e
 	var last_version_number int32
 	err := row.Scan(&last_version_number)
 	return last_version_number, err
+}
+
+const overwriteVersion = `-- name: OverwriteVersion :exec
+UPDATE cv_versions SET message = $1, engine_version = $2, updated_at = now()
+WHERE id = $3
+`
+
+type OverwriteVersionParams struct {
+	Message       string
+	EngineVersion string
+	ID            uuid.UUID
+}
+
+func (q *Queries) OverwriteVersion(ctx context.Context, arg OverwriteVersionParams) error {
+	_, err := q.db.Exec(ctx, overwriteVersion, arg.Message, arg.EngineVersion, arg.ID)
+	return err
+}
+
+const overwriteVersionBase = `-- name: OverwriteVersionBase :exec
+UPDATE cv_version_contents
+SET content = $1, content_sha256 = $2, revision = revision + 1, updated_at = now()
+WHERE version_id = $3 AND locale = $4
+`
+
+type OverwriteVersionBaseParams struct {
+	Content       pgtype.Text
+	ContentSha256 []byte
+	VersionID     uuid.UUID
+	Locale        string
+}
+
+// The base content takes the draft (MarkTranslationsOutdated follows).
+func (q *Queries) OverwriteVersionBase(ctx context.Context, arg OverwriteVersionBaseParams) error {
+	_, err := q.db.Exec(ctx, overwriteVersionBase,
+		arg.Content,
+		arg.ContentSha256,
+		arg.VersionID,
+		arg.Locale,
+	)
+	return err
+}
+
+const pendingTranslations = `-- name: PendingTranslations :one
+SELECT count(*)::int FROM cv_version_contents
+WHERE version_id = $1 AND translation_status = 'pending'
+`
+
+func (q *Queries) PendingTranslations(ctx context.Context, versionID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, pendingTranslations, versionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const replaceDraftContent = `-- name: ReplaceDraftContent :one

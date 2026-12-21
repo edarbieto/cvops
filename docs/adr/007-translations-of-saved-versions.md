@@ -35,8 +35,8 @@ Chosen option: **A**.
   `en`, `es`, `de`, `fr`, `pt`, `it` (a CHECK constraint, the API and the web app share
   the list). It has **one draft** (the stash, ADR-006), in that language.
 - **Saving a version** stores the draft as the version's base content (the
-  `cv_version_contents` row in the base language, reported as `origin = 'base'`,
-  immutable). Nothing is translated.
+  `cv_version_contents` row in the base language, reported as `origin = 'base'`; it
+  changes only when the version is overwritten, ADR-006). Nothing is translated.
 - A version holds **zero or more translations**: further `cv_version_contents` rows, one
   per language other than the base. They are only made from saved versions, never from
   the draft.
@@ -51,8 +51,12 @@ Chosen option: **A**.
   freely (any structure, any field). There is no draft for translations: the user must
   save, and saving replaces the content in place after the engine validates it as a CV.
   A `revision` counter gives optimistic concurrency (`409 TRANSLATION_CONFLICT`).
-- A translation sent with a job application is frozen (it records what was sent); one
-  used by an application or by a share link pinned to that version cannot be deleted.
+- A translation sent with a job application can still be edited (2026-12-21; it was
+  frozen before): a CV is often polished between interviews, and the application shows
+  the new text. One used by an application or by a share link pinned to that version
+  cannot be deleted.
+- When the version is overwritten (ADR-006), its translations stay and are marked
+  `outdated`; translating again, starting over as a copy or saving by hand clears it.
 - Exports, share links and job descriptions keep addressing (version, language), which
   now means the base content or one translation. `content_sha256` follows each edit, so
   cached artifacts of an older text are not reused.

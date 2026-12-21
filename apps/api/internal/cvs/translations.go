@@ -40,6 +40,7 @@ type translationJSON struct {
 	Locale            string    `json:"locale"`
 	Origin            string    `json:"origin"` // base | machine | manual
 	TranslationStatus string    `json:"translation_status"`
+	Outdated          bool      `json:"outdated"` // made from the base before the version was overwritten
 	Revision          int64     `json:"revision"`
 	Provider          *string   `json:"provider"`
 	UpdatedAt         time.Time `json:"updated_at"`
@@ -49,14 +50,14 @@ type translationJSON struct {
 func contentJSON(locale string, c dbgen.GetVersionContentRow) translationJSON {
 	return toTranslation(dbgen.CvVersionContent{
 		Locale: locale, Content: c.Content, Origin: c.Origin, TranslationStatus: c.TranslationStatus,
-		Revision: c.Revision, Provider: c.Provider, UpdatedAt: c.UpdatedAt,
+		Outdated: c.Outdated, Revision: c.Revision, Provider: c.Provider, UpdatedAt: c.UpdatedAt,
 	})
 }
 
 func toTranslation(c dbgen.CvVersionContent) translationJSON {
 	out := translationJSON{
 		Locale: c.Locale, Origin: c.Origin, TranslationStatus: c.TranslationStatus,
-		Revision: c.Revision, UpdatedAt: c.UpdatedAt,
+		Outdated: c.Outdated, Revision: c.Revision, UpdatedAt: c.UpdatedAt,
 	}
 	if c.Provider.Valid {
 		out.Provider = &c.Provider.String
@@ -249,7 +250,8 @@ func (h *Handlers) createTranslation(w http.ResponseWriter, r *http.Request) {
 
 // saveTranslation: PUT /cvs/{cvId}/versions/{n}/translations/{locale} {content, if_revision}
 // → 200 Translation. The content must be a valid CV (422 CV_INVALID); a stale revision is
-// 409 TRANSLATION_CONFLICT. A translation sent with a job application cannot change.
+// 409 TRANSLATION_CONFLICT. One sent with a job application can change too (polishing a
+// CV between interviews): the application shows the new text. Saving clears outdated.
 func (h *Handlers) saveTranslation(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Content    *string `json:"content"`
@@ -309,15 +311,6 @@ func (h *Handlers) saveTranslation(w http.ResponseWriter, r *http.Request) {
 		if current.Revision != *req.IfRevision {
 			httpx.WriteErrorDetails(w, http.StatusConflict, "TRANSLATION_CONFLICT",
 				"the translation changed in another tab or device", map[string]any{"revision": current.Revision})
-			return errRequestHandled
-		}
-		usage, err := q.TranslationUsage(r.Context(), dbgen.TranslationUsageParams{VersionID: versionID, Locale: locale})
-		if err != nil {
-			return err
-		}
-		if usage.Applications > 0 {
-			httpx.WriteErrorDetails(w, http.StatusConflict, "TRANSLATION_IN_USE",
-				"this translation was sent with a job application and cannot change", map[string]any{"applications": usage.Applications})
 			return errRequestHandled
 		}
 		sum := sha256.Sum256([]byte(content))

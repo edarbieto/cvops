@@ -58,6 +58,7 @@ type CvVersion struct {
 	CommittedLocale string
 	EngineVersion   string
 	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 type CvVersionContent struct {
@@ -73,6 +74,7 @@ type CvVersionContent struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	Revision          int64
+	Outdated          bool
 }
 
 type Identity struct {

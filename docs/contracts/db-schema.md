@@ -110,7 +110,8 @@ The language the CV's draft references; written once, with the draft.
 
 ### cv_versions
 
-Immutable; a version can be deleted, never changed.
+A version can be deleted, or overwritten with the draft: its base content, message and
+`engine_version` change, its number and `created_at` stay (ADR-006).
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
@@ -121,6 +122,7 @@ Immutable; a version can be deleted, never changed.
 | committed_locale | text | NOT NULL | The base language when the version was saved |
 | engine_version | text | NOT NULL | Pinned rendercv version that validated it |
 | created_at | timestamptz | NOT NULL | |
+| updated_at | timestamptz | NOT NULL DEFAULT now() | Last saved: created or overwritten (00016) |
 
 ### cv_version_contents
 
@@ -132,11 +134,12 @@ A version's base content and its translations (ADR-007).
 | locale | text | PK part | The base language or a translation's |
 | content | text | NULL while a machine translation is pending or failed | YAML |
 | content_sha256 | bytea | | Cache key for artifacts; follows each edit |
-| origin | text | NOT NULL, CHECK in (`manual`,`machine`,`carried`) | How a translation was started: `machine` or `manual` (a copy). The base content (the row in the CV's base language, immutable) is stored as `manual` and reported as `base`. `carried` is not written |
+| origin | text | NOT NULL, CHECK in (`manual`,`machine`,`carried`) | How a translation was started: `machine` or `manual` (a copy). The base content (the row in the CV's base language, changed only by overwriting the version) is stored as `manual` and reported as `base`. `carried` is not written |
 | translation_status | text | NOT NULL, CHECK in (`none`,`pending`,`done`,`failed`) | `none` for base and manual |
 | provider | text | | Translation provider used |
 | leaf_origins, needs_review | jsonb | | Unused |
-| revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency for edits of a translation |
+| revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency for edits of a translation; also grows when the base is overwritten |
+| outdated | boolean | NOT NULL DEFAULT false | A translation made from the base before the version was overwritten; cleared by a new translation or a save by hand (00016) |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
 ### job_descriptions

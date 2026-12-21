@@ -43,7 +43,7 @@ SELECT content FROM cv_version_contents WHERE version_id = $1 AND locale = $2;
 SELECT v.*,
        (SELECT jsonb_agg(jsonb_build_object(
                    'locale', vc.locale, 'origin', CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END,
-                   'translation_status', vc.translation_status,
+                   'translation_status', vc.translation_status, 'outdated', vc.outdated,
                    'revision', vc.revision, 'updated_at', vc.updated_at,
                    'same_as_draft', CASE WHEN vc.locale = c.primary_locale
                                          THEN coalesce(vc.content = d.content, false) END)
@@ -62,7 +62,7 @@ ORDER BY v.number DESC;
 SELECT v.*,
        (SELECT jsonb_agg(jsonb_build_object(
                    'locale', vc.locale, 'origin', CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END,
-                   'translation_status', vc.translation_status,
+                   'translation_status', vc.translation_status, 'outdated', vc.outdated,
                    'revision', vc.revision, 'updated_at', vc.updated_at)
                  ORDER BY vc.locale <> c.primary_locale, vc.locale)
         FROM cv_version_contents vc JOIN cvs c ON c.id = v.cv_id
@@ -72,7 +72,7 @@ WHERE v.cv_id = $1 AND v.number = $2;
 
 -- name: GetVersionContent :one
 SELECT vc.version_id, vc.content, (CASE WHEN vc.locale = c.primary_locale THEN 'base' WHEN vc.origin <> 'carried' THEN vc.origin WHEN vc.provider IS NULL THEN 'manual' ELSE 'machine' END)::text AS origin,
-       vc.translation_status, vc.revision, vc.provider, vc.updated_at
+       vc.translation_status, vc.outdated, vc.revision, vc.provider, vc.updated_at
 FROM cv_versions v
 JOIN cvs c ON c.id = v.cv_id
 JOIN cv_version_contents vc ON vc.version_id = v.id
@@ -95,3 +95,21 @@ DELETE FROM cv_versions WHERE id = @id;
 
 -- name: LatestVersionID :one
 SELECT id FROM cv_versions WHERE cv_id = @cv_id ORDER BY number DESC LIMIT 1;
+
+-- name: OverwriteVersion :exec
+UPDATE cv_versions SET message = @message, engine_version = @engine_version, updated_at = now()
+WHERE id = @id;
+
+-- name: OverwriteVersionBase :exec
+-- The base content takes the draft (MarkTranslationsOutdated follows).
+UPDATE cv_version_contents
+SET content = @content, content_sha256 = @content_sha256, revision = revision + 1, updated_at = now()
+WHERE version_id = @version_id AND locale = @locale;
+
+-- name: MarkTranslationsOutdated :exec
+UPDATE cv_version_contents SET outdated = true
+WHERE version_id = @version_id AND locale <> @base_locale;
+
+-- name: PendingTranslations :one
+SELECT count(*)::int FROM cv_version_contents
+WHERE version_id = @version_id AND translation_status = 'pending';

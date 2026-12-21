@@ -27,6 +27,7 @@ type versionJSON struct {
 	CommittedLocale string          `json:"committed_locale"`
 	EngineVersion   string          `json:"engine_version"`
 	CreatedAt       time.Time       `json:"created_at"`
+	UpdatedAt       time.Time       `json:"updated_at"` // last saved: created or overwritten
 	Locales         json.RawMessage `json:"locales"`
 	Applications    *int32          `json:"applications,omitempty"` // job descriptions sent with it; list only
 	ShareLinks      *int32          `json:"share_links,omitempty"`  // share links pinned to it; list only
@@ -106,6 +107,97 @@ func (h *Handlers) respondDraft(w http.ResponseWriter, r *http.Request, cvID uui
 	httpx.WriteJSON(w, http.StatusOK, toDraft(d))
 }
 
+type saveVersionRequest struct {
+	Message    string `json:"message"`
+	IfRevision *int64 `json:"if_revision"`
+}
+
+// decodeSaveVersion reads {message, if_revision}; false means a response was written.
+func decodeSaveVersion(w http.ResponseWriter, r *http.Request) (saveVersionRequest, bool) {
+	var req saveVersionRequest
+	if !httpx.DecodeJSON(w, r, 8192, &req) {
+		return req, false
+	}
+	req.Message = strings.TrimSpace(req.Message)
+	if req.Message == "" || utf8.RuneCountInString(req.Message) > maxMessageRunes {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "MESSAGE_INVALID", "message must have 1 to 500 characters")
+		return req, false
+	}
+	if req.IfRevision == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "if_revision is required")
+		return req, false
+	}
+	return req, true
+}
+
+// validDraft loads the draft the client saw and validates it with the engine, outside any
+// transaction (engine calls can take a while); the revision check under the row lock
+// later guarantees the validated content is what gets saved. It returns the draft, its
+// text in the canonical layout and the engine version; false means a response was written.
+func (h *Handlers) validDraft(w http.ResponseWriter, r *http.Request, cvID uuid.UUID, ifRevision int64) (dbgen.GetDraftRow, string, string, bool) {
+	d, err := h.q.GetDraft(r.Context(), dbgen.GetDraftParams{CvID: cvID, UserID: userID(r)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		cvNotFound(w)
+		return d, "", "", false
+	} else if err != nil {
+		h.internalError(w, r, "get draft", err)
+		return d, "", "", false
+	}
+	if d.Revision != ifRevision {
+		draftConflict(w, d.Revision)
+		return d, "", "", false
+	}
+	check, err := h.engine.Validate(r.Context(), d.Content)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
+		httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
+		return d, "", "", false
+	}
+	if !check.Valid {
+		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "CV_INVALID",
+			"fix the errors in the draft before saving a version", map[string]any{"diagnostics": check.Diagnostics})
+		return d, "", "", false
+	}
+	return d, check.Formatted(d.Content), check.EngineVersion, true
+}
+
+// nothingToSave answers 409 VERSION_NOTHING_TO_SAVE. A draft that differs from the version
+// only in layout takes the formatted text first, so it is no longer dirty.
+func (h *Handlers) nothingToSave(w http.ResponseWriter, r *http.Request, cvID uuid.UUID, ifRevision int64, d dbgen.GetDraftRow, content string) {
+	if content == d.Content {
+		httpx.WriteError(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE", "the draft has no changes since that version")
+		return
+	}
+	var revision int64
+	if !h.withLockedDraft(w, r, cvID, &ifRevision, func(q *dbgen.Queries, _ dbgen.LockDraftRow) error {
+		var err error
+		revision, err = q.ReplaceDraftContent(r.Context(), dbgen.ReplaceDraftContentParams{Content: content, CvID: cvID})
+		return err
+	}) {
+		return
+	}
+	httpx.WriteErrorDetails(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE",
+		"the draft differs from that version only in layout", map[string]any{"revision": revision})
+}
+
+// draftTakes gives the draft the saved text (when formatting changed it) and makes
+// versionID its base. It returns the draft's revision after that.
+func draftTakes(ctx context.Context, q *dbgen.Queries, cvID, versionID uuid.UUID, locked dbgen.LockDraftRow, content string) (int64, error) {
+	revision := locked.Revision
+	if content != locked.Content {
+		var err error
+		if revision, err = q.ReplaceDraftContent(ctx, dbgen.ReplaceDraftContentParams{Content: content, CvID: cvID}); err != nil {
+			return 0, err
+		}
+	}
+	if err := q.SetDraftBase(ctx, dbgen.SetDraftBaseParams{
+		BaseVersionID: pgtype.UUID{Bytes: versionID, Valid: true}, CvID: cvID,
+	}); err != nil {
+		return 0, err
+	}
+	return revision, q.TouchCV(ctx, cvID)
+}
+
 // createVersion: POST /cvs/{cvId}/versions {message, if_revision}
 // Commits the draft as the next version, in the CV's base language, in the canonical
 // layout (the engine formats it while validating); the draft takes that same text and its
@@ -116,56 +208,18 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var req struct {
-		Message    string `json:"message"`
-		IfRevision *int64 `json:"if_revision"`
-	}
-	if !httpx.DecodeJSON(w, r, 8192, &req) {
+	req, ok := decodeSaveVersion(w, r)
+	if !ok {
 		return
 	}
-	req.Message = strings.TrimSpace(req.Message)
-	if req.Message == "" || utf8.RuneCountInString(req.Message) > maxMessageRunes {
-		httpx.WriteError(w, http.StatusUnprocessableEntity, "MESSAGE_INVALID", "message must have 1 to 500 characters")
-		return
-	}
-	if req.IfRevision == nil {
-		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "if_revision is required")
-		return
-	}
-
-	// Validate outside the transaction (engine calls can take a while); the revision
-	// check under the row lock guarantees the validated content is what gets committed.
-	d, err := h.q.GetDraft(r.Context(), dbgen.GetDraftParams{CvID: cvID, UserID: userID(r)})
-	if errors.Is(err, pgx.ErrNoRows) {
-		cvNotFound(w)
-		return
-	} else if err != nil {
-		h.internalError(w, r, "get draft", err)
-		return
-	}
-	if d.Revision != *req.IfRevision {
-		draftConflict(w, d.Revision)
+	d, content, engineVersion, ok := h.validDraft(w, r, cvID, *req.IfRevision)
+	if !ok {
 		return
 	}
 	if !d.Dirty {
 		httpx.WriteError(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE", "the draft has no changes since its base version")
 		return
 	}
-	check, err := h.engine.Validate(r.Context(), d.Content)
-	if err != nil {
-		h.logger.ErrorContext(r.Context(), "engine validate", "error", err)
-		httpx.WriteError(w, http.StatusBadGateway, "ENGINE_UNAVAILABLE", "rendering engine unavailable")
-		return
-	}
-	if !check.Valid {
-		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "CV_INVALID",
-			"fix the errors in the draft before saving a version", map[string]any{"diagnostics": check.Diagnostics})
-		return
-	}
-	content := check.Formatted(d.Content)
-
-	// A draft that differs from its version only in layout has nothing to save: it takes
-	// the formatted text, so it is no longer dirty.
 	if d.BaseVersionID.Valid && content != d.Content {
 		base, err := h.q.GetVersionContentByID(r.Context(), dbgen.GetVersionContentByIDParams{VersionID: d.BaseVersionID.Bytes, Locale: d.Locale})
 		if err != nil {
@@ -173,21 +227,15 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if base.Valid && base.String == content {
-			var revision int64
-			if !h.withLockedDraft(w, r, cvID, req.IfRevision, func(q *dbgen.Queries, _ dbgen.LockDraftRow) error {
-				revision, err = q.ReplaceDraftContent(r.Context(), dbgen.ReplaceDraftContentParams{Content: content, CvID: cvID})
-				return err
-			}) {
-				return
-			}
-			httpx.WriteErrorDetails(w, http.StatusConflict, "VERSION_NOTHING_TO_SAVE",
-				"the draft differs from its base version only in layout", map[string]any{"revision": revision})
+			h.nothingToSave(w, r, cvID, *req.IfRevision, d, content)
 			return
 		}
 	}
 
-	var created dbgen.CvVersion
-	revision := *req.IfRevision
+	var (
+		created  dbgen.CvVersion
+		revision int64
+	)
 	ok = h.withLockedDraft(w, r, cvID, req.IfRevision, func(q *dbgen.Queries, locked dbgen.LockDraftRow) error {
 		n, err := q.NextVersionNumber(r.Context(), cvID)
 		if err != nil {
@@ -195,7 +243,7 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 		}
 		if created, err = q.CreateVersion(r.Context(), dbgen.CreateVersionParams{
 			ID: uuid.Must(uuid.NewV7()), CvID: cvID, Number: n, Message: req.Message,
-			CommittedLocale: locked.PrimaryLocale, EngineVersion: check.EngineVersion,
+			CommittedLocale: locked.PrimaryLocale, EngineVersion: engineVersion,
 		}); err != nil {
 			return err
 		}
@@ -206,22 +254,92 @@ func (h *Handlers) createVersion(w http.ResponseWriter, r *http.Request) {
 		}); err != nil {
 			return err
 		}
-		if content != locked.Content {
-			if revision, err = q.ReplaceDraftContent(r.Context(), dbgen.ReplaceDraftContentParams{Content: content, CvID: cvID}); err != nil {
-				return err
-			}
-		}
-		if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{
-			BaseVersionID: pgtype.UUID{Bytes: created.ID, Valid: true}, CvID: cvID,
-		}); err != nil {
-			return err
-		}
-		return q.TouchCV(r.Context(), cvID)
+		revision, err = draftTakes(r.Context(), q, cvID, created.ID, locked, content)
+		return err
 	})
 	if !ok {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"number": created.Number, "revision": revision})
+}
+
+// overwriteVersion: PUT /cvs/{cvId}/versions/{n} {message, if_revision}
+// Replaces version n's base content with the draft and its message with message (ADR-006,
+// 2026-12-21). The number, translations, job applications and share links stay: job
+// applications and share links show the new content, and the translations are marked
+// outdated. Refused while a machine translation of it is pending (409
+// TRANSLATION_PENDING), since it may have read the old content. The draft takes the saved
+// text, and n becomes its base.
+func (h *Handlers) overwriteVersion(w http.ResponseWriter, r *http.Request) {
+	cvID, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	n, ok := versionNumber(w, r)
+	if !ok {
+		return
+	}
+	req, ok := decodeSaveVersion(w, r)
+	if !ok {
+		return
+	}
+	d, content, engineVersion, ok := h.validDraft(w, r, cvID, *req.IfRevision)
+	if !ok {
+		return
+	}
+	current, err := h.q.GetVersionContent(r.Context(), dbgen.GetVersionContentParams{CvID: cvID, Number: n, Locale: d.Locale})
+	if errors.Is(err, pgx.ErrNoRows) {
+		versionNotFound(w)
+		return
+	} else if err != nil {
+		h.internalError(w, r, "get version content", err)
+		return
+	}
+	if current.Content.Valid && current.Content.String == content {
+		h.nothingToSave(w, r, cvID, *req.IfRevision, d, content)
+		return
+	}
+
+	var revision int64
+	ok = h.withLockedDraft(w, r, cvID, req.IfRevision, func(q *dbgen.Queries, locked dbgen.LockDraftRow) error {
+		// Under the draft lock, which also serializes with deletes of the version.
+		v, err := q.GetVersion(r.Context(), dbgen.GetVersionParams{CvID: cvID, Number: n})
+		if errors.Is(err, pgx.ErrNoRows) {
+			versionNotFound(w)
+			return errRequestHandled
+		} else if err != nil {
+			return err
+		}
+		if pending, err := q.PendingTranslations(r.Context(), v.ID); err != nil {
+			return err
+		} else if pending > 0 {
+			translationPending(w)
+			return errRequestHandled
+		}
+		if err := q.OverwriteVersion(r.Context(), dbgen.OverwriteVersionParams{
+			ID: v.ID, Message: req.Message, EngineVersion: engineVersion,
+		}); err != nil {
+			return err
+		}
+		sum := sha256.Sum256([]byte(content))
+		if err := q.OverwriteVersionBase(r.Context(), dbgen.OverwriteVersionBaseParams{
+			Content: pgtype.Text{String: content, Valid: true}, ContentSha256: sum[:],
+			VersionID: v.ID, Locale: locked.PrimaryLocale,
+		}); err != nil {
+			return err
+		}
+		if err := q.MarkTranslationsOutdated(r.Context(), dbgen.MarkTranslationsOutdatedParams{
+			VersionID: v.ID, BaseLocale: locked.PrimaryLocale,
+		}); err != nil {
+			return err
+		}
+		revision, err = draftTakes(r.Context(), q, cvID, v.ID, locked, content)
+		return err
+	})
+	if !ok {
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"number": n, "revision": revision})
 }
 
 func (h *Handlers) listVersions(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +356,7 @@ func (h *Handlers) listVersions(w http.ResponseWriter, r *http.Request) {
 	for _, v := range rows {
 		out = append(out, versionJSON{
 			Number: v.Number, Message: v.Message, CommittedLocale: v.CommittedLocale,
-			EngineVersion: v.EngineVersion, CreatedAt: v.CreatedAt, Locales: v.Locales,
+			EngineVersion: v.EngineVersion, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, Locales: v.Locales,
 			Applications: &v.Applications, ShareLinks: &v.ShareLinks,
 		})
 	}
@@ -264,7 +382,7 @@ func (h *Handlers) getVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, versionJSON{
 		Number: v.Number, Message: v.Message, CommittedLocale: v.CommittedLocale,
-		EngineVersion: v.EngineVersion, CreatedAt: v.CreatedAt, Locales: v.Locales,
+		EngineVersion: v.EngineVersion, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, Locales: v.Locales,
 	})
 }
 
