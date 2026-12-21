@@ -81,6 +81,7 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 		"GET /api/v1/cvs/{cvId}/draft":                                 h.getDraft,
 		"PUT /api/v1/cvs/{cvId}/draft":                                 h.saveDraft,
 		"DELETE /api/v1/cvs/{cvId}/draft":                              h.discardDraft,
+		"POST /api/v1/cvs/{cvId}/draft/new-version":                    h.startNewVersion,
 		"GET /api/v1/cvs/{cvId}/versions":                              h.listVersions,
 		"POST /api/v1/cvs/{cvId}/versions":                             h.createVersion,
 		"GET /api/v1/cvs/{cvId}/versions/{n}":                          h.getVersion,
@@ -133,7 +134,8 @@ type draftJSON struct {
 	Locale      string    `json:"locale"`
 	Content     string    `json:"content"`
 	Revision    int64     `json:"revision"`
-	BaseVersion *int32    `json:"base_version"`
+	BaseVersion *int32    `json:"base_version"` // the version the draft is tied to and compared with
+	NewVersion  bool      `json:"new_version"`  // saving makes a new version (no base: always)
 	Dirty       bool      `json:"dirty"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -141,7 +143,7 @@ type draftJSON struct {
 func toDraft(d dbgen.GetDraftRow) draftJSON {
 	return draftJSON{
 		Locale: d.Locale, Content: d.Content, Revision: d.Revision,
-		BaseVersion: optionalNumber(d.BaseVersionNumber), Dirty: d.Dirty, UpdatedAt: d.UpdatedAt,
+		BaseVersion: optionalNumber(d.BaseVersionNumber), NewVersion: d.NewVersion || !d.BaseVersionID.Valid, Dirty: d.Dirty, UpdatedAt: d.UpdatedAt,
 	}
 }
 

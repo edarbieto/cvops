@@ -44,7 +44,10 @@ export type Draft = {
   locale: string
   content: string
   revision: number
+  /** The version the draft is tied to and compared with (null before the first version). */
   base_version: number | null
+  /** Saving makes a new version; otherwise it defaults to overwriting base_version. */
+  new_version: boolean
   dirty: boolean
   updated_at: string
 }
@@ -317,6 +320,10 @@ export const deleteVersion = (id: string, n: number, force: boolean) =>
   request<void>('DELETE', `/cvs/${id}/versions/${n}${force ? '?force=true' : ''}`)
 export const restoreVersion = (id: string, n: number, ifRevision: number) =>
   request<Draft>('POST', `/cvs/${id}/versions/${n}/restore`, { if_revision: ifRevision })
+/** Puts the latest version's content in the draft, to be saved as a new version. Throws
+ * NO_BASE_VERSION when the CV has no version, DRAFT_CONFLICT when stale. */
+export const startNewVersion = (id: string, ifRevision: number) =>
+  request<Draft>('POST', `/cvs/${id}/draft/new-version`, { if_revision: ifRevision })
 export const discardDraft = (id: string, ifRevision: number) =>
   request<Draft>('DELETE', `/cvs/${id}/draft?if_revision=${ifRevision}`)
 

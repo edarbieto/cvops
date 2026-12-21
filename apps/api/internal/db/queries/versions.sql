@@ -23,7 +23,9 @@ INSERT INTO cv_version_contents (version_id, locale, content, content_sha256, or
 VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: SetDraftBase :exec
-UPDATE cv_drafts SET base_version_id = @base_version_id
+-- base_version_id: the version the draft is tied to and compared with; new_version: saving
+-- makes a new version instead of overwriting the base.
+UPDATE cv_drafts SET base_version_id = @base_version_id, new_version = @new_version
 WHERE cv_id = @cv_id AND locale = (SELECT primary_locale FROM cvs WHERE id = @cv_id);
 
 -- name: ReplaceDraftContent :one

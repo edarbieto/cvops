@@ -42,6 +42,7 @@ type CvDraft struct {
 	BaseVersionID pgtype.UUID
 	Revision      int64
 	UpdatedAt     time.Time
+	NewVersion    bool
 }
 
 type CvLocale struct {

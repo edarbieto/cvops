@@ -201,7 +201,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] The server formats CV YAML on save (drafts, versions, translations, imports and tailorings); the browser never does (ADR-006)
 - [x] Delete a single version, pulled forward from Later: numbers never reused, `409 VERSION_IN_USE` until the user confirms; job applications keep their status and lose the link, pinned share links are deleted (amends ADR-006)
 - [x] Downloads and shared pages work in production: engine-worker's files are readable by the API (they were `0600` for another user)
-- [x] Overwrite a version with the draft, to polish a CV already sent: the save dialog asks for a new version or one to overwrite (the restored one by default, remembered in the browser); job applications and share links keep the number and show the new text; translations stay, marked outdated; a translation sent with a job application can be edited (amends ADR-006 and ADR-007)
+- [x] Overwrite a version with the draft, to polish a CV already sent: the draft is a workbench tied to a version: restoring a version ties it to that one, which saving updates by default, and "New version" starts the next one from the latest; the editor shows "Draft of V3" or "New version"; job applications and share links keep the number and show the new text; translations stay, marked outdated; a translation sent with a job application can be edited (amends ADR-006 and ADR-007)
 
 **Done when:** a clean VPS runs CVOps from the guide in under 10 minutes, and the
 maintainer's EN/ES CV and applications live in it.

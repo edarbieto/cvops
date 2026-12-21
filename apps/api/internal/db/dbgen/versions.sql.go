@@ -284,7 +284,7 @@ func (q *Queries) ListVersions(ctx context.Context, cvID uuid.UUID) ([]ListVersi
 
 const lockDraft = `-- name: LockDraft :one
 
-SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at, c.primary_locale
+SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at, d.new_version, c.primary_locale
 FROM cv_drafts d
 JOIN cvs c ON c.id = d.cv_id
 WHERE d.cv_id = $1 AND d.locale = c.primary_locale AND c.user_id = $2
@@ -303,6 +303,7 @@ type LockDraftRow struct {
 	BaseVersionID pgtype.UUID
 	Revision      int64
 	UpdatedAt     time.Time
+	NewVersion    bool
 	PrimaryLocale string
 }
 
@@ -318,6 +319,7 @@ func (q *Queries) LockDraft(ctx context.Context, arg LockDraftParams) (LockDraft
 		&i.BaseVersionID,
 		&i.Revision,
 		&i.UpdatedAt,
+		&i.NewVersion,
 		&i.PrimaryLocale,
 	)
 	return i, err
@@ -423,17 +425,20 @@ func (q *Queries) ReplaceDraftContent(ctx context.Context, arg ReplaceDraftConte
 }
 
 const setDraftBase = `-- name: SetDraftBase :exec
-UPDATE cv_drafts SET base_version_id = $1
-WHERE cv_id = $2 AND locale = (SELECT primary_locale FROM cvs WHERE id = $2)
+UPDATE cv_drafts SET base_version_id = $1, new_version = $2
+WHERE cv_id = $3 AND locale = (SELECT primary_locale FROM cvs WHERE id = $3)
 `
 
 type SetDraftBaseParams struct {
 	BaseVersionID pgtype.UUID
+	NewVersion    bool
 	CvID          uuid.UUID
 }
 
+// base_version_id: the version the draft is tied to and compared with; new_version: saving
+// makes a new version instead of overwriting the base.
 func (q *Queries) SetDraftBase(ctx context.Context, arg SetDraftBaseParams) error {
-	_, err := q.db.Exec(ctx, setDraftBase, arg.BaseVersionID, arg.CvID)
+	_, err := q.db.Exec(ctx, setDraftBase, arg.BaseVersionID, arg.NewVersion, arg.CvID)
 	return err
 }
 

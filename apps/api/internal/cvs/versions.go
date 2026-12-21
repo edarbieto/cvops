@@ -412,8 +412,9 @@ func (h *Handlers) getVersionContent(w http.ResponseWriter, r *http.Request) {
 }
 
 // restoreVersion: POST /cvs/{cvId}/versions/{n}/restore {if_revision}
-// Copies the version's base content into the draft. History is never rewritten: the
-// draft keeps its base (the latest saved version), so the restore is an unsaved change.
+// Puts the version's base content on the workbench: the draft takes it and is tied to
+// that version (its base, not a new version), so saving defaults to overwriting it.
+// History is never rewritten by a restore.
 func (h *Handlers) restoreVersion(w http.ResponseWriter, r *http.Request) {
 	cvID, ok := cvID(w, r)
 	if !ok {
@@ -443,6 +444,59 @@ func (h *Handlers) restoreVersion(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err := q.ReplaceDraftContent(r.Context(), dbgen.ReplaceDraftContentParams{
 			Content: c.Content.String, CvID: cvID,
+		}); err != nil {
+			return err
+		}
+		if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{
+			BaseVersionID: pgtype.UUID{Bytes: c.VersionID, Valid: true}, NewVersion: false, CvID: cvID,
+		}); err != nil {
+			return err
+		}
+		return q.TouchCV(r.Context(), cvID)
+	})
+	if ok {
+		h.respondDraft(w, r, cvID)
+	}
+}
+
+// startNewVersion: POST /cvs/{cvId}/draft/new-version {if_revision}
+// Puts the latest version's base content on the workbench for a new version: the draft
+// takes it, its base becomes the latest version and saving makes a new version. A CV with
+// no version is 409 NO_BASE_VERSION (its draft already makes the first one).
+func (h *Handlers) startNewVersion(w http.ResponseWriter, r *http.Request) {
+	cvID, ok := cvID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		IfRevision *int64 `json:"if_revision"`
+	}
+	if !httpx.DecodeJSON(w, r, 4096, &req) {
+		return
+	}
+	if req.IfRevision == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "REQUEST_INVALID", "if_revision is required")
+		return
+	}
+	ok = h.withLockedDraft(w, r, cvID, req.IfRevision, func(q *dbgen.Queries, d dbgen.LockDraftRow) error {
+		latest, err := q.LatestVersionID(r.Context(), cvID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpx.WriteError(w, http.StatusConflict, "NO_BASE_VERSION", "save a version first")
+			return errRequestHandled
+		} else if err != nil {
+			return err
+		}
+		content, err := q.GetVersionContentByID(r.Context(), dbgen.GetVersionContentByIDParams{VersionID: latest, Locale: d.PrimaryLocale})
+		if err != nil {
+			return err
+		}
+		if content.String != d.Content {
+			if _, err := q.ReplaceDraftContent(r.Context(), dbgen.ReplaceDraftContentParams{Content: content.String, CvID: cvID}); err != nil {
+				return err
+			}
+		}
+		if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{
+			BaseVersionID: pgtype.UUID{Bytes: latest, Valid: true}, NewVersion: true, CvID: cvID,
 		}); err != nil {
 			return err
 		}
@@ -512,7 +566,8 @@ func (h *Handlers) deleteVersion(w http.ResponseWriter, r *http.Request) {
 			} else if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
-			if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{BaseVersionID: base, CvID: cvID}); err != nil {
+			// The version it was tied to is gone: its work becomes a new version.
+			if err := q.SetDraftBase(r.Context(), dbgen.SetDraftBaseParams{BaseVersionID: base, NewVersion: true, CvID: cvID}); err != nil {
 				return err
 			}
 		}

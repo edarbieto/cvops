@@ -20,6 +20,7 @@ type draftFull struct {
 	Content     string `json:"content"`
 	Revision    int64  `json:"revision"`
 	BaseVersion *int   `json:"base_version"`
+	NewVersion  bool   `json:"new_version"`
 	Dirty       bool   `json:"dirty"`
 }
 
@@ -81,18 +82,42 @@ func TestVersionsLifecycle(t *testing.T) {
 		t.Fatalf("latest_version: %v", cv.LatestVersion)
 	}
 
-	// Restore v1: content comes back, base stays v2, so it is an unsaved change.
+	if d = hs.draft(cv.ID); d.NewVersion || *d.BaseVersion != 2 {
+		t.Fatalf("draft after v2 is tied to it: %+v", d)
+	}
+
+	// Restore v1: the workbench takes it and is tied to v1, with no changes yet.
 	d = decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"if_revision":4}`), http.StatusOK)
-	if d.Content != "v1" || !d.Dirty || *d.BaseVersion != 2 || d.Revision != 5 {
+	if d.Content != "v1" || d.Dirty || d.NewVersion || *d.BaseVersion != 1 || d.Revision != 5 {
 		t.Fatalf("restored: %+v", d)
 	}
-	// Discard goes back to the base (v2).
-	d = decode[draftFull](t, hs.api("DELETE", draftURL+"?if_revision=5", ""), http.StatusOK)
-	if d.Content != "v2" || d.Dirty || d.Revision != 6 {
+	// Edits are changes to v1; discarding goes back to it.
+	d = hs.editDraft(cv.ID, "v1b")
+	if !d.Dirty || *d.BaseVersion != 1 {
+		t.Fatalf("edited: %+v", d)
+	}
+	d = decode[draftFull](t, hs.api("DELETE", draftURL+"?if_revision=6", ""), http.StatusOK)
+	if d.Content != "v1" || d.Dirty || *d.BaseVersion != 1 || d.Revision != 7 {
 		t.Fatalf("discarded: %+v", d)
 	}
-	if rec := hs.api("DELETE", draftURL+"?if_revision=5", ""); rec.Code != http.StatusConflict {
+	if rec := hs.api("DELETE", draftURL+"?if_revision=6", ""); rec.Code != http.StatusConflict {
 		t.Fatalf("stale discard = %d", rec.Code)
+	}
+
+	// New version: the workbench takes the latest version, to be saved as the next one.
+	if rec := hs.api("POST", draftURL+"/new-version", `{"if_revision":6}`); !strings.Contains(rec.Body.String(), "DRAFT_CONFLICT") {
+		t.Fatalf("stale new version: %d %s", rec.Code, rec.Body)
+	}
+	d = decode[draftFull](t, hs.api("POST", draftURL+"/new-version", `{"if_revision":7}`), http.StatusOK)
+	if d.Content != "v2" || d.Dirty || !d.NewVersion || *d.BaseVersion != 2 || d.Revision != 8 {
+		t.Fatalf("new version: %+v", d)
+	}
+	d = hs.editDraft(cv.ID, "v3")
+	if n := decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":"third","if_revision":9}`), http.StatusCreated); n.Number != 3 {
+		t.Fatalf("third: %d", n.Number)
+	}
+	if d = hs.draft(cv.ID); d.NewVersion || d.Dirty || *d.BaseVersion != 3 {
+		t.Fatalf("draft after v3: %+v", d)
 	}
 	for _, path := range []string{base + "/versions/9", base + "/versions/0", base + "/versions/x", base + "/versions/1/content/es"} {
 		if rec := hs.api("GET", path, ""); rec.Code != http.StatusNotFound {

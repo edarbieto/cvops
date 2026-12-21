@@ -83,14 +83,19 @@ A CV has one draft, in its base language (ADR-006).
 | PUT | /api/v1/cvs/{cvId}/versions/{n} | Overwrite version `n` with the draft `{message, if_revision}` → `200 {number, revision}`: its base content becomes the draft (validated, `422 CV_INVALID`, and stored formatted) and its message `message`; the number, `created_at`, translations, job applications and share links stay. Job applications and share links show the new content (share files are generated again on the next visit); every translation of it becomes `outdated`. The draft takes the saved text and `n` becomes its base; `revision` is the draft's after that. The same content as `n` is `409 VERSION_NOTHING_TO_SAVE` (with `details.revision` when only the layout differed, as in `POST`); `409 TRANSLATION_PENDING` while a machine translation of `n` is pending; `409 DRAFT_CONFLICT` when stale | owner |
 | DELETE | /api/v1/cvs/{cvId}/versions/{n} | `?force=true` → `204`: deletes the version and its translations. Job applications sent with it keep their status and job description and lose the link (`version` and `locale` become `null`); share links pinned to it are deleted. Without `force=true`, either is `409 VERSION_IN_USE` with `details.applications` and `details.share_links`, for the client to confirm. A draft based on it is rebased on the newest version left (none: no base). Numbers are not reused | owner |
 | GET | /api/v1/cvs/{cvId}/versions/{n}/content/{locale} | `Translation` with `content` (the base or one translation); `404 VERSION_NOT_FOUND` when the version has no content in that language, `409 CONTENT_PENDING` while a machine translation is pending or failed | owner |
-| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy the version's base content into the draft `{if_revision}` → `Draft`; the base stays the latest version, so the restore is an unsaved change | owner |
+| POST | /api/v1/cvs/{cvId}/versions/{n}/restore | Copy the version's base content into the draft `{if_revision}` → `Draft`, tied to version `n` (`base_version` = n, `new_version` false, not dirty) | owner |
+| POST | /api/v1/cvs/{cvId}/draft/new-version | Start a new version `{if_revision}` → `Draft`: the draft takes the latest version's base content, `base_version` = latest, `new_version` true; `409 NO_BASE_VERSION` without versions, `409 DRAFT_CONFLICT` when stale | owner |
 
-`Draft`: `{locale, content, revision, base_version, dirty, updated_at}`. `revision` starts at
+`Draft`: `{locale, content, revision, base_version, new_version, dirty, updated_at}`. The
+draft is a workbench tied to `base_version` (ADR-006): `dirty` compares with it, and
+`new_version` says the client saves it as a new version (`POST /versions`) rather than over
+`base_version` (`PUT /versions/{n}`); it is always true before the first version. `revision` starts at
 1 and grows on every save; it is the optimistic-concurrency token. Drafts are stored as
 typed, valid or not (max 256 KB).
 
-Saving a version keeps the draft content and makes the new version its base (`dirty` becomes
-false). `Version`: `{number, message, committed_locale, engine_version, created_at, locales[]}`.
+Saving a version, new or overwritten, keeps the draft content and ties the draft to it
+(`dirty` and `new_version` become false). Deleting the draft's version ties it to the newest
+version left, as a new version. `Version`: `{number, message, committed_locale, engine_version, created_at, locales[]}`.
 
 ### Translations
 

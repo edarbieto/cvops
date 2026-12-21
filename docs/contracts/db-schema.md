@@ -94,7 +94,8 @@ One per CV, in its base language (ADR-006): queries read the row whose `locale` 
 | cv_id | uuid | PK part | |
 | locale | text | PK part; FK (cv_id, locale) cv_locales ON DELETE CASCADE | The CV's base language |
 | content | text | NOT NULL | YAML as typed |
-| base_version_id | uuid | FK cv_versions ON DELETE SET NULL, NULL | NULL before first version |
+| base_version_id | uuid | FK cv_versions ON DELETE SET NULL, NULL | The version the draft is tied to and compared with: set by saving, restoring and "new version"; NULL before the first version |
+| new_version | boolean | NOT NULL DEFAULT false | Saving makes a new version instead of overwriting the base (set by "new version" and when the base is deleted) (00017) |
 | revision | bigint | NOT NULL DEFAULT 1 | Optimistic concurrency token, +1 per save |
 | updated_at | timestamptz | NOT NULL | |
 

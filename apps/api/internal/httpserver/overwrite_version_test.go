@@ -55,7 +55,7 @@ func TestOverwriteVersion(t *testing.T) {
 	decode[linkBody](t, hs.api("POST", base+"/share-links", `{"locale":"en","version":1}`), http.StatusCreated)
 
 	d := decode[draftFull](t, hs.api("POST", base+"/versions/1/restore", `{"if_revision":`+strconv.FormatInt(hs.draft(cvID).Revision, 10)+`}`), http.StatusOK)
-	if d.Content != "v1" || !d.Dirty {
+	if d.Content != "v1" || d.Dirty || *d.BaseVersion != 1 {
 		t.Fatalf("restored: %+v", d)
 	}
 	d = hs.editDraft(cvID, "v1:  polished") // formatted on save to "v1: polished"

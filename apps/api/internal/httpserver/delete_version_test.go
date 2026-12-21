@@ -64,7 +64,7 @@ func TestDeleteVersion(t *testing.T) {
 		t.Fatalf("delete v3: %d %s", rec.Code, rec.Body)
 	}
 	d := decode[draftFull](t, hs.api("GET", base+"/draft", ""), http.StatusOK)
-	if d.BaseVersion == nil || *d.BaseVersion != 1 || !d.Dirty {
+	if d.BaseVersion == nil || *d.BaseVersion != 1 || !d.Dirty || !d.NewVersion {
 		t.Fatalf("draft after deleting its base: %+v", d)
 	}
 	created := decode[struct{ Number int }](t, hs.api("POST", base+"/versions", `{"message":"again","if_revision":`+strconv.FormatInt(d.Revision, 10)+`}`), http.StatusCreated)

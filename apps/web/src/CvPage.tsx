@@ -8,6 +8,7 @@ import {
   LinkSimple,
   PaintBrush,
   PencilSimple,
+  Plus,
   Sparkle,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -19,8 +20,9 @@ import {
   getCv,
   getDraft,
   deleteVersion,
-  listVersions,
+  getVersion,
   overwriteVersion,
+  startNewVersion,
   restoreVersion,
   saveDraft,
   updateCv,
@@ -41,7 +43,6 @@ import YamlEditor, { type EditorApi } from './editor/YamlEditor'
 import FormView from './form/FormView'
 import Paper from './preview/Paper'
 import { usePreview } from './preview/usePreview'
-import { forgetRestore, rememberRestore, restoredFrom } from './restored'
 import { navigate } from './router'
 import TailorDialog from './TailorDialog'
 import { useDialog } from './ui/dialogs'
@@ -89,7 +90,12 @@ export default function CvPage({ id }: { id: string }) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const preview = usePreview()
   const { diagnostics, timings, show: showPreview, edit: editPreview } = preview
-  const [base, setBase] = useState<{ version: number | null; dirty: boolean }>({ version: null, dirty: true })
+  // The version the draft is tied to (null: none yet), and whether saving makes a new version.
+  const [base, setBase] = useState<{ version: number | null; newVersion: boolean; dirty: boolean }>({
+    version: null,
+    newVersion: true,
+    dirty: true,
+  })
   const [tab, setTab] = useState<'preview' | 'history' | 'share'>('preview')
   const { prefs } = usePrefs()
   const [leftTab, setLeftTab] = useState(prefs.editor_view)
@@ -126,7 +132,7 @@ export default function CvPage({ id }: { id: string }) {
       setInitial(text)
       setContent(text)
       setDocKey((k) => k + 1)
-      setBase({ version: d.base_version, dirty: d.dirty })
+      setBase({ version: d.base_version, newVersion: d.new_version, dirty: d.dirty })
       setState('saved')
       showPreview(text)
     },
@@ -155,7 +161,7 @@ export default function CvPage({ id }: { id: string }) {
         const d = await saveDraft(cv.id, text, ifRevision)
         revision.current = d.revision
         savedContent.current = text
-        setBase({ version: d.base_version, dirty: d.dirty })
+        setBase({ version: d.base_version, newVersion: d.new_version, dirty: d.dirty })
         setState(latest.current === text ? 'saved' : 'pending')
         return true
       } catch (err) {
@@ -197,44 +203,55 @@ export default function CvPage({ id }: { id: string }) {
     return save(latest.current, revision.current)
   }
 
-  /** Asks for the message and where to save: a new version, or over an existing one (the
-   * default after a restore, for the version restored). null when cancelled. */
-  async function askSaveTarget(versions: Version[]): Promise<{ message: string; over: Version | null } | null> {
+  /** Asks for the message and where to save. A draft tied to a version offers to save
+   * over it (the default) or as a new version; a new version only asks for the message.
+   * null when cancelled. */
+  async function askSaveTarget(tied: Version | null): Promise<{ message: string; over: Version | null } | null> {
     if (!cv) return null
     const next = (cv.latest_version ?? 0) + 1
-    const restored = restoredFrom(cv.id)
+    if (!tied) {
+      const message = await dialog.prompt({
+        title: t.editor.saveNewTitle(next),
+        label: t.editor.whatChanged,
+        placeholder: t.editor.whatChangedPlaceholder,
+        confirmLabel: t.editor.saveVersion,
+        maxLength: 500,
+      })
+      return message ? { message, over: null } : null
+    }
     const answer = await dialog.promptChoice({
       title: t.editor.saveTitle,
       choiceLabel: t.editor.saveAs,
       choices: [
+        {
+          value: 'over',
+          label: t.editor.saveOver(tied.number),
+          hint: t.editor.saveOverHint(tied.number, tied.locales.length > 1),
+          text: tied.message,
+        },
         { value: 'new', label: t.editor.saveAsNew(next) },
-        ...versions.map((v) => ({
-          value: String(v.number),
-          label: t.editor.saveOver(v.number, v.message),
-          hint: t.editor.saveOverHint(v.number, v.locales.length > 1),
-          text: v.message,
-        })),
       ],
-      choice: versions.some((v) => v.number === restored) ? String(restored) : 'new',
       label: t.editor.whatChanged,
       placeholder: t.editor.whatChangedPlaceholder,
       confirmLabel: t.editor.saveVersion,
       maxLength: 500,
     })
     if (!answer?.text) return null
-    return { message: answer.text, over: versions.find((v) => String(v.number) === answer.choice) ?? null }
+    return { message: answer.text, over: answer.choice === 'over' ? tied : null }
   }
 
   async function onSaveVersion() {
     if (!cv) return
-    let versions: Version[]
-    try {
-      versions = await listVersions(cv.id)
-    } catch (err) {
-      toast({ kind: 'error', title: errorText(t, err) })
-      return
+    let tied: Version | null = null
+    if (base.version !== null && !base.newVersion) {
+      try {
+        tied = await getVersion(cv.id, base.version)
+      } catch (err) {
+        toast({ kind: 'error', title: errorText(t, err) })
+        return
+      }
     }
-    const target = await askSaveTarget(versions)
+    const target = await askSaveTarget(tied)
     if (!target) return
     const { message: versionMessage, over } = target
     setBusy(true)
@@ -243,9 +260,8 @@ export default function CvPage({ id }: { id: string }) {
       const v = over
         ? await overwriteVersion(cv.id, over.number, versionMessage, revision.current)
         : await createVersion(cv.id, versionMessage, revision.current)
-      forgetRestore(cv.id)
       if (v.revision !== revision.current) await adoptDraft()
-      setBase({ version: v.number, dirty: false })
+      setBase({ version: v.number, newVersion: false, dirty: false })
       if (!over) setCv({ ...cv, latest_version: v.number })
       setHistoryKey((k) => k + 1)
       toast({ title: over ? t.editor.versionOverwritten(v.number) : t.editor.versionSaved(v.number), description: versionMessage })
@@ -292,7 +308,6 @@ export default function CvPage({ id }: { id: string }) {
   function closeTailoring(saved: boolean) {
     setTailoring(false)
     if (!saved) return
-    if (cv) forgetRestore(cv.id) // the draft now holds the tailored version
     load().catch((err) => toast({ kind: 'error', title: errorText(t, err) }))
     setHistoryKey((k) => k + 1)
   }
@@ -305,8 +320,21 @@ export default function CvPage({ id }: { id: string }) {
       confirmLabel: t.editor.restoreConfirm(n),
     })
     if (!ok) return
-    const restored = await replaceDraft(() => restoreVersion(cv.id, n, revision.current), t.editor.restored(n))
-    if (restored) rememberRestore(cv.id, n)
+    void replaceDraft(() => restoreVersion(cv.id, n, revision.current), t.editor.restored(n))
+  }
+
+  /** Puts the latest version on the workbench, to be saved as the next version. */
+  async function onNewVersion() {
+    if (!cv || cv.latest_version === null) return
+    if (base.dirty) {
+      const ok = await dialog.confirm({
+        title: t.editor.newVersionTitle(cv.latest_version + 1),
+        body: base.newVersion ? t.editor.newVersionBodyNew(cv.latest_version) : t.editor.newVersionBody(cv.latest_version, base.version ?? 0),
+        confirmLabel: t.editor.newVersionConfirm,
+      })
+      if (!ok) return
+    }
+    void replaceDraft(() => startNewVersion(cv.id, revision.current), t.editor.newVersionStarted(cv.latest_version, cv.latest_version + 1))
   }
 
   async function onDeleteVersion(v: Version) {
@@ -329,10 +357,9 @@ export default function CvPage({ id }: { id: string }) {
     try {
       // Unlinks only what the dialog listed: a link made since is VERSION_IN_USE.
       await deleteVersion(cv.id, v.number, linked)
-      if (restoredFrom(cv.id) === v.number) forgetRestore(cv.id)
       const [c, d] = await Promise.all([getCv(cv.id), getDraft(cv.id)])
       setCv(c)
-      setBase({ version: d.base_version, dirty: d.dirty })
+      setBase({ version: d.base_version, newVersion: d.new_version, dirty: d.dirty })
       toast({ title: t.editor.versionDeleted(v.number) })
     } catch (err) {
       toast({ kind: 'error', title: errorText(t, err) })
@@ -350,7 +377,7 @@ export default function CvPage({ id }: { id: string }) {
       confirmLabel: t.common.discard,
     })
     if (!ok) return
-    if (await replaceDraft(() => discardDraft(cv.id, revision.current), t.editor.discarded(base.version))) forgetRestore(cv.id)
+    void replaceDraft(() => discardDraft(cv.id, revision.current), t.editor.discarded(base.version))
   }
 
   const draftText = useCallback(() => latest.current, [])
@@ -379,7 +406,7 @@ export default function CvPage({ id }: { id: string }) {
       latest.current = d.content
       editorApi.current?.replace(d.content)
     }
-    setBase({ version: d.base_version, dirty: d.dirty })
+    setBase({ version: d.base_version, newVersion: d.new_version, dirty: d.dirty })
     setState('saved')
   }
 
@@ -439,9 +466,13 @@ export default function CvPage({ id }: { id: string }) {
         <h1>{cv.title}</h1>
         {base.version === null ? (
           <span className="tag dashed lower">{t.editor.noVersionsTag}</span>
+        ) : base.newVersion ? (
+          <span className="tag dashed" title={t.editor.newVersionTagTitle(base.version, (cv.latest_version ?? 0) + 1)}>
+            {t.editor.newVersionTag}
+          </span>
         ) : base.dirty ? (
           <span className="tag dashed" title={t.editor.draftTitle(base.version)}>
-            {t.common.draft}
+            {t.editor.draftOf(base.version)}
           </span>
         ) : (
           <span className="tag" title={t.editor.matchesVersion}>
@@ -473,6 +504,16 @@ export default function CvPage({ id }: { id: string }) {
           version={cleanVersion ?? 'draft'}
           before={async () => problems.errors === 0 && (await flush())}
         />
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => void onNewVersion()}
+            disabled={busy || !online || cv.latest_version === null || (base.newVersion && !base.dirty)}
+            title={t.editor.newVersionButtonTitle}
+          >
+            {t.editor.newVersion}
+          </button>
+        )}
         <button
           type="button"
           className="primary"
@@ -497,6 +538,16 @@ export default function CvPage({ id }: { id: string }) {
               ? [
                   { label: t.common.renameItem, icon: <PencilSimple size={16} />, onSelect: () => void rename() },
                   { label: t.editor.themeItem, icon: <PaintBrush size={16} />, onSelect: () => setPickTheme(true) },
+                ]
+              : []),
+            ...(compact
+              ? [
+                  {
+                    label: t.editor.newVersion,
+                    icon: <Plus size={16} />,
+                    disabled: busy || !online || cv.latest_version === null || (base.newVersion && !base.dirty),
+                    onSelect: () => void onNewVersion(),
+                  },
                 ]
               : []),
             ...(instance?.ai?.enabled

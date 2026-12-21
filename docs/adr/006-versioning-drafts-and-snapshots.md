@@ -49,8 +49,7 @@ Chosen option: **A**.
   saved by hand), job applications and share links, which show the new content. The use
   case is a CV already sent that must be polished between interviews; keeping a new number
   would break the link to the application. The previous content is not kept: to keep it,
-  save a new version instead. The web app offers it after a restore: the save dialog then
-  defaults to overwriting the restored version (remembered in the browser, per CV).
+  save a new version instead.
 - A version can be deleted (2026-12-17). Its job applications keep their status and job description but
   lose the link (after the user confirms), share links pinned to it are deleted, and its
   number is never given again.
@@ -58,7 +57,16 @@ Chosen option: **A**.
   between any two versions (base content or the same translation), or between the draft
   and its base version.
   The API only serves contents.
-- Restoring an old version copies its content into the draft (history is never rewritten).
+- **The draft is a workbench tied to one version** (2026-12-21): `base_version_id` is the
+  version it holds and is compared with, and `new_version` says whether saving makes a new
+  version. Restoring version N copies its content into the draft and ties the draft to N
+  (no changes yet); saving then defaults to overwriting N, with "save as a new version" as
+  the alternative. "New version" copies the latest version into the draft with
+  `new_version` set: saving makes the next number. Saving either way ties the draft to the
+  version saved. A draft whose version is deleted is tied to the newest version left as a
+  new version. The editor shows which: "V3" (no changes), "Draft of V3", or "New version".
+  History is never rewritten by a restore. Until 2026-12-21 a restore kept the latest
+  version as the base and always saved a new version.
 - Conflict on concurrent tabs: draft `PUT` carries the last seen `revision` (a counter, immune to clock precision); a mismatch
   returns `409 DRAFT_CONFLICT` and the UI offers to reload or overwrite.
 

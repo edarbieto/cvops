@@ -57,7 +57,7 @@ WITH lang AS (
 )
 INSERT INTO cv_drafts (cv_id, locale, content)
 SELECT c.id, c.primary_locale, $1 FROM cvs c WHERE c.id = $2
-RETURNING cv_id, locale, content, base_version_id, revision, updated_at
+RETURNING cv_id, locale, content, base_version_id, revision, updated_at, new_version
 `
 
 type CreateDraftParams struct {
@@ -76,6 +76,7 @@ func (q *Queries) CreateDraft(ctx context.Context, arg CreateDraftParams) (CvDra
 		&i.BaseVersionID,
 		&i.Revision,
 		&i.UpdatedAt,
+		&i.NewVersion,
 	)
 	return i, err
 }
@@ -147,7 +148,7 @@ func (q *Queries) GetCV(ctx context.Context, arg GetCVParams) (GetCVRow, error) 
 }
 
 const getDraft = `-- name: GetDraft :one
-SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at,
+SELECT d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at, d.new_version,
        coalesce(v.number, 0)::int AS base_version_number,
        (d.base_version_id IS NULL OR d.content IS DISTINCT FROM vc.content)::boolean AS dirty
 FROM cv_drafts d
@@ -169,6 +170,7 @@ type GetDraftRow struct {
 	BaseVersionID     pgtype.UUID
 	Revision          int64
 	UpdatedAt         time.Time
+	NewVersion        bool
 	BaseVersionNumber int32
 	Dirty             bool
 }
@@ -184,6 +186,7 @@ func (q *Queries) GetDraft(ctx context.Context, arg GetDraftParams) (GetDraftRow
 		&i.BaseVersionID,
 		&i.Revision,
 		&i.UpdatedAt,
+		&i.NewVersion,
 		&i.BaseVersionNumber,
 		&i.Dirty,
 	)
@@ -254,7 +257,7 @@ SET content = $1, revision = d.revision + 1, updated_at = now()
 FROM cvs c
 WHERE c.id = d.cv_id AND c.user_id = $2 AND d.locale = c.primary_locale
   AND d.cv_id = $3 AND d.revision = $4
-RETURNING d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at
+RETURNING d.cv_id, d.locale, d.content, d.base_version_id, d.revision, d.updated_at, d.new_version
 `
 
 type SaveDraftParams struct {
@@ -280,6 +283,7 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (CvDraft, 
 		&i.BaseVersionID,
 		&i.Revision,
 		&i.UpdatedAt,
+		&i.NewVersion,
 	)
 	return i, err
 }
