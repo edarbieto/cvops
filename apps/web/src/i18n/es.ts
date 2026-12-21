@@ -513,6 +513,7 @@ const es: Messages = {
     restore: 'Restaurar',
     restoreTitle: 'Copiar esta versión en el borrador',
     deleteTitle: 'Eliminar esta versión',
+    viewTitle: 'Ver esta versión y sus idiomas',
     compare: 'Comparar',
     olderSide: 'Lado anterior',
     newerSide: 'Lado posterior',
@@ -574,6 +575,9 @@ const es: Messages = {
   },
 
   translation: {
+    editInDraft: 'Editar en el borrador',
+    editInDraftTitle: 'Llevar esta versión al borrador, para actualizarla o empezar una nueva desde ella',
+    readOnly: 'solo lectura: edítala en el borrador',
     translatingStatus: 'Traduciendo…',
     aiFailed: 'Falló la traducción con IA',
     outdated: 'desactualizada: tradúcela de nuevo, o revísala y guárdala',
@@ -594,7 +598,6 @@ const es: Messages = {
     leaveBody: 'Se pierden tus cambios en esta traducción.',
     leave: 'Salir',
     backTo: (title: string) => `Volver a ${title}`,
-    isBase: (language: string) => `${language} es el idioma base de este CV; edítalo en el borrador.`,
     unsupported: (locale: string) => `Idioma no disponible: ${locale}.`,
     translatingTo: (n: number, language: string) => `Traduciendo V${n} al ${language.toLocaleLowerCase('es')}…`,
     takesAMinute: 'Suele tardar alrededor de un minuto; puedes salir de esta página.',

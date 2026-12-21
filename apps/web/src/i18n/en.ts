@@ -520,6 +520,7 @@ const en = {
     restore: 'Restore',
     restoreTitle: 'Copy this version into the draft',
     deleteTitle: 'Delete this version',
+    viewTitle: 'View this version and its languages',
     compare: 'Compare',
     olderSide: 'Older side',
     newerSide: 'Newer side',
@@ -581,6 +582,9 @@ const en = {
   },
 
   translation: {
+    editInDraft: 'Edit in draft',
+    editInDraftTitle: 'Put this version in the draft, to update it or start a new one from it',
+    readOnly: 'read-only: edit it in the draft',
     translatingStatus: 'Translating…',
     aiFailed: 'AI translation failed',
     outdated: 'outdated: translate it again, or review it and save',
@@ -601,7 +605,6 @@ const en = {
     leaveBody: 'Your changes to this translation are lost.',
     leave: 'Leave',
     backTo: (title: string) => `Back to ${title}`,
-    isBase: (language: string) => `${language} is this CV's base language; edit it in the draft.`,
     unsupported: (locale: string) => `Unsupported language: ${locale}.`,
     translatingTo: (n: number, language: string) => `Translating V${n} to ${language}…`,
     takesAMinute: 'This usually takes about a minute; you can leave this page.',

@@ -95,10 +95,12 @@ type Props = {
   diagnostics: RenderDiagnostic[]
   label: string
   onReady?: (api: EditorApi) => void
+  /** Shown, selectable and searchable, but not editable (a saved version's base). */
+  readOnly?: boolean
 }
 
 /** Long lines soft-wrap by the account's word wrap preference (see WrapButton). */
-export default function YamlEditor({ initial, onChange, diagnostics, label, onReady }: Props) {
+export default function YamlEditor({ initial, onChange, diagnostics, label, onReady, readOnly = false }: Props) {
   const [wrap] = useWrap()
   const host = useRef<HTMLDivElement>(null)
   const hintId = useId()
@@ -129,6 +131,7 @@ export default function YamlEditor({ initial, onChange, diagnostics, label, onRe
           lintGutter(),
           schemaSupport({ examples: t.editor.schemaExamples }),
           EditorState.tabSize.of(2),
+          EditorState.readOnly.of(readOnly),
           EditorState.phrases.of(t.editorPhrases),
           keymap.of([{ key: 'Enter', run: indentAfterKey }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': hintId, tabindex: '0', spellcheck: 'false' }),

@@ -19,9 +19,11 @@ import {
   deleteTranslation,
   formatContent,
   getCv,
+  getDraft,
   getInstance,
   getTranslation,
   getVersion,
+  restoreVersion,
   saveTranslation,
   type Cv,
   type Translation,
@@ -64,8 +66,10 @@ function translationError(t: Messages, err: unknown): string {
 }
 
 /**
- * One translation of a saved version (ADR-007): made on request, by machine or by hand,
- * then edited freely. There is no draft: changes stay in this page until "Save".
+ * One language of a saved version. A translation (ADR-007) is made on request, by machine
+ * or by hand, then edited freely: there is no draft, changes stay in this page until
+ * "Save". The base language is the version as saved, read-only: it changes only through
+ * the draft ("Edit in draft" restores it there, ADR-006).
  */
 export default function TranslationPage({ cvId, number, locale }: Props) {
   const t = useT()
@@ -249,6 +253,27 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   if (loadError) return <p className="alert danger">{loadError}</p>
   if (!cv || !version || translation === undefined) return null
 
+  /** Opens the version in the draft: restores it there unless the draft already holds it. */
+  async function onEditInDraft() {
+    setBusy(true)
+    try {
+      const d = await getDraft(cvId)
+      if (d.base_version !== number || d.dirty) {
+        const ok =
+          !d.dirty ||
+          (await dialog.confirm({ title: t.editor.restoreTitle(number), body: t.editor.restoreBody, confirmLabel: t.editor.restoreConfirm(number) }))
+        if (!ok) return
+        await restoreVersion(cvId, number, d.revision)
+        toast({ title: t.editor.restored(number) })
+      }
+      navigate(`/cvs/${cvId}`)
+    } catch (err) {
+      toast({ kind: 'error', title: errorText(t, err) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const back = (
     <a
       className="button ghost icon"
@@ -268,13 +293,12 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   )
   const name = t.fmt.language(locale)
 
-  if (locale === cv.primary_locale || !(CV_LANGUAGES as readonly string[]).includes(locale)) {
+  // The base language is shown read-only below; only unsupported languages stop here.
+  if (!(CV_LANGUAGES as readonly string[]).includes(locale)) {
     return (
       <div className="cv-page">
         <div className="cv-head">{back}</div>
-        <p className="alert danger">
-          {locale === cv.primary_locale ? t.translation.isBase(name) : t.translation.unsupported(locale)}
-        </p>
+        <p className="alert danger">{t.translation.unsupported(locale)}</p>
       </div>
     )
   }
@@ -323,6 +347,8 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   }
 
   const problems = countProblems(t, diagnostics)
+  const isBase = locale === cv.primary_locale
+  const form = <FormView text={content} onChange={(text) => editorApi.current?.replace(text)} diagnostics={diagnostics} />
   return (
     <div className="cv-page">
       <div className="cv-head">
@@ -330,19 +356,25 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
         <h1>{cv.title}</h1>
         <span className="tag">v{number}</span>
         <span className="tag solid head-locale">{locale}</span>
-        <span className="tag lower head-origin" title={translation.provider ? t.translation.provider(translation.provider) : undefined}>
-          {translation.origin === 'machine' ? (
-            <>
-              <Sparkle size={10} />
-              {t.translation.aiTag}
-            </>
-          ) : (
-            t.translation.byHandTag
-          )}
-        </span>
-        <span className={`status ${dirty ? 'unsaved' : 'saved'}`}>
-          {dirty ? t.common.unsaved : t.common.saved}
-        </span>
+        {isBase ? (
+          <span className="tag lower head-origin">{t.translation.base}</span>
+        ) : (
+          <span className="tag lower head-origin" title={translation.provider ? t.translation.provider(translation.provider) : undefined}>
+            {translation.origin === 'machine' ? (
+              <>
+                <Sparkle size={10} />
+                {t.translation.aiTag}
+              </>
+            ) : (
+              t.translation.byHandTag
+            )}
+          </span>
+        )}
+        {!isBase && (
+          <span className={`status ${dirty ? 'unsaved' : 'saved'}`}>
+            {dirty ? t.common.unsaved : t.common.saved}
+          </span>
+        )}
         {/* Saving is announced by its toast; screen readers hear only a conflict here. */}
         <span className="sr-only" role="status">
           {conflict !== null ? t.translation.conflict : ''}
@@ -358,31 +390,40 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
             return !dirty
           }}
         />
-        <button
-          type="button"
-          className="primary"
-          disabled={busy || !online || !dirty || problems.errors > 0}
-          title={!online ? t.editor.needsConnection : problems.errors > 0 ? t.common.fixYamlFirst : undefined}
-          onClick={() => onSave()}
-        >
-          <Check size={16} />
-          {t.translation.save}
-        </button>
-        <Menu
-          className="icon"
-          label={t.common.moreActions}
-          disabled={busy}
-          trigger={<DotsThree size={16} weight="bold" />}
-          items={[
-            ...(machine
-              ? [{ label: t.translation.againItem, icon: <Sparkle size={16} />, onSelect: () => void onCreate('machine', true) }]
-              : []),
-            { label: t.translation.overItem, icon: <Copy size={16} />, onSelect: () => void onCreate('copy', true) },
-            { label: t.common.discardChangesItem, icon: <ArrowCounterClockwise size={16} />, disabled: !dirty, onSelect: () => void onDiscard() },
-            { separator: true },
-            { label: t.translation.deleteItem, icon: <Trash size={16} />, danger: true, onSelect: () => void onDelete() },
-          ]}
-        />
+        {isBase ? (
+          <button type="button" className="primary" disabled={busy || !online} title={t.translation.editInDraftTitle} onClick={() => void onEditInDraft()}>
+            <PencilSimple size={16} />
+            {t.translation.editInDraft}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !online || !dirty || problems.errors > 0}
+              title={!online ? t.editor.needsConnection : problems.errors > 0 ? t.common.fixYamlFirst : undefined}
+              onClick={() => onSave()}
+            >
+              <Check size={16} />
+              {t.translation.save}
+            </button>
+            <Menu
+              className="icon"
+              label={t.common.moreActions}
+              disabled={busy}
+              trigger={<DotsThree size={16} weight="bold" />}
+              items={[
+                ...(machine
+                  ? [{ label: t.translation.againItem, icon: <Sparkle size={16} />, onSelect: () => void onCreate('machine', true) }]
+                  : []),
+                { label: t.translation.overItem, icon: <Copy size={16} />, onSelect: () => void onCreate('copy', true) },
+                { label: t.common.discardChangesItem, icon: <ArrowCounterClockwise size={16} />, disabled: !dirty, onSelect: () => void onDiscard() },
+                { separator: true },
+                { label: t.translation.deleteItem, icon: <Trash size={16} />, danger: true, onSelect: () => void onDelete() },
+              ]}
+            />
+          </>
+        )}
       </div>
       {conflict !== null && (
         <div className="alert warning">
@@ -401,7 +442,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
       <div className="workspace" data-pane={pane}>
         <section className="pane">
           <Tabs idBase={tabsId} label={t.editor.tabsEditor} tabs={editorTabs(t)} value={leftTab} onChange={setLeftTab}>
-            {leftTab === 'yaml' && (
+            {leftTab === 'yaml' && !isBase && (
               <EditorTools
                 onFormat={() => {
                   // As the server formats it; typing while the request runs wins.
@@ -423,11 +464,19 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               diagnostics={diagnostics}
               label={t.editor.yamlLabel(locale)}
               onReady={(api) => (editorApi.current = api)}
+              readOnly={isBase}
             />
           </div>
           {leftTab === 'form' && (
             <div className="tab-panel" {...tabPanel(tabsId, 'form')}>
-              <FormView text={content} onChange={(text) => editorApi.current?.replace(text)} diagnostics={diagnostics} />
+              {/* A disabled fieldset makes every field of the form read-only at once. */}
+              {isBase ? (
+                <fieldset disabled className="read-only-form">
+                  {form}
+                </fieldset>
+              ) : (
+                form
+              )}
             </div>
           )}
           {showProblems && diagnostics.length > 0 && (
@@ -453,8 +502,11 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
               </button>
             ) : (
               <span className="muted">
-                <b className="mono">{locale.toUpperCase()}</b> · YAML · {statusText(t, translation.translation_status) ||
-                  (translation.outdated ? t.translation.outdated : t.translation.revision(translation.revision))}
+                <b className="mono">{locale.toUpperCase()}</b> · YAML ·{' '}
+                {isBase
+                  ? t.translation.readOnly
+                  : statusText(t, translation.translation_status) ||
+                    (translation.outdated ? t.translation.outdated : t.translation.revision(translation.revision))}
               </span>
             )}
           </footer>
@@ -468,7 +520,7 @@ export default function TranslationPage({ cvId, number, locale }: Props) {
   )
 }
 
-/** The languages of one version: the base (back to the CV) and each translation. */
+/** The languages of one version: the base (read-only) and each translation. */
 export function LanguageBar({
   cvId,
   version,
@@ -484,7 +536,7 @@ export function LanguageBar({
   return (
     <nav className="language-bar" aria-label={t.translation.languagesOf(version.number)}>
       {version.locales.map((l) => {
-        const href = l.locale === primary ? `/cvs/${cvId}` : `/cvs/${cvId}/versions/${version.number}/${l.locale}`
+        const href = `/cvs/${cvId}/versions/${version.number}/${l.locale}`
         const status =
           l.translation_status === 'pending' ? t.translation.pending : l.translation_status === 'failed' ? t.translation.failed : ''
         return (

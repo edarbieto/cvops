@@ -4,6 +4,7 @@ import {
   Briefcase,
   CircleNotch,
   ClockCounterClockwise,
+  Eye,
   GitDiff,
   Translate,
   Trash,
@@ -181,6 +182,15 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                 {v.applications}
               </a>
             )}
+            <a
+              className="button ghost sm"
+              href={app(`/cvs/${cvId}/versions/${v.number}/${locale}`)}
+              title={t.history.viewTitle}
+              aria-label={t.history.viewTitle}
+              onClick={go(`/cvs/${cvId}/versions/${v.number}/${locale}`)}
+            >
+              <Eye size={14} />
+            </a>
             {!sameAsDraft(v) && (
               <button type="button" className="ghost sm" onClick={() => onRestore(v.number)} title={t.history.restoreTitle}>
                 <ArrowCounterClockwise size={14} />

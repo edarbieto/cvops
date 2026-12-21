@@ -37,3 +37,11 @@
 .cv-page:has(.language-bar) .workspace {
   height: calc(100vh - 11rem);
 }
+
+/* A saved version's base, shown read-only: the fieldset only disables the form's fields. */
+.read-only-form {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
