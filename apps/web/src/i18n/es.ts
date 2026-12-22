@@ -514,6 +514,7 @@ const es: Messages = {
     restoreTitle: 'Copiar esta versión en el borrador',
     deleteTitle: 'Eliminar esta versión',
     viewTitle: 'Ver esta versión y sus idiomas',
+    shareLinks: (n: number) => f.plural(n, { one: '# enlace para compartir', other: '# enlaces para compartir' }),
     working: 'versión de trabajo',
     workingTitle: 'El borrador tiene esta versión: al guardar se actualiza, salvo que guardes una versión nueva',
     compare: 'Comparar',

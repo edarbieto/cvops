@@ -683,6 +683,7 @@ export default function CvPage({ id }: { id: string }) {
                 working={base.newVersion ? null : base.version}
                 onRestore={onRestore}
                 onDelete={onDeleteVersion}
+                onShowShares={() => setTab('share')}
               />
             </div>
           )}

@@ -6,6 +6,7 @@ import {
   ClockCounterClockwise,
   Eye,
   GitDiff,
+  LinkSimple,
   Translate,
   Trash,
   WarningCircle,
@@ -35,6 +36,8 @@ type Props = {
   working: number | null
   onRestore: (n: number) => void
   onDelete: (v: Version) => void
+  /** Opens the share links tab. */
+  onShowShares: () => void
 }
 
 type Side = number | 'draft'
@@ -97,7 +100,7 @@ function Translations({ cvId, version, base }: { cvId: string; version: Version;
   )
 }
 
-export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, working, onRestore, onDelete }: Props) {
+export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSaved, working, onRestore, onDelete, onShowShares }: Props) {
   const t = useT()
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -161,13 +164,15 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
           <li key={v.number} className={left === v.number ? 'selected' : undefined}>
             <button type="button" className="version-pick" onClick={() => setLeft(v.number)} aria-pressed={left === v.number}>
               <span className="tag">v{v.number}</span>
-              {working === v.number && (
-                <span className="tag solid lower" title={t.history.workingTitle}>
-                  {t.history.working}
-                </span>
-              )}
               <span className="version-text">
-                <span className="version-message">{v.message}</span>
+                <span className="version-title">
+                  <span className="version-message">{v.message}</span>
+                  {working === v.number && (
+                    <span className="tag solid" title={t.history.workingTitle}>
+                      {t.history.working}
+                    </span>
+                  )}
+                </span>
                 <span className="row-meta" title={t.fmt.dateTime(v.created_at)}>
                   {t.history.meta(t.fmt.timeAgo(v.created_at), v.engine_version)}
                 </span>
@@ -181,13 +186,25 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
                 aria-label={t.history.applications(v.applications)}
                 href={app(`/applications?cv_id=${cvId}`)}
                 onClick={(e) => {
-                    e.preventDefault()
+                  e.preventDefault()
                   navigate(`/applications?cv_id=${cvId}`)
                 }}
               >
                 <Briefcase size={14} />
                 {v.applications}
               </a>
+            )}
+            {!!v.share_links && (
+              <button
+                type="button"
+                className="version-apps"
+                title={t.history.shareLinks(v.share_links)}
+                aria-label={t.history.shareLinks(v.share_links)}
+                onClick={onShowShares}
+              >
+                <LinkSimple size={14} />
+                {v.share_links}
+              </button>
             )}
             <a
               className="button ghost sm"

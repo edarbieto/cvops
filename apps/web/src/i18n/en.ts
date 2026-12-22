@@ -521,6 +521,7 @@ const en = {
     restoreTitle: 'Copy this version into the draft',
     deleteTitle: 'Delete this version',
     viewTitle: 'View this version and its languages',
+    shareLinks: (n: number) => f.plural(n, { one: '# share link', other: '# share links' }),
     working: 'working version',
     workingTitle: 'The draft holds this version: saving updates it, unless you save a new version',
     compare: 'Compare',
