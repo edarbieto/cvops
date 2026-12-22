@@ -165,19 +165,17 @@ export default function HistoryPanel({ cvId, locale, draft, refreshKey, draftSav
             <button type="button" className="version-pick" onClick={() => setLeft(v.number)} aria-pressed={left === v.number}>
               <span className="tag">v{v.number}</span>
               <span className="version-text">
-                <span className="version-title">
-                  <span className="version-message">{v.message}</span>
-                  {working === v.number && (
-                    <span className="tag solid" title={t.history.workingTitle}>
-                      {t.history.working}
-                    </span>
-                  )}
-                </span>
+                <span className="version-message">{v.message}</span>
                 <span className="row-meta" title={t.fmt.dateTime(v.created_at)}>
                   {t.history.meta(t.fmt.timeAgo(v.created_at), v.engine_version)}
                 </span>
               </span>
             </button>
+            {working === v.number && (
+              <span className="tag solid version-working" title={t.history.workingTitle}>
+                {t.history.working}
+              </span>
+            )}
             <Translations cvId={cvId} version={v} base={locale} />
             {!!v.applications && (
               <a
