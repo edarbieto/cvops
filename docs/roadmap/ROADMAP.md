@@ -196,7 +196,7 @@ landscape included). Dependabot's first pull requests merged the same day.
 - [x] Web license check: the build lists the browser bundle's dependencies with their license texts and fails on a license outside the allowlist or a missing license file
 - [x] License compliance, server side: license check for the Go and Python dependencies in CI, `THIRD_PARTY_LICENSES.md` audit (`make licenses`; the API image ships the Go modules' notices)
 - [x] Quick load check (k6) on the reference box; tune `WORKER_CONCURRENCY` (scripts: `deploy/load/`). 4 cores: no errors at 100 visitors + 50 signed-in users (server time ~3 ms, visitors bound by bandwidth); previews were capped at one core by a single engine process, so `engine-http` now runs `ENGINE_HTTP_WORKERS=2` (+55% throughput); exports ~0.6 s each with `WORKER_CONCURRENCY=2`, kept
-- [ ] Maintainer's real CV in EN + ES
+- [x] Maintainer's real CV in EN + ES
 - [x] README with screenshots (of a fictional person's CV, in `docs/images/`)
 - [x] The server formats CV YAML on save (drafts, versions, translations, imports and tailorings); the browser never does (ADR-006)
 - [x] Delete a single version, pulled forward from Later: numbers never reused, `409 VERSION_IN_USE` until the user confirms; job applications keep their status and lose the link, pinned share links are deleted (amends ADR-006)
