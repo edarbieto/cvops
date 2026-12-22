@@ -73,7 +73,7 @@ function translationError(t: Messages, err: unknown): string {
  * "Save". The base language is the version as saved, read-only: it changes only through
  * the draft ("Edit in draft" restores it there, ADR-006).
  */
-export default function TranslationPage({ cvId, number, locale }: Props) {
+export default function VersionPage({ cvId, number, locale }: Props) {
   const t = useT()
   const online = useOnline()
   // Phones only: which half of the workspace is shown.

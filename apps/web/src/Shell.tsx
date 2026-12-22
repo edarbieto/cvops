@@ -13,7 +13,7 @@ import { applyTheme, currentTheme, type Theme } from './ui/theme'
 // The editor pulls in CodeMirror and typst.ts; load it only when a CV is opened.
 const CvPage = lazy(() => import('./CvPage'))
 const Applications = lazy(() => import('./Applications'))
-const TranslationPage = lazy(() => import('./TranslationPage'))
+const VersionPage = lazy(() => import('./VersionPage'))
 const AccountPage = lazy(() => import('./AccountPage'))
 
 
@@ -24,7 +24,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const path = usePath()
   const cvMatch = path.match(/^\/cvs\/([0-9a-f-]{36})$/)
-  const translationMatch = path.match(/^\/cvs\/([0-9a-f-]{36})\/versions\/(\d+)\/([a-z]{2})$/)
+  const versionMatch = path.match(/^\/cvs\/([0-9a-f-]{36})\/versions\/(\d+)\/([a-z]{2})$/)
   const main = useRef<HTMLElement>(null)
   const shownPath = useRef(path)
 
@@ -84,7 +84,7 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
               <a
                 key={href}
                 href={app(href)}
-                aria-current={(href === '/' ? path === '/' || cvMatch !== null || translationMatch !== null : path === href) ? 'page' : undefined}
+                aria-current={(href === '/' ? path === '/' || cvMatch !== null || versionMatch !== null : path === href) ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault()
                   navigate(href)
@@ -135,13 +135,13 @@ export default function Shell({ me, onMeChange }: { me: Me; onMeChange: (me: Me)
         {/* The one scroll container of the plain pages; the CV pages scroll inside their panes. */}
         <main className="main" id="main" tabIndex={-1} ref={main}>
           <div className="app">
-            {translationMatch ? (
+            {versionMatch ? (
               <Suspense fallback={null}>
-                <TranslationPage
+                <VersionPage
                   key={path}
-                  cvId={translationMatch[1]}
-                  number={Number(translationMatch[2])}
-                  locale={translationMatch[3]}
+                  cvId={versionMatch[1]}
+                  number={Number(versionMatch[2])}
+                  locale={versionMatch[3]}
                 />
               </Suspense>
             ) : cvMatch ? (
