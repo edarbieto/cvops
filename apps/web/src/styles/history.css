@@ -50,6 +50,8 @@
 }
 .version-text {
   display: grid;
+  /* A long message must not widen the track and push the working tag out. */
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   overflow: hidden;
